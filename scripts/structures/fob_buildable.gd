@@ -8,7 +8,9 @@ extends Buildable
 ## replaces (and still carries resources like one). Ordering one also lays
 ## the foundations and belts from the hub to it. Each one costs double the
 ## last: BASE_COST times 2 for every FOB the colony has ever built
-## (Player.fobs_built). Enemies can demolish or bomb it, but not capture it.
+## (Player.fobs_built). It has Player.FOB_MAX_HEALTH (5): enemies demolish it
+## (from next door) or bomb it 1 health at a time, but can't capture it;
+## Builders repair it (RepairMission).
 
 const ID := "fob"
 ## What the first one costs.

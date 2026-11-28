@@ -8,8 +8,10 @@ extends Buildable
 ##
 ## An enemy hub can be demolished too, from a tile next to it: each
 ## demolition knocks 1 off its health (see Player.damage_hub()), and at 0 the
-## colony is knocked out.
-## Used by DemolishMission; Infantry do this, not Builders.
+## colony is knocked out. So can an enemy FOB, the same way: it has
+## Player.FOB_MAX_HEALTH (5), and at 0 it's flattened (see Player.damage_fob()).
+## Used by DemolishMission and CarpetBombMission; Infantry do this, not
+## Builders.
 
 
 func _init() -> void:
@@ -45,9 +47,12 @@ func get_invalid_reason(map: HexMap, h: Vector2i) -> String:
 	return ""
 
 
+## Hubs and FOBs (which other colonies' units can't walk onto) are worked on
+## from next door, and so are bridges.
 func works_from_adjacent(map: HexMap, h: Vector2i) -> bool:
 	var tile := map.get_tile(h)
-	return map.get_player_at(h) != null or (tile != null and tile.terrain == Terrain.Type.BRIDGE)
+	return map.get_player_at(h) != null or (tile != null and (tile.terrain == Terrain.Type.BRIDGE \
+		or tile.structure == Structure.Type.FOB))
 
 
 func apply(map: HexMap, h: Vector2i, owner_faction: int) -> void:
@@ -55,7 +60,18 @@ func apply(map: HexMap, h: Vector2i, owner_faction: int) -> void:
 	if hub:
 		hub.damage_hub(map.players.get(owner_faction))
 		return
+	var tile := map.get_tile(h)
+	var fob_owner: Player = map.players.get(tile.structure_owner) if tile.structure == Structure.Type.FOB else null
+	if fob_owner and fob_owner.id != owner_faction:  # Our own goes in one go.
+		fob_owner.damage_fob(h, map.players.get(owner_faction))  # Flattens it at 0.
+		return
+	flatten(map, h, owner_faction)
+
+
+## Clears every man-made thing on `h`, leaving Rubble (or the Chasm, for a
+## bridge). `by_faction`: who did it.
+static func flatten(map: HexMap, h: Vector2i, by_faction: int) -> void:
 	var was_bridge := map.get_tile(h).terrain == Terrain.Type.BRIDGE
 	# Structure first so the supply network sees the final state last.
-	map.set_structure(h, Structure.Type.NONE, Faction.NONE, owner_faction)
+	map.set_structure(h, Structure.Type.NONE, Faction.NONE, by_faction)
 	map.set_terrain(h, Terrain.Type.CHASM if was_bridge else Terrain.Type.RUBBLE)

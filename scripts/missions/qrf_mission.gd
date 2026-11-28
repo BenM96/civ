@@ -24,11 +24,15 @@ extends Mission
 ## does the same once it's home.
 ## Needs no target tile - unless the colony has an FOB linked to its hub by
 ## belts (see FobBuildable): then the player picks the hub or one of those
-## FOBs as its base. Based at an FOB, the unit walks there and stands by on
-## it instead of in the QRF room, sets off from there, and comes back there
+## FOBs as its base. Based at an FOB, the unit walks there and stands by
+## inside it (off the map - see Unit.is_inside_fob()) instead of in the QRF
+## room, sets off from there, and comes back there
 ## (enemies next to the FOB count as intruders too). If the FOB is lost or
 ## cut off from the hub, the unit is based at the hub again and heads home.
-## Hurt or broken, it goes home to heal and comes back to the same FOB.
+## Hurt or broken, it goes home to heal and comes back to the same FOB -
+## except that once Field Medicine is researched, hurt infantry stay and heal
+## inside the FOB (one at a time, see Player.get_fob_healing_queue()), still
+## setting off after intruders meanwhile. Broken ones always go home.
 
 ## Turns of duty when a unit is dragged into the QRF room.
 const DRAG_TURNS := 20
@@ -110,6 +114,8 @@ func prepare() -> void:
 		return  # Out chasing (or fighting, or on the way to its base): decides once there.
 	if turns_left == 0:
 		complete()
+	elif unit.is_injured() and base != null and unit.player.fob_heals(unit):
+		pass  # Heals inside the FOB (Field Medicine), still on duty.
 	elif unit.is_injured() and unit.player.get_healing_room_for(unit) != null:
 		_off_to_heal = true
 		_leave_to_heal()
@@ -133,7 +139,8 @@ func get_progress_text() -> String:
 	if _chasing != null:
 		return "QRF: heading for the enemy at (%d, %d)" % [_chasing.x, _chasing.y]
 	if unit.hex == base_hex():
-		return "QRF: standing by" + (" at the FOB" if base != null else "")
+		var healing := unit.player.get_fob_healing_text(unit)
+		return "QRF: standing by" + (" in the FOB" if base != null else "") + (" - " + healing if healing != "" else "")
 	return "QRF: no enemies on our structures - returning to %s (%d turn(s) left)" % [
 		"the FOB" if base != null else "the hub", unit.estimate_turns(unit.get_remaining_path())]
 

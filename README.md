@@ -80,12 +80,32 @@ that costs double the last (2nd 20 + 40, 3rd 40 + 80...).
 
 While at least one FOB is linked to your hub by belts, giving a unit
 **QRF** asks you to pick its base on the map: your hub, or one of those
-FOBs. Based at an FOB, the unit walks out to it and stands by there,
-reacting from there to enemies on your structures, next to your hub or
-next to the FOB, and going back to the FOB afterwards. Hurt, it goes home
-to heal and then back to the same FOB. If the FOB is demolished or cut off
-from the hub, its QRF units go back to QRF duty at the hub. Enemies can
-demolish or bomb an FOB, but not capture it. **Recall** (Field) brings an
+FOBs. Based at an FOB, the unit walks out to it and stands by inside it:
+off the map, like a unit in the hub, so it's hidden and isn't drawn into
+battles next to the FOB. It sets off from there after enemies on your
+structures, next to your hub or next to the FOB, and goes back inside
+afterwards. Only QRF units based there go inside - anyone else stopping on
+an FOB stays out on the tile. Hurt, it goes home to heal and then back to
+the same FOB - unless you've researched **Field Medicine** (tier 4): then
+each FOB heals one injured infantry unit inside it 1 HP a turn, and hurt
+infantry stay and heal there (still setting off after intruders
+meanwhile). Broken units always go home to the hub. If the FOB is
+demolished or cut off from the hub, its QRF units come out (unhurt) at
+once and go back to QRF duty at the hub, and it can't be picked as a QRF
+base until it's linked again.
+
+**Click your FOB** to open its panel: whether it's linked to the hub, and
+its QRF units - inside, out chasing, or away healing at the hub. With Field
+Medicine it shows healing like a hub room: the unit being healed in a green
+box, the rest waiting in line; drag one onto another to change the order.
+
+An FOB has **5 health** and can't be captured. Like a hub, enemy Infantry
+demolish it from next to it (each demolish, 3 turns, takes 1 health) and each
+Bomber run takes 1; at 0 it's flattened to Rubble and any QRF units inside
+come out. A damaged FOB shows a health bar. Give a Builder **Repair FOB**
+(5 Titanium + 5 Sediment) to restore 1 health a trip; repeat it for more.
+Your own Infantry demolish your own FOB in one go. An enemy that walks onto
+the FOB itself fights the QRF units inside. **Recall** (Field) brings an
 FOB's QRF unit home.
 - Each linked command point also gives you **+1 initiative**. Initiative
   isn't stored - like biomass, it's worked out each turn from your linked
@@ -187,7 +207,6 @@ now.
 | Surgical Ward | Surgery | Med Bay | 2 | One more unit heals in the Med Bay at a time. |
 | Regen Lab | Regeneration | Med Bay | 2 | Units in the Med Bay heal 1 HP a turn faster. |
 | Repair Bay | Vehicle Repair | Garage | 2 | One more vehicle is repaired in the Garage at a time. |
-| Machine Shop | Machine Tools | Garage | 2 | Vehicles in the Garage are repaired 1 HP a turn faster. |
 | Flight Crew Quarters | Flight Crews | Hangar | 3 | Aircraft refit 1 turn faster after every flight. |
 
 ### The central hub's rooms
@@ -250,7 +269,7 @@ haven't built one, they go to Mission Briefing and stay hurt.
 Only one unit heals at a time, 1 HP a turn; the rest wait their turn. The
 ones waiting are listed at the top of the room in healing order. Drag a unit
 onto another one in the queue to put it in that place. Surgical Wards
-and Repair Bays heal more units at once; Regen Labs and Machine Shops heal
+and Repair Bays heal more units at once; Regen Labs heal
 faster. Aircraft are repaired by refitting in the **Hangar** after every
 flight (see Missions): they come out of it at full HP.
 
@@ -422,14 +441,15 @@ them. A bridge order goes to just the Builder you picked.
 | Move | Infantry, armour | Walk to a tile, then come home |
 | Harvest | Miner | Bring back 1 resource from a deposit |
 | Build | Builder | Foundation, bridge, conveyor belt, extractor, command point or FOB |
+| Repair FOB | Builder | Take 5 Titanium + 5 Sediment to one of your damaged FOBs and restore 1 of its 5 health (1 turn on the spot) |
 | Escort | Infantry, armour | Follow a unit from the hub wherever it goes, fighting beside it, and come home with it (not aircraft) |
 | Capture | Infantry | Take over an enemy extractor, conveyor belt or command point (3 turns on the spot) |
-| Demolish | Infantry | Tear down foundations, bridges, belts, extractors or command points (3 turns on the spot), or knock 1 health off an enemy hub from next to it (see Hub health) |
+| Demolish | Infantry | Tear down foundations, bridges, belts, extractors or command points (3 turns on the spot), or knock 1 health off an enemy hub or FOB from next to it (see Hub health) |
 | QRF | Infantry, armour | Stand by in the Quick Reaction Force room (or at an FOB) and defend your extractors, belts and hub (see below) |
 | Regroup | Infantry, armour | Call the whole ground army home (QRF units keep their job) and stand by like the QRF until every unit is home and healed, then the whole army goes to Mission Briefing (see The central hub's rooms) |
 | Sortie | Chopper, Fighter, Fighter Bomber | Fly straight to any tile but a hub and fight there (see below) |
 | Intercept | Chopper, Fighter, Fighter Bomber | Stand by in the Hangar and fly at enemy aircraft that come into your territory (see below) |
-| Carpet Bomb | Bomber | Fly to a tile and flatten everything man-made on it, or knock 1 health off an enemy hub, in one turn (see below) |
+| Carpet Bomb | Bomber | Fly to a tile and flatten everything man-made on it, or knock 1 health off an enemy hub or FOB, in one turn (see below) |
 
 **Aircraft.** Aircraft don't walk, and every flight takes one turn. Before
 anyone on the ground moves, each aircraft on a sortie or carpet bombing

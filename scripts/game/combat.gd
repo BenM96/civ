@@ -139,11 +139,14 @@ static func _hex_less(a: Vector2i, b: Vector2i) -> bool:
 
 ## Everyone out on the map standing on any of `hexes`, as {faction: [Unit]},
 ## each side in unit id order. Units on a hub tile outside the `core` are
-## left out (safe at home).
+## left out (safe at home), as are QRF units inside an FOB outside the core
+## (like a hub, an FOB's units only fight an enemy on the FOB itself).
 static func _sides_on(map: HexMap, hexes: Array[Vector2i], core: Array[Vector2i]) -> Dictionary:
 	var sides := {}
 	for u in map.get_units_in_world():
 		if not u.hex in hexes:
+			continue
+		if u.is_inside_fob() and not u.hex in core:
 			continue
 		if not u.hex in core and map.get_player_at(u.hex) != null:
 			continue

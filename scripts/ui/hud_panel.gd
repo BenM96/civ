@@ -26,6 +26,9 @@ var shortcut := KEY_NONE
 var icon_svg := ""
 ## How wide the open panel is (it grows taller to fit its rows).
 var panel_width := 380.0
+## False for panels opened some other way (e.g. FobPanel, by clicking an FOB):
+## no bottom-bar button or shortcut.
+var on_bottom_bar := true
 
 ## Set by Hud before each fill().
 var player: Player

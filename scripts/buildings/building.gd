@@ -47,7 +47,6 @@ static func create_all() -> Array[Building]:
 		SurgicalWard.new(),
 		RegenLab.new(),
 		RepairBay.new(),
-		MachineShop.new(),
 		FlightCrewQuarters.new(),
 	]
 

@@ -78,7 +78,7 @@ const SPECIALIST_COST := {ResourceDeposit.Type.ELECTRUM: 1}
 @export var refit_turns := 0
 @export var body_color := Color.WHITE
 ## The kinds of mission this unit may be given: "move", "harvest", "build"
-## (any structure) and/or "demolish" - the same names orders use (see
+## (any structure), "repair" (an FOB) and/or "demolish" - the same names orders use (see
 ## Orders.make_mission). The HUD only offers these, and Orders refuses others.
 @export var allowed_missions: Array[String] = ["move"]
 ## Seconds the move animation spends on each tile.
@@ -269,7 +269,7 @@ func setup(p_player: Player, p_map: HexMap) -> void:
 	map = p_map
 	hex = player.hex
 	global_position = map.hex_to_world(hex)
-	_refresh_visibility()
+	refresh_visibility()
 
 
 func get_short_label() -> String:
@@ -298,6 +298,24 @@ func is_in_world() -> bool:
 ## out, or back at the hub partway through a mission (e.g. a QRF on standby).
 func is_in_hub() -> bool:
 	return player != null and hex == player.hex and state != State.RETURNING
+
+
+## On QRF standby inside the FOB it's based at (see QrfMission.base): off
+## the map like a unit in its hub - not drawn, and out of reach of battles
+## next to the FOB (though, like a hub's, it fights an enemy that comes onto
+## the FOB itself) - until it sets off after an intruder. Only QRF units
+## based there go inside; anyone else stopping on the FOB stays outside.
+## If the FOB is destroyed or cut off from the hub, they're out on its tile
+## again (and head home - see QrfMission.prepare()).
+func is_inside_fob() -> bool:
+	if state != State.ON_MISSION or not mission is QrfMission or map == null:
+		return false
+	var base: Variant = (mission as QrfMission).base
+	if base == null or hex != base:
+		return false
+	var tile := map.get_tile(hex)
+	return tile != null and tile.structure == Structure.Type.FOB and tile.structure_owner == player.id \
+		and player.is_supply_connected(hex)
 
 
 ## At home in Mission Briefing - the player should give it something to do.
@@ -395,7 +413,7 @@ func load_dict(data: Dictionary) -> void:
 		mission.unit = self
 		mission.load_dict(m_data)
 	global_position = map.hex_to_world(hex)
-	_refresh_visibility()
+	refresh_visibility()
 
 
 # --- Cargo -----------------------------------------------------------------
@@ -825,7 +843,7 @@ func _set_state(new_state: State) -> void:
 	state = new_state
 	# Mid-move (or with a move still to show), the move's end sorts it out.
 	if not is_animating() and _anim_steps.is_empty():
-		_refresh_visibility()
+		refresh_visibility()
 	state_changed.emit(self)
 
 
@@ -884,7 +902,7 @@ func _on_move_played() -> void:
 		_reveal_target()
 		_play_steps(HOVER_TIME if flies else 0.0)
 	else:
-		_refresh_visibility()
+		refresh_visibility()
 
 
 ## The battle replays are over: an aircraft held over its target flies home.
@@ -924,9 +942,10 @@ func _set_heading(angle: float) -> void:
 
 
 ## Units are only drawn while out in the world (not on their own hub, e.g.
-## a Builder waiting there for resources).
-func _refresh_visibility() -> void:
-	visible = (state == State.ON_MISSION or state == State.RETURNING) and not (player and hex == player.hex)
+## a Builder waiting there for resources, nor inside their FOB).
+func refresh_visibility() -> void:
+	visible = (state == State.ON_MISSION or state == State.RETURNING) and not (player and hex == player.hex) \
+		and not is_inside_fob()
 	if not visible and map:
 		global_position = map.hex_to_world(hex)
 

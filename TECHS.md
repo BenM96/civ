@@ -43,7 +43,7 @@ Techs are researched with Electrum from **Research (R)**. Each game deals every 
 
 | Tech | What it does | Also needs |
 |---|---|---|
-| **Machine Tools** | Lets you build a Machine Shop. | Garage (tier 2) |
+| **Field Medicine** | Each FOB heals one injured infantry unit on QRF duty inside it 1 HP a turn. | Forward Bases (tier 3) |
 | **Vehicle Repair** | Lets you build a Repair Bay. | Garage (tier 2) |
 | **Workforce III** | +1 Builder limit. | - |
 | **Anti-Aircraft Gun** | Lets you train Anti-Aircraft Gun. | Garage (tier 2) |

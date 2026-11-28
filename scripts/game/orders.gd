@@ -19,7 +19,7 @@ extends RefCounted
 ##       (see Player.repeat_orders()).
 ##       group: true (from the HUD) - a Builder's line job becomes the job all
 ##       Builders join (see Player.start_builder_group()).
-##       kind: "move", "harvest", "guard", "capture", "demolish", "qrf", "regroup", "sortie", "intercept", "carpet_bomb",
+##       kind: "move", "harvest", "guard", "capture", "demolish", "repair", "qrf", "regroup", "sortie", "intercept", "carpet_bomb",
 ##       "escort:<unit id>" or "build:<buildable id>" (see make_mission())
 ##   {"order": "cancel_mission", "unit": id}
 ##   {"order": "move_room", "unit": id, "room": room id, "turns": n}   (see Room)
@@ -269,7 +269,7 @@ static func get_invalid_reason(player: Player, unit: Unit, m: Mission) -> String
 
 
 ## Builds the mission for a mission kind: "move", "harvest", "guard",
-## "capture", "demolish", "escort:<unit id>" or "build:<buildable id>".
+## "capture", "demolish", "repair", "escort:<unit id>" or "build:<buildable id>".
 ## (An escort's target hex is ignored.) Returns null for an
 ## unknown kind. Add new mission kinds here (and give the mission a matching
 ## get_kind()).
@@ -296,6 +296,8 @@ static func make_mission(player: Player, kind: String, target: Vector2i) -> Miss
 			return CaptureMission.new(target)
 		"demolish":
 			return DemolishMission.new(target)
+		"repair":
+			return RepairMission.new(target)
 		"qrf":
 			return QrfMission.new(Unit.REPEAT_FOREVER, target if target != player.hex else null)
 		"regroup":

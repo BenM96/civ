@@ -456,11 +456,12 @@ func get_units_in_world() -> Array[Unit]:
 	return result
 
 
-## Units out on the map standing on `h`, from any faction.
+## Units out on the map standing on `h`, from any faction (not QRF units
+## inside an FOB there).
 func get_units_at(h: Vector2i) -> Array[Unit]:
 	var result: Array[Unit] = []
 	for u in get_units_in_world():
-		if u.hex == h:
+		if u.hex == h and not u.is_inside_fob():
 			result.append(u)
 	return result
 
@@ -877,6 +878,18 @@ func _draw_fob(h: Vector2i) -> void:
 		_canvas.draw_circle(tip, 0.09 * s, Color(owner_color, 0.35))
 	_canvas.draw_circle(tip, 0.05 * s, owner_color if lit else owner_color.darkened(0.6))
 	_canvas.draw_set_transform(Vector2.ZERO)
+	# Health bar under it once it's been damaged (like the hub's).
+	var owner: Player = players.get(tile.structure_owner)
+	var health := owner.get_fob_health(h) if owner else Player.FOB_MAX_HEALTH
+	if health < Player.FOB_MAX_HEALTH:
+		var bar := Rect2(c + Vector2(-0.5, 0.52) * s, Vector2(1.0, 0.12) * s)
+		_canvas.draw_rect(bar.grow(1.5), Color(0.05, 0.05, 0.05))
+		var share := float(health) / Player.FOB_MAX_HEALTH
+		var fill := Color(0.35, 0.85, 0.35) if share > 0.6 else (Color(1.0, 0.75, 0.2) if share > 0.3 else Color(1.0, 0.3, 0.25))
+		_canvas.draw_rect(Rect2(bar.position, Vector2(bar.size.x * share, bar.size.y)), fill)
+		for i in range(1, Player.FOB_MAX_HEALTH):
+			var x := bar.position.x + bar.size.x * i / Player.FOB_MAX_HEALTH
+			_canvas.draw_line(Vector2(x, bar.position.y), Vector2(x, bar.end.y), Color(0, 0, 0, 0.6), 1.0)
 
 
 ## A small drilling derrick over the deposit, with a status light:

@@ -42,6 +42,9 @@ var initiative_bonus := 0
 ## Extra delivered per turn by extractors on these resource types:
 ## ResourceDeposit.Type -> float.
 var extractor_bonus: Dictionary = {}
+## HP a turn each FOB heals one injured infantry unit inside it (see
+## Player.get_fob_heal_rate()). 0: FOBs don't heal.
+var fob_heal_rate := 0
 
 
 ## Each tech is its own script in scripts/techs/tier_N/ that calls this from
@@ -83,4 +86,6 @@ func get_effect_text() -> String:
 	for type in extractor_bonus:
 		parts.append("%s extractors deliver %s more a turn." % [
 			ResourceDeposit.get_type_name(type), ResourceDeposit.format_amount(extractor_bonus[type])])
+	if fob_heal_rate > 0:
+		parts.append("Each FOB heals one injured infantry unit on QRF duty inside it %d HP a turn." % fob_heal_rate)
 	return " ".join(parts)

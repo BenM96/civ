@@ -183,7 +183,7 @@ func _mission_choices(unit: Unit) -> Array:
 			"Stand by in the Hangar for the number of turns picked in the next dropdown (INF: until you drag it out). When enemy aircraft come onto our structures or onto or next to our hub, flies straight at them that same turn (nearest the hub first, 2 of ours for each of theirs), fights, and flies home at the end of the turn. Then it refits for %d turns and goes back on standby." % refit, true])
 	if unit.can_take("carpet_bomb"):
 		choices.append(["carpet_bomb", "Carpet Bomb",
-			"Pick a tile with something man-made on it, or an enemy hub. Before anyone on the ground moves, flies straight there; if it comes through the battle, it flattens everything man-made on the tile (leaving rubble) or knocks 1 off the hub's health, then flies home that turn and refits for %d turns." % refit, true])
+			"Pick a tile with something man-made on it, or an enemy hub. Before anyone on the ground moves, flies straight there; if it comes through the battle, it flattens everything man-made on the tile (leaving rubble) or knocks 1 off the hub's or FOB's health, then flies home that turn and refits for %d turns." % refit, true])
 	if unit.can_take("qrf"):
 		choices.append(["qrf", "QRF (quick reaction force)",
 			"Stand by in the QRF room - or, if you have an FOB linked to the hub, pick the hub or an FOB on the map to be based at - for the number of turns picked in the next dropdown (INF: until you drag it out or recall it). After everyone else has moved each turn, head for the nearest enemy on one of our extractors or belts; come back when they've gone. Hurt, it goes to be healed and then back on duty. When the time is up it comes to Mission Briefing (once it's home, if it's out chasing).", true])
@@ -215,9 +215,13 @@ func _mission_choices(unit: Unit) -> Array:
 			else:
 				choices.append(["build:" + b.id, "Build %s (%s)" % [b.display_name, b.get_cost_text()],
 					"Costs %s." % b.get_cost_text(), player.can_afford(b.cost)])
+	if unit.can_take("repair"):
+		choices.append(["repair", "Repair FOB (%s)" % ResourceDeposit.format_cost(FobRepairBuildable.COST),
+			"Pick one of your damaged FOBs: takes the materials there, works a turn and restores 1 of its %d health, then comes home. Repeat it to restore more." % Player.FOB_MAX_HEALTH,
+			player.can_afford(FobRepairBuildable.COST)])
 	if unit.can_take("demolish"):
 		choices.append(["demolish", "Demolish",
-			"Tear down foundations, bridges, extractors, conveyors or command points on a tile, leaving rubble - or, from next to an enemy hub, knock 1 off its health (at 0 that colony is out). Takes %d turns on the spot." % DemolitionBuildable.new().build_turns, true])
+			"Tear down foundations, bridges, extractors, conveyors or command points on a tile, leaving rubble - or, from next to an enemy hub or FOB, knock 1 off its health (at 0 that colony is out, or the FOB destroyed). Takes %d turns on the spot." % DemolitionBuildable.new().build_turns, true])
 	# Hub orders: move to another room.
 	var healer := _healing_room(unit)
 	if healer and unit.is_injured():

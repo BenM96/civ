@@ -62,7 +62,7 @@ signal debug_resources_requested
 signal popup_closed
 
 ## The bottom-bar sections, in the order their buttons appear.
-enum Section { NONE, HUB, BRIEFING, FIELD, TRAINING, BUILDINGS, RESEARCH }
+enum Section { NONE, HUB, BRIEFING, FIELD, TRAINING, BUILDINGS, RESEARCH, FOB }
 
 const END_TURN_TEXT := "End Turn (Space)"
 const NEXT_TEXT := "Next (Space)"
@@ -164,6 +164,7 @@ func _make_panels() -> void:
 	_panels[Section.TRAINING] = TrainingPanel.new(self)
 	_panels[Section.BUILDINGS] = BuildingsPanel.new(self)
 	_panels[Section.RESEARCH] = ResearchPanel.new(self)
+	_panels[Section.FOB] = FobPanel.new(self)
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
@@ -171,6 +172,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	if key == null or not key.pressed or key.echo or _game_over or _popup != null:
 		return
 	for section in _panels:
+		if not _panels[section].on_bottom_bar:
+			continue
 		if key.keycode == _panels[section].shortcut:
 			toggle_section(section)
 			get_viewport().set_input_as_handled()
@@ -204,6 +207,18 @@ func set_player(player: Player) -> void:
 func show_hub(player: Player) -> void:
 	set_player(player)
 	open_section(Section.HUB)
+
+
+## Opens the FOB panel for our FOB at `h` (used when it's clicked on the map).
+func show_fob(player: Player, h: Vector2i) -> void:
+	set_player(player)
+	var panel := _panels[Section.FOB] as FobPanel
+	panel.fob = h
+	panel.title = "FOB at (%d, %d)" % [h.x, h.y]
+	if _section == Section.FOB:
+		refresh()
+	else:
+		open_section(Section.FOB)
 
 
 func hide_hub() -> void:
@@ -639,10 +654,10 @@ func set_hint(text: String) -> void:
 	_help_label.visible = text == ""
 
 
-## A drag in the Central Hub lights up rooms; redraw the panel when it ends
-## to clear them (whether or not the unit was dropped anywhere).
+## A drag in the Central Hub (or an FOB) lights up rooms; redraw the panel
+## when it ends to clear them (whether or not the unit was dropped anywhere).
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_DRAG_END and _section == Section.HUB:
+	if what == NOTIFICATION_DRAG_END and (_section == Section.HUB or _section == Section.FOB):
 		refresh.call_deferred()
 
 
@@ -968,6 +983,8 @@ func _shortcuts_text() -> String:
 	var parts: PackedStringArray = []
 	for section in _panels:
 		var panel: HudPanel = _panels[section]
+		if not panel.on_bottom_bar:
+			continue
 		parts.append("%s: %s" % [OS.get_keycode_string(panel.shortcut), panel.button_text.to_lower()])
 	parts.append("%s: events" % OS.get_keycode_string(EVENTS_KEY))
 	return "   ".join(parts)
@@ -990,6 +1007,8 @@ func _build_bottom_bar(root: Control) -> void:
 	row.add_theme_constant_override("separation", 8)
 	bar.add_child(row)
 	for section in _panels:
+		if not _panels[section].on_bottom_bar:
+			continue
 		_section_buttons[section] = _make_section_button(row, section)
 	# Icon only (the panel buttons already fill the bar); lit while shown.
 	_events_button = _make_bar_button(row)

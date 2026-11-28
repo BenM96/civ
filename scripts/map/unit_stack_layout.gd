@@ -35,6 +35,8 @@ static func arrange(map: HexMap) -> void:
 	var by_tile := {}
 	var air_by_tile := {}
 	for u in map.get_units_in_world():
+		if u.is_inside_fob():
+			continue  # Not drawn.
 		var group := air_by_tile if u.flies else by_tile
 		if not group.has(u.hex):
 			group[u.hex] = []

@@ -24,3 +24,10 @@
 #	td_weapons (Tank Destroyer, T6), tank_guns (Tank, T7),
 #	flak_guns (Anti-Aircraft Gun, T7), fighter_weapons (Fighter, T7),
 #	bomber_weapons (Bomber, T7)
+
+# --- Machine Tools (was tier 4): unlocks the Machine Shop -----------------
+# Removed: its slot went to Field Medicine. The file is machine_tools.gd here;
+# to restore it, move it back to scripts/techs/tier_4/, move
+# disabled/buildings/machine_shop.gd back to scripts/buildings/, add
+# MachineShop.new() to Building.create_all() and set GarageRoom's
+# heal_rate_building = MachineShop.ID - and swap a tech out of tier 4.

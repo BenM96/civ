@@ -809,8 +809,11 @@ func _on_left_click() -> void:
 			hud.set_hint("%s: %s. Pick another tile (right-click/Esc to cancel)."
 				% [unit.display_name, reason])
 		return
+	var tile := map.get_tile(_hover_hex)
 	if _hover_hex == local_player.hex:
 		hud.show_hub(local_player)
+	elif tile and tile.structure == Structure.Type.FOB and tile.structure_owner == local_player.id:
+		hud.show_fob(local_player, _hover_hex)
 	else:
 		hud.hide_hub()
 
@@ -840,6 +843,8 @@ func _begin_targeting(unit: Unit, kind: String, repeats := 1) -> void:
 		what = "a tile to guard"
 	elif kind == "qrf":
 		what = "a base for the QRF: your hub, or one of your FOBs"
+	elif kind == "repair":
+		what = "one of your damaged FOBs to repair"
 	elif kind == "capture":
 		what = "another colony's structure to capture"
 	elif kind.begins_with("build:"):
@@ -948,7 +953,14 @@ func _structure_info(tile: HexTile) -> String:
 		if connected:
 			return text + " on a control point - linked to the hub, counts towards victory"
 		return text + " on a control point - NOT linked to the hub, doesn't count towards victory"
-	return text + (" - connected to the hub" if connected else " - not connected to the hub")
+	text += " - connected to the hub" if connected else " - not connected to the hub"
+	if tile.structure == Structure.Type.FOB and owner_player:
+		text += "\nHealth %d/%d" % [owner_player.get_fob_health(tile.coord), Player.FOB_MAX_HEALTH]
+	if tile.structure == Structure.Type.FOB and tile.structure_owner == local_player.id:
+		var inside := local_player.units.filter(func(u: Unit) -> bool:
+			return u.hex == tile.coord and u.is_inside_fob()).size()
+		text += "\n%d QRF unit(s) inside - click to see the FOB's units" % inside
+	return text
 
 
 func _update_inventory() -> void:

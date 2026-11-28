@@ -44,6 +44,9 @@ func get_completion_text() -> String:
 	var hub := unit.map.get_player_at(target) if unit else null
 	if hub:
 		return "bombed %s (%d/%d health left)" % [_what, hub.hub_health, Player.HUB_MAX_HEALTH]
+	var fob_owner := _damaged_fob_owner()
+	if fob_owner:
+		return "damaged the FOB at (%d, %d) (%d/%d health left)" % [target.x, target.y, fob_owner.get_fob_health(target), Player.FOB_MAX_HEALTH]
 	return "carpet bombed the %s at (%d, %d)" % [_what, target.x, target.y]
 
 
@@ -119,3 +122,14 @@ func to_dict() -> Dictionary:
 func load_dict(data: Dictionary) -> void:
 	super(data)
 	_what = data["what"]
+
+
+## The owner of the FOB still standing on the target after it was hit (it
+## takes several - see Player.damage_fob()), or null.
+func _damaged_fob_owner() -> Player:
+	if unit == null:
+		return null
+	var tile := unit.map.get_tile(target)
+	if tile == null or tile.structure != Structure.Type.FOB or tile.structure_owner == unit.player.id:
+		return null
+	return unit.map.players.get(tile.structure_owner)
