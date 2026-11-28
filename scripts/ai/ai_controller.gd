@@ -902,7 +902,7 @@ func _plan_intercepts() -> void:
 		if not u.can_take("intercept"):
 			continue
 		total += 1
-		if u.mission is InterceptMission or u.rejoin_kind == "intercept":
+		if u.mission is InterceptMission or u.get_rejoin_kind() == "intercept":
 			on_duty += 1
 	for u in player.get_units_needing_orders():
 		if on_duty >= total / 2:

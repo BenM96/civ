@@ -374,8 +374,8 @@ func start_regroup(group: BattleGroupUnit) -> void:
 ## their quarters, the star to Mission Briefing.
 func update_group(group: BattleGroupUnit) -> void:
 	for u in get_members(group):
-		if u.rejoin_kind != "regroup":
-			u.rejoin_kind = ""  # The group decides what they do next.
+		if u.get_rejoin_kind() != "regroup":
+			u.rejoin_mission = null  # The group decides what they do next.
 		_send_to_heal(u)
 	if group.mission is QrfMission and group.state == Unit.State.ON_MISSION:
 		_join_qrf(group)

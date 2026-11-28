@@ -11,7 +11,7 @@ extends QrfMission
 ## there for every enemy one (counting any of ours already there), then
 ## moves on to the next (see Movement._plan_intercepts()). They fight like
 ## anyone else, and in the air return phase fly home, refit in the Hangar
-## (which repairs them), and go straight back on duty (Unit.rejoin_kind) -
+## (which repairs them), and go straight back on duty (Unit.rejoin_mission) -
 ## unless their turns of duty have run out.
 ##
 ## Turns of duty work as for the QRF (see QrfMission): the number picked in
@@ -61,7 +61,7 @@ func get_deploying_text() -> String:
 
 func get_completion_text() -> String:
 	if _launched:
-		var back := ", then refits and goes back on duty" if unit and unit.rejoin_kind == get_kind() else ", then refits"
+		var back := ", then refits and goes back on duty" if unit and unit.get_rejoin_kind() == get_kind() else ", then refits"
 		return "intercepted enemy aircraft at (%d, %d)%s" % [_chasing.x, _chasing.y, back]
 	return "finished intercept duty"
 
@@ -87,6 +87,13 @@ func get_invalid_reason(u: Unit) -> String:
 
 
 ## Ready to be called out this turn: on standby at the hub, not fighting.
+## A fresh copy of this duty to take up again after refitting.
+func make_rejoin() -> Mission:
+	var m := InterceptMission.new(turns_left)
+	m.unit = unit
+	return m
+
+
 func is_standing_by() -> bool:
 	return unit.hex == unit.player.hex and not unit.engaged
 
@@ -107,13 +114,11 @@ func react() -> void:
 ## are left).
 func air_return() -> void:
 	if turns_left != 0:
-		unit.rejoin_kind = get_kind()
-		unit.rejoin_turns = turns_left
+		unit.rejoin_mission = make_rejoin()
 	complete()
 
 
 ## Broke in battle: back on duty once home and refitted.
 func on_broken() -> void:
 	if turns_left != 0:
-		unit.rejoin_kind = get_kind()
-		unit.rejoin_turns = turns_left
+		unit.rejoin_mission = make_rejoin()

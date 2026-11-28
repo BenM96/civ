@@ -1315,7 +1315,7 @@ func is_regrouping(group: BattleGroupUnit = null) -> bool:
 	if regroup_active:
 		return true
 	for u in units:
-		if (u.mission is RegroupMission and (u.mission as RegroupMission).group_id == 0) or u.rejoin_kind == "regroup":
+		if (u.mission is RegroupMission and (u.mission as RegroupMission).group_id == 0) or u.get_rejoin_kind() == "regroup":
 			return true
 	return false
 
@@ -1367,7 +1367,7 @@ func finish_regroup(group: BattleGroupUnit = null) -> int:
 	var ready := 0
 	for u in get_regroup_units(group):
 		if group == null:
-			u.rejoin_kind = ""
+			u.rejoin_mission = null
 		var ours := u.mission is RegroupMission and (u.mission as RegroupMission).group_id == scope
 		if (u.state == Unit.State.DEPLOYING and not ours) or u.refit_turns_left > 0:
 			continue  # Just given another order: keeps it.
@@ -1411,34 +1411,24 @@ func _join_regroup() -> void:
 ## can't be given any more (e.g. the deposit has run out), the unit stops
 ## repeating and waits for new orders.
 ## Units back in Mission Briefing after healing take up the standby duty they
-## left to heal or refit (Unit.rejoin_kind) - QRF or Intercept with the turns it had left, or
-## Regroup if the regroup is still on.
+## left to heal or refit (Unit.rejoin_mission - QRF or Intercept with the
+## turns it had left, or Regroup if the regroup is still on; see
+## QrfMission.on_rejoin()).
 func _rejoin_duties() -> void:
 	for u in units:
-		if u.rejoin_kind == "" or not u.needs_orders():
+		if u.rejoin_mission == null or not u.needs_orders():
 			continue
-		var kind := u.rejoin_kind
-		u.rejoin_kind = ""
-		var m: QrfMission
-		match kind:
-			"regroup":
-				m = RegroupMission.new()
-			"intercept":
-				m = InterceptMission.new(u.rejoin_turns)
-			_:
-				m = QrfMission.new(u.rejoin_turns, u.rejoin_base)
-				if u.rejoin_base != null and not QrfMission.is_valid_base(self, u.rejoin_base):
-					m.base = null  # Its FOB has gone meanwhile.
-		u.rejoin_base = null
-		if kind == "regroup" and not is_regrouping():
-			continue  # It ended while we were away.
+		var m := u.rejoin_mission
+		u.rejoin_mission = null
+		if not (m as QrfMission).on_rejoin(self):
+			continue  # e.g. the regroup ended while it was away.
 		if u.can_accept_mission(m) and assign_mission(u, m):
 			var how := "refitted" if u.flies else "healed"
 			unit_event.emit("%s is %s and back on %s" % [u.display_name, how, m.get_display_name()])
 
 
 ## Before that: units back from healing take up the standby duty they left
-## (Unit.rejoin_kind), and during a Regroup (button) military units join it.
+## (Unit.rejoin_mission), and during a Regroup (button) military units join it.
 func repeat_orders() -> void:
 	_rejoin_duties()
 	_join_regroup()

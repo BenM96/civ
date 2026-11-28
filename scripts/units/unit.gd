@@ -121,14 +121,11 @@ var repeat_target := Vector2i.ZERO
 ## Briefing by itself (the Wait button's number - see Player.move_unit_to_room()).
 ## 0 means it stays until moved.
 var wait_turns_left := 0
-## A standby duty (QRF, Regroup or Intercept) this unit left to heal or refit, to take up again
-## once it's back in Mission Briefing (see Player.repeat_orders()): the
-## mission kind ("" for none), and for QRF the turns of duty it had left
-## (REPEAT_FOREVER for no limit).
-var rejoin_kind := ""
-var rejoin_turns := 0
-## For QRF: the FOB it was based at (see QrfMission.base), or null for the hub.
-var rejoin_base: Variant = null
+## A standby duty (QRF, Regroup or Intercept) this unit left to heal or
+## refit, to take up again once it's back in Mission Briefing (see
+## Player.repeat_orders()): a fresh copy of the mission, made by the mission
+## itself (QrfMission.make_rejoin()), or null.
+var rejoin_mission: Mission = null
 ## Resources being carried home: ResourceDeposit.Type -> int.
 ## The hub unloads this when the unit returns.
 var cargo: Dictionary = {}
@@ -388,9 +385,7 @@ func to_dict() -> Dictionary:
 		"repeats_left": repeats_left,
 		"repeat_target": SaveGame.hex_to_data(repeat_target),
 		"wait_turns_left": wait_turns_left,
-		"rejoin_kind": rejoin_kind,
-		"rejoin_turns": rejoin_turns,
-		"rejoin_base": SaveGame.hex_to_data(rejoin_base) if rejoin_base != null else null,
+		"rejoin": rejoin_mission.to_dict() if rejoin_mission else null,
 		"battle_group": battle_group_id,
 		"health": health,
 		"cargo": SaveGame.resources_to_data(cargo),
@@ -410,9 +405,12 @@ func load_dict(data: Dictionary) -> void:
 	repeats_left = int(data["repeats_left"])
 	repeat_target = SaveGame.hex_from_data(data["repeat_target"])
 	wait_turns_left = int(data["wait_turns_left"])
-	rejoin_kind = str(data["rejoin_kind"])
-	rejoin_turns = int(data["rejoin_turns"])
-	rejoin_base = SaveGame.hex_from_data(data["rejoin_base"]) if data["rejoin_base"] != null else null
+	rejoin_mission = null
+	if data["rejoin"] != null:
+		var r_data: Dictionary = data["rejoin"]
+		rejoin_mission = MissionRegistry.create(player, r_data["kind"], SaveGame.hex_from_data(r_data["target"]))
+		rejoin_mission.unit = self
+		rejoin_mission.load_dict(r_data)
 	battle_group_id = int(data["battle_group"])
 	health = int(data["health"])
 	cargo = SaveGame.resources_from_data(data["cargo"])
@@ -524,7 +522,7 @@ func recall() -> void:
 		return
 	mission = null
 	repeats_left = 0
-	rejoin_kind = ""
+	rejoin_mission = null
 	_path.clear()
 	if hex == player.hex:
 		_arrive_home()
@@ -534,14 +532,19 @@ func recall() -> void:
 
 ## Whether this unit will set out again once home: it has repeats left, or
 ## it's coming back to heal or refit before rejoining (QRF, Intercept...).
+## The kind of the duty it'll take up again (see rejoin_mission), or "".
+func get_rejoin_kind() -> String:
+	return rejoin_mission.get_kind() if rejoin_mission else ""
+
+
 func will_go_out_again() -> bool:
-	return repeats_left != 0 or rejoin_kind != ""
+	return repeats_left != 0 or rejoin_mission != null
 
 
 ## Calls off any repeats (and rejoining), leaving it to carry on home.
 func stop_repeats() -> void:
 	repeats_left = 0
-	rejoin_kind = ""
+	rejoin_mission = null
 
 
 ## Withdraws the mission from a unit that hasn't left yet. Use
@@ -552,7 +555,7 @@ func cancel_mission() -> bool:
 		return false
 	mission = null
 	repeats_left = 0  # Calling it off stops any repeats too.
-	rejoin_kind = ""
+	rejoin_mission = null
 	_path.clear()
 	_set_state(State.IN_HUB)
 	return true

@@ -61,11 +61,22 @@ func get_description() -> String:
 
 
 ## Hurt: an army regroup remembers to take the unit back once it's healed
-## (Unit.rejoin_kind); a battle group takes its units back by itself (see
+## (Unit.rejoin_mission); a battle group takes its units back by itself (see
 ## BattleGroups.update_group()).
 func _leave_to_heal() -> void:
 	if group_id == 0:
 		super()
+
+
+func make_rejoin() -> Mission:
+	var m := RegroupMission.new()
+	m.unit = unit
+	return m
+
+
+## Only if the army's regroup is still on.
+func on_rejoin(player: Player) -> bool:
+	return player.is_regrouping()
 
 
 func to_dict() -> Dictionary:

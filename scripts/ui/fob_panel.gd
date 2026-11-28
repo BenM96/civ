@@ -50,7 +50,7 @@ func fill() -> void:
 	var based := player.fobs.get_units(fob)
 	var away: Array[Unit] = []  # Gone home to heal; back here afterwards.
 	for u in player.units:
-		if u.mission == null and u.rejoin_kind == "qrf" and u.rejoin_base == fob:
+		if u.mission == null and u.get_rejoin_kind() == "qrf" and (u.rejoin_mission as QrfMission).base == fob:
 			away.append(u)
 	column.add_child(UiStyle.heading("QRF based here" + ("  (%d)" % (based.size() + away.size()) if not based.is_empty() or not away.is_empty() else "")))
 

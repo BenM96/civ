@@ -19,7 +19,7 @@ extends Mission
 ## out: straight away if it's standing by, otherwise once it's back.)
 ## Hurt: standing by at the hub, a hurt unit goes off to be healed (Med Bay
 ## or Garage) and comes back on duty once healed, with the turns it had left
-## (Unit.rejoin_kind; the count pauses meanwhile). One that breaks in battle
+## (Unit.rejoin_mission - see make_rejoin(); the count pauses meanwhile). One that breaks in battle
 ## does the same once it's home.
 ## Needs no target tile - unless the colony has an FOB linked to its hub by
 ## belts (see FobBuildable): then the player picks the hub or one of those
@@ -153,9 +153,24 @@ func on_broken() -> void:
 
 ## Remembers the duty, so the unit takes it up again once healed.
 func _leave_to_heal() -> void:
-	unit.rejoin_kind = get_kind()
-	unit.rejoin_turns = turns_left
-	unit.rejoin_base = base
+	unit.rejoin_mission = make_rejoin()
+
+
+## A fresh copy of this duty to take up again after healing (see
+## Unit.rejoin_mission): the same base and turns left.
+func make_rejoin() -> Mission:
+	var m := QrfMission.new(turns_left, base)
+	m.unit = unit
+	return m
+
+
+## The unit is back to take this duty up again (see make_rejoin()): it's
+## based at the hub if its FOB has gone meanwhile. Returns false if the duty
+## is over (see RegroupMission).
+func on_rejoin(player: Player) -> bool:
+	if base != null and not is_valid_base(player, base):
+		base = null  # Its FOB has gone meanwhile.
+	return true
 
 
 func get_progress_text() -> String:
