@@ -1,0 +1,349 @@
+class_name UnitDuties
+extends RefCounted
+## What a colony's units do by themselves between orders (Player.duties):
+## repeating orders, the Builders' shared line job, the army's Regroup,
+## going back to a duty after healing, and Recall / RTB.
+
+var player: Player
+## The line job every Builder joins (see start_builder_group()): {"kind",
+## "target": [x, y], "repeats"}, or {} for none. Idle Builders - and any
+## that come home or finish training later - are given it until it's done.
+## Saved.
+var builder_group_order: Dictionary = {}
+## The Central Hub panel's Regroup button is on: military units coming
+## home join the regroup (see start_regroup()). Part of the saved game.
+var regroup_active := false
+
+
+func _init(p_player: Player) -> void:
+	player = p_player
+
+
+## Makes the line job `kind` at `target` (e.g. "build:conveyor") the one all
+## Builders work on: every idle Builder in Mission Briefing joins now, and
+## any that come home or finish training join later (_join_builder_group())
+## until it's done. `more` is how many more times each repeats it (see
+## Unit.repeats_left). Only line jobs are shared - Builders split their tiles
+## between them (see LineBuildMission).
+func start_builder_group(kind: String, target: Vector2i, more: int) -> void:
+	builder_group_order = {"kind": kind, "target": [target.x, target.y], "repeats": more}
+	_join_builder_group()
+
+
+## Gives the group job (builder_group_order) to idle Builders that aren't
+## repeating something of their own - but never more Builders than the job
+## has tiles left to work on, so the rest stay free for other orders. Ends
+## the group once there's nothing left to build, or the job can't be given
+## any more.
+func _join_builder_group() -> void:
+	if builder_group_order.is_empty():
+		return
+	var kind: String = builder_group_order["kind"]
+	var target := Vector2i(int(builder_group_order["target"][0]), int(builder_group_order["target"][1]))
+	var plan := MissionRegistry.create(player, kind, target)
+	if not plan is LineBuildMission or plan.get_next_jobs(player, player.map, player.hex).is_empty():
+		builder_group_order = {}  # Done (or nothing to share).
+		return
+	var room_for: int = plan.get_next_jobs(player, player.map, player.hex).size()
+	for u in player.units:
+		if u.mission is LineBuildMission and u.mission.get_kind() == kind and u.mission.target == target:
+			room_for -= 1
+	for u in player.units:
+		if not u is Builder or not u.needs_orders() or u.repeats_left != 0:
+			continue
+		if room_for <= 0:
+			return  # Enough Builders on it already.
+		var m := MissionRegistry.create(player, kind, target)
+		var reason := Orders.get_invalid_reason(player, u, m)
+		if reason == "" and player.assign_mission(u, m):
+			u.set_repeats(target, int(builder_group_order["repeats"]))
+			room_for -= 1
+		elif reason != "":
+			player.unit_event.emit("Builders stopped joining %s: %s" % [m.get_description(), reason])
+			builder_group_order = {}
+			return
+
+
+## Recall (the Field panel): one unit out on the map drops its mission and
+## any repeats and heads home, bringing back anything it carries. A unit in a
+## battle group can't be recalled on its own: recalling its group's star
+## brings the whole group home (and stops the group's repeats). Returns ""
+## or why it can't.
+## A unit already heading home just has its repeats called off.
+func recall_unit(u: Unit) -> String:
+	if u.flies:
+		return "aircraft come home by themselves"
+	if u.battle_group_id != 0:
+		return "%s is in %s - recall the group's star to bring the whole group home" % [
+			u.display_name, player.battle_groups.get_group_of(u).display_name]
+	if u is BattleGroupUnit and u.state == Unit.State.ON_MISSION and not u.is_in_hub():
+		player.battle_groups.recall(u as BattleGroupUnit)
+		player.unit_event.emit("%s and its units were recalled to the hub" % u.display_name)
+		return ""
+	if u.state == Unit.State.RETURNING and not u.is_in_hub():
+		if not u.will_go_out_again():
+			return "it's already heading home"
+		u.stop_repeats()
+		player.unit_event.emit("%s will stand down when it gets home" % u.display_name)
+		return ""
+	if u.state != Unit.State.ON_MISSION or u.is_in_hub():
+		return "it isn't out on a mission"
+	u.recall()
+	player.unit_event.emit("%s was recalled to the hub" % u.display_name)
+	return ""
+
+
+## RTB (return to base): every unit drops what it's doing and comes home.
+## Units still waiting to set out (or waiting at the hub, like the QRF or a
+## Builder short of resources) are stood down on the spot, getting back
+## whatever they were given for the job; units out on the map turn for home,
+## bringing back anything they carry. No repeats or group job carry on.
+## Units off duty in their quarters stay there. Returns how many were
+## recalled.
+func recall_all() -> int:
+	builder_group_order = {}
+	var count := 0
+	for u in player.units.duplicate():
+		u.repeats_left = 0
+		if u.mission == null:
+			continue
+		if u.can_cancel_mission():
+			player.cancel_mission(u)
+		else:
+			u.recall()
+		count += 1
+	if count > 0:
+		player.unit_event.emit("RTB: %d unit(s) recalled to the hub" % count)
+	return count
+
+
+## Starts a regroup - the Central Hub panel's Regroup button, or any unit
+## given Regroup in Mission Briefing (see Orders). Every ground military unit
+## (get_regroup_units(); never aircraft) joins in: ones waiting in Mission
+## Briefing go on Regroup now; ones waiting to set out are stood down (any
+## cost refunded) and join; ones out on the map drop their missions and
+## come home (Unit.recall()), joining when they get there (see
+## repeat_orders()) - except QRF units, which carry on with their QRF job.
+## It lasts until the army is all home and healed (check_regroup()). Returns
+## "" if it started, otherwise why not.
+func start_regroup() -> String:
+	var refusal := start_regroup_refusal()
+	if refusal != "":
+		return refusal
+	regroup_active = true
+	var recalled := 0
+	for u in get_regroup_units():
+		if u.mission is QrfMission and (u.mission as QrfMission).base != null:
+			(u.mission as QrfMission).base = null  # Comes home from its FOB.
+			u.set_destination(player.hex)
+			continue
+		if u.mission == null or u.mission is QrfMission:
+			continue
+		u.repeats_left = 0
+		if u.can_cancel_mission():
+			player.cancel_mission(u)
+		elif u.state == Unit.State.ON_MISSION:
+			u.recall()
+			recalled += 1
+	# Battle groups come home as a whole (a group on QRF carries on, like
+	# its units). The rest regroup with the army; when it's over their stars
+	# go to Mission Briefing (see finish_regroup()).
+	for group in player.battle_groups.get_all():
+		if group.mission is QrfMission:
+			continue
+		player.battle_groups.start_regroup(group)
+		if group.mission == null:
+			continue
+		group.repeats_left = 0
+		if group.can_cancel_mission():
+			player.cancel_mission(group)
+		elif group.state == Unit.State.ON_MISSION:
+			group.recall()
+	player.unit_event.emit("Regroup: the whole army is coming home to stand by until every unit is home and healed%s" % (
+		" (%d recalled)" % recalled if recalled > 0 else ""))
+	_join_regroup()
+	return ""
+
+
+## Why the Regroup button can't start a regroup now, or "" if it can.
+func start_regroup_refusal() -> String:
+	if regroup_active:
+		return "a regroup is already under way"
+	if get_regroup_units().is_empty():
+		return "no military units to regroup"
+	return ""
+
+
+## Units that take part in a regroup: for the whole army (`group` null),
+## every military unit that can stand by; for one battle group, its units.
+func get_regroup_units(group: BattleGroupUnit = null) -> Array[Unit]:
+	var result: Array[Unit] = []
+	for u in (player.battle_groups.get_members(group) if group else player.units):
+		if u.can_take("regroup"):
+			result.append(u)
+	return result
+
+
+## Whether a regroup is on - for the whole army (`group` null): the button's,
+## or any unit given Regroup (or away healing from one); for one battle
+## group: while it's regrouping (BattleGroupUnit.regrouping).
+func is_regrouping(group: BattleGroupUnit = null) -> bool:
+	if group:
+		return group.regrouping
+	if regroup_active:
+		return true
+	for u in player.units:
+		if (u.mission is RegroupMission and (u.mission as RegroupMission).group_id == 0) or u.get_rejoin_kind() == "regroup":
+			return true
+	return false
+
+
+## Whether `unit` counts as regrouped: in the hub and at full health (a hurt
+## unit the hub has nowhere to heal - no Med Bay or Garage yet - counts as
+## healed), and not refitting or out on some other job. Units just given an
+## order (waiting to set out) count too.
+func is_regrouped(unit: Unit) -> bool:
+	if not unit.is_in_hub() or unit.refit_turns_left > 0:
+		return false
+	if unit.is_injured() and player.get_healing_room_for(unit) != null:
+		return false
+	return unit.mission == null or unit.mission is QrfMission or unit.state == Unit.State.DEPLOYING
+
+
+## How many of the regrouping units (the army's, or one battle group's) are
+## home and at full health, and how many there are: [home, total].
+func get_regroup_progress(group: BattleGroupUnit = null) -> Array:
+	var regrouping := get_regroup_units(group)
+	var home := 0
+	for u in regrouping:
+		if is_regrouped(u):
+			home += 1
+	return [home, regrouping.size()]
+
+
+## Ends the army's regroup once every military unit that can regroup is in
+## the hub and at full health (see finish_regroup()). A battle group's own
+## regroup is checked by BattleGroups.update_group().
+func check_regroup() -> void:
+	if not is_regrouping():
+		return
+	var progress := get_regroup_progress()
+	if progress[0] < progress[1]:
+		return
+	regroup_active = false
+	var ready := finish_regroup()
+	player.unit_event.emit("Regroup complete: %d unit(s) home, healed and ready for orders" % ready)
+
+
+## Ends a regroup (the whole army's, or `group`'s): its units come off
+## whatever standby duty they were on (Regroup - and, for the army, QRF) and
+## go where they wait for orders (get_ready_room(): Mission Briefing, or a
+## grouped unit's quarters). Units just given some other order (waiting to
+## set out) keep it. Returns how many units are ready.
+func finish_regroup(group: BattleGroupUnit = null) -> int:
+	var scope := group.id if group else 0
+	var ready := 0
+	for u in get_regroup_units(group):
+		if group == null:
+			u.rejoin_mission = null
+		var ours := u.mission is RegroupMission and (u.mission as RegroupMission).group_id == scope
+		if (u.state == Unit.State.DEPLOYING and not ours) or u.refit_turns_left > 0:
+			continue  # Just given another order: keeps it.
+		if u.mission:
+			var army_duty := group == null and u.mission is QrfMission
+			if not (ours or army_duty) or not u.can_cancel_mission():
+				continue
+			player.cancel_mission(u)
+		u.repeats_left = 0
+		u.set_room(player.get_ready_room(u))
+		ready += 1
+	if group == null:
+		# Groups on QRF standby are stood down too; every group's star goes to
+		# Mission Briefing for its next orders (see BattleGroups.update_group()).
+		for star in player.battle_groups.get_all():
+			if star.mission and star.can_cancel_mission():
+				player.cancel_mission(star)
+			star.repeats_left = 0
+			player.battle_groups.update_group(star)
+	return ready
+
+
+## While the Regroup button is on, puts every military unit waiting at home
+## on Regroup (instead of any repeat order): those in Mission Briefing, and
+## units in a battle group waiting in their quarters. (A battle group's own
+## regroup is run by BattleGroups.update_group().)
+func _join_regroup() -> void:
+	if not regroup_active:
+		return
+	for u in player.units:
+		var waiting := u.needs_orders() or (u.battle_group_id != 0 and u.state == Unit.State.IN_HUB \
+			and u.mission == null and u.refit_turns_left <= 0 and not (u.is_injured() and player.get_healing_room_for(u) != null))
+		if waiting and u.can_take("regroup"):
+			var m := RegroupMission.new()
+			if u.can_accept_mission(m) and player.assign_mission(u, m):
+				u.repeats_left = 0
+
+
+## Gives a repeating unit (see Unit.repeats_left) its last mission again
+## once it's back in Mission Briefing; it sets out next turn. If the hub
+## can't pay for it yet, it waits and tries again next turn. If the order
+## can't be given any more (e.g. the deposit has run out), the unit stops
+## repeating and waits for new orders.
+## Units back in Mission Briefing after healing take up the standby duty they
+## left to heal or refit (Unit.rejoin_mission - QRF or Intercept with the
+## turns it had left, or Regroup if the regroup is still on; see
+## QrfMission.on_rejoin()).
+func _rejoin_duties() -> void:
+	for u in player.units:
+		if u.rejoin_mission == null or not u.needs_orders():
+			continue
+		var m := u.rejoin_mission
+		u.rejoin_mission = null
+		if not (m as QrfMission).on_rejoin(player):
+			continue  # e.g. the regroup ended while it was away.
+		if u.can_accept_mission(m) and player.assign_mission(u, m):
+			var how := "refitted" if u.flies else "healed"
+			player.unit_event.emit("%s is %s and back on %s" % [u.display_name, how, m.get_display_name()])
+
+
+## Before that: units back from healing take up the standby duty they left
+## (Unit.rejoin_mission), and during a Regroup (button) military units join it.
+func repeat_orders() -> void:
+	_rejoin_duties()
+	_join_regroup()
+	for u in player.units:
+		if u.repeats_left == 0 or not u.needs_orders():
+			continue
+		if u is BattleGroupUnit:
+			_repeat_group_order(u as BattleGroupUnit)
+			continue
+		var m := MissionRegistry.create(player, u.last_mission_kind, u.repeat_target)
+		if m != null and m.is_valid_for(u) and not player.can_afford(m.get_cost()):
+			continue  # Waits until it can afford it.
+		var reason := "it isn't a mission any more" if m == null else Orders.get_invalid_reason(player, u, m)
+		var more := u.repeats_left
+		if reason == "" and not player.assign_mission(u, m):
+			reason = "it can't be given"
+		if reason != "":
+			u.repeats_left = 0
+			player.unit_event.emit("%s stopped repeating its order: %s" % [u.display_name, reason])
+			continue
+		u.repeats_left = more - 1 if more > 0 else more
+	_join_builder_group()
+
+
+## A battle group back in Mission Briefing with repeats left takes its last
+## order again (see repeat_orders()).
+func _repeat_group_order(group: BattleGroupUnit) -> void:
+	var kind := group.last_mission_kind.trim_prefix("battle_group:")
+	var reason := player.battle_groups.get_mission_refusal(group, kind, group.repeat_target)
+	if reason.begins_with("need "):
+		return  # Waits until it can afford it.
+	var more := group.repeats_left
+	if reason == "":
+		reason = player.battle_groups.give_mission(group, kind, group.repeat_target, 1)
+	if reason != "":
+		group.repeats_left = 0
+		player.unit_event.emit("%s stopped repeating its order: %s" % [group.display_name, reason])
+		return
+	group.repeats_left = more - 1 if more > 0 else more

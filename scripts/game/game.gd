@@ -510,7 +510,7 @@ func _on_structure_lost(h: Vector2i, type: Structure.Type, owner_faction: int, b
 func _update_fog() -> void:
 	map.set_seen(local_player.id, Visibility.compute(map, local_player))
 	for colony in players:
-		colony.queue_redraw()
+		colony.redraw_hub()
 		for u in colony.units:
 			if not u.is_animating():  # Moving ones check at each step.
 				u.refresh_visibility()

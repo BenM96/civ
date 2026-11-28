@@ -12,24 +12,32 @@ extends Node2D
 
 ## Emitted whenever any unit changes state (joins, departs, returns...).
 signal units_changed
+
 ## Human-readable message for the event log.
 signal unit_event(message: String)
 
 ## Emitted when the stockpile changes.
 signal inventory_changed
+
 ## Emitted when the training queue changes.
 signal training_changed
+
 ## Emitted when the set of extractors linked to the hub changes.
 signal network_changed
+
 ## Emitted when a building is added to (or removed from) the hub.
 signal buildings_changed
+
 ## Emitted when research is started, cancelled or finished.
 signal research_changed
+
 ## A newly linked extractor started delivering (lets the game report rivals).
 signal extractor_connected(h: Vector2i, type: ResourceDeposit.Type)
+
 ## The hub lost health to `attacker`'s Infantry demolishing it (see
 ## damage_hub()). `health` is what's left (0: knocked out).
 signal hub_damaged(attacker: Player, health: int)
+
 ## The hub was repaired (see repair_hub()).
 signal hub_repaired(health: int)
 
@@ -51,92 +59,185 @@ class TrainingOrder:
 ## tiles store as their structure_owner. Name and colour come from Faction.
 ## Set before place().
 var id := Faction.NONE
+
 ## Played by the computer (an AiController gives its orders) rather than a
 ## human.
 var is_ai := false
+
 ## Colonies on the same team are allies: they never fight each other (their
 ## units don't start battles or shoot each other), can't aim missions at
 ## each other's structures or hubs, and win together (control points held
 ## by any of them count for all - see TurnManager). At the moment you play
 ## alone (HUMAN_TEAM) against every AI (AI_TEAM).
 var team := 0
+
 const HUMAN_TEAM := 0
+
 const AI_TEAM := 1
+
 ## Where the hub stands on the map. Units set out from and return here.
 var hex: Vector2i
+
 var map: HexMap
+
 ## Eliminated (lost every unit with none in training): no units, no turns,
 ## left standing as a ruin.
 var collapsed := false
 
 ## What the hub is called on the map.
 const HUB_NAME := "Central Hub"
+
 ## The hub's health when undamaged. Each demolish by an enemy Infantry takes
 ## 1 off; at 0 the colony is knocked out (see is_wiped_out()).
 const HUB_MAX_HEALTH := 10
+
 ## What repairing 1 health costs (see repair_hub()).
 const HUB_REPAIR_COST := {ResourceDeposit.Type.TITANIUM: 10, ResourceDeposit.Type.SEDIMENT: 10}
+
 var hub_health := HUB_MAX_HEALTH
+
 ## Repaired this turn already (only once a turn). Cleared in finish_turn().
 var hub_repaired_this_turn := false
+
 ## The colony that last damaged the hub, or null.
 var last_attacker: Player = null
 
 ## Buildings inside the hub, in the order they were added.
 var buildings: Array[Building] = []
+
 ## Buildings paid for this turn (their ids), finished at the end of the turn
 ## (see run_hub()).
 var building_queue: Array[String] = []
+
 ## One of every building type, for looking up names, costs and limits.
 var building_types: Array[Building] = Building.create_all()
+
 ## This game's tech trees, shared by every colony (set by Game).
-var tech_trees: TechTrees
+var tech_trees: TechTrees:
+	get:
+		return research.tech_trees
+	set(value):
+		research.tech_trees = value
+
 ## Techs researched (ids), in the order they finished. Saved.
-var researched: Array[String] = []
+var researched: Array[String]:
+	get:
+		return research.researched
+	set(value):
+		research.researched = value
+
 ## Techs paid for this turn (ids), researched in the Hub step. Saved.
-var research_queue: Array[String] = []
+var research_queue: Array[String]:
+	get:
+		return research.research_queue
+	set(value):
+		research.research_queue = value
+
 ## The line job every Builder joins (see start_builder_group()): {"kind",
 ## "target": [x, y], "repeats"}, or {} for none. Idle Builders - and any
 ## that come home or finish training later - are given it until it's done.
 ## Saved.
-var builder_group_order: Dictionary = {}
+var builder_group_order: Dictionary:
+	get:
+		return duties.builder_group_order
+	set(value):
+		duties.builder_group_order = value
+
 ## A colony only ever has one Miner (see Miner).
 const MINER_LIMIT := 1
+
 ## The most Builders a colony may have before any Workforce tech.
 const BASE_BUILDER_LIMIT := 1
+
 ## The hub's rooms (see Room). Every unit in the hub is in one of them.
 var rooms: Array[Room] = Room.create_all()
+
 var units: Array[Unit] = []
+
 ## Stockpiled resources: ResourceDeposit.Type -> int.
-var inventory: Dictionary = {}
+var inventory: Dictionary:
+	get:
+		return economy.inventory
+	set(value):
+		economy.inventory = value
+
+## The parts that hold most of the colony's state and rules (see each
+## class). Player passes calls on to them, so the rest of the game just
+## talks to Player.
+var research: PlayerResearch
+var economy: PlayerEconomy
+var network: SupplyNetwork
+var training: PlayerTraining
+var duties: UnitDuties
+## Draws the hub (see HubView).
+var _hub_view: HubView
 ## The colony's battle groups (see BattleGroups). Their stars and units are
 ## in `units` like any other; this holds the rules.
 var battle_groups: BattleGroups
+
 ## Our FOBs (see Fobs).
 var fobs: Fobs
+
 ## Units this hub knows how to train.
 var blueprints: Array[UnitBlueprint] = []
+
 ## Only the first order progresses; the rest wait their turn.
-var training_queue: Array[TrainingOrder] = []
+var training_queue: Array[TrainingOrder]:
+	get:
+		return training.training_queue
+	set(value):
+		training.training_queue = value
+
 ## Military units (not civilians) we've paid to train so far, cancelled
 ## orders aside. Each makes the next military unit cost 1 more Gold (see
 ## get_training_cost()). Part of the saved game.
-var military_trained := 0
+var military_trained: int:
+	get:
+		return training.military_trained
+	set(value):
+		training.military_trained = value
+
 ## The Central Hub panel's Regroup button is on: military units coming
 ## home join the regroup (see start_regroup()). Part of the saved game.
-var regroup_active := false
+var regroup_active: bool:
+	get:
+		return duties.regroup_active
+	set(value):
+		duties.regroup_active = value
+
 ## Structures this hub's Builders can construct.
 var buildables: Array[Buildable] = []
+
 ## Supply network: hex -> next hex towards the hub, for every tile linked
 ## to the hub through conveyors/extractors (the hub maps to itself).
-var _network: Dictionary = {}
+var _network: Dictionary:
+	get:
+		return network._network
+	set(value):
+		network._network = value
+
 ## Extractor hexes that were producing last time the network was checked.
-var _producing: Dictionary = {}
+var _producing: Dictionary:
+	get:
+		return network._producing
+	set(value):
+		network._producing = value
+
 ## Extractor hex -> hundredths of a unit mined towards its next delivery.
-var _extractor_progress: Dictionary = {}
+var _extractor_progress: Dictionary:
+	get:
+		return economy._extractor_progress
+	set(value):
+		economy._extractor_progress = value
+
 ## Hundredths of a unit of Electrum made by units on Research (see
 ## ResearchMission) towards the next whole one.
-var _research_progress := 0
+var _research_progress: int:
+	get:
+		return economy._research_progress
+	set(value):
+		economy._research_progress = value
+
 ## unit_name -> how many of that type this colony has ever had (starting and
 ## trained; never goes down when one dies). Gives units names that are never
 ## reused ("Infantry 3").
@@ -144,6 +245,13 @@ var _units_ever_had: Dictionary = {}
 
 
 func _init() -> void:
+	research = PlayerResearch.new(self)
+	economy = PlayerEconomy.new(self)
+	network = SupplyNetwork.new(self)
+	training = PlayerTraining.new(self)
+	duties = UnitDuties.new(self)
+	_hub_view = HubView.new(self)
+	add_child(_hub_view)  # First, so the hub draws under the units.
 	battle_groups = BattleGroups.new(self)
 	fobs = Fobs.new(self)
 	# Units this hub can train. Their costs, training times and upkeep are
@@ -155,6 +263,12 @@ func _init() -> void:
 			Chopper, Fighter, FighterBomber, Bomber]:
 		blueprints.append(UnitBlueprint.new(unit_script))
 	buildables = Buildable.create_all()
+
+
+## Redraws the hub (its badge, health bar or colours changed).
+func redraw_hub() -> void:
+	if _hub_view:
+		_hub_view.queue_redraw()
 
 
 ## "Your colony" for the player at this computer, otherwise e.g. "Pink colony".
@@ -203,10 +317,9 @@ func get_building_type(building_id: String) -> Building:
 	return null
 
 
-## Whether we have the tech (if any) that lets the hub build `building_id`.
+## See PlayerResearch.has_building_tech().
 func has_building_tech(building_id: String) -> bool:
-	var tech := TechList.unlocking_building(building_id)
-	return tech == null or _has_unlock(tech)
+	return research.has_building_tech(building_id)
 
 
 ## Why the hub can't order a `building_id` right now, or "" if it can.
@@ -234,7 +347,7 @@ func order_building(building_id: String) -> String:
 	if reason != "":
 		return reason
 	var type := get_building_type(building_id)
-	_change_resources(type.cost, -1)
+	change_resources(type.cost, -1)
 	building_queue.append(building_id)
 	unit_event.emit("Started building a %s (%s) - ready at the end of the turn" % [type.display_name, Cost.format(type.cost)])
 	buildings_changed.emit()
@@ -247,7 +360,7 @@ func cancel_building(index: int) -> bool:
 		return false
 	var type := get_building_type(building_queue[index])
 	building_queue.remove_at(index)
-	_change_resources(type.cost, 1)
+	change_resources(type.cost, 1)
 	unit_event.emit("Cancelled the %s (refunded %s)" % [type.display_name, Cost.format(type.cost)])
 	buildings_changed.emit()
 	return true
@@ -266,43 +379,24 @@ func _finish_buildings() -> void:
 
 # --- Research (see Tech, TechList, TechTrees) --------------------------------
 
-## Whether `tech_id` has been researched (finished, not just paid for).
+## See PlayerResearch.has_tech().
 func has_tech(tech_id: String) -> bool:
-	return tech_id in researched
+	return research.has_tech(tech_id)
 
 
-## Whether what `tech` unlocks is available to us.
-func _has_unlock(tech: Tech) -> bool:
-	return has_tech(tech.id)
-
-
-## The techs we've researched.
+## See PlayerResearch.get_researched_techs().
 func get_researched_techs() -> Array[Tech]:
-	var result: Array[Tech] = []
-	for tech_id in researched:
-		var tech := TechList.get_tech(tech_id)
-		if tech:  # Skips techs since taken out of the game (disabled/techs/).
-			result.append(tech)
-	return result
+	return research.get_researched_techs()
 
 
-## The most of `building_id` the hub may have: its base max_count, raised
-## by techs (e.g. Hydroponics for Greenhouses).
+## See PlayerResearch.get_building_limit().
 func get_building_limit(building_id: String) -> int:
-	var type := get_building_type(building_id)
-	var limit := type.max_count if type else 0
-	for tech in get_researched_techs():
-		limit += tech.building_limit_bonus.get(building_id, 0)
-	return limit
+	return research.get_building_limit(building_id)
 
 
-## The most Builders we may have (alive and in training):
-## BASE_BUILDER_LIMIT, raised by the Workforce techs.
+## See PlayerResearch.get_builder_limit().
 func get_builder_limit() -> int:
-	var limit := BASE_BUILDER_LIMIT
-	for tech in get_researched_techs():
-		limit += tech.builder_limit_bonus
-	return limit
+	return research.get_builder_limit()
 
 
 ## How many units called `unit_name` (e.g. "Builder") we have, alive and in
@@ -315,141 +409,69 @@ func count_units_named(unit_name: String) -> int:
 	return count
 
 
-## The most of `unit_name` we may have, or -1 for no limit: the Miner
-## (MINER_LIMIT) and Builder (get_builder_limit()) are capped.
+## See PlayerResearch.get_unit_limit().
 func get_unit_limit(unit_name: String) -> int:
-	if unit_name == Miner.NAME:
-		return MINER_LIMIT
-	if unit_name == Builder.NAME:
-		return get_builder_limit()
-	return -1
+	return research.get_unit_limit(unit_name)
 
 
-## Extra damage every unit of type `attacker` does to units of type `target`
-## (Weapons techs, Civil Defence).
+## See PlayerResearch.get_type_damage_bonus().
 func get_type_damage_bonus(attacker: Unit.UnitType, target: Unit.UnitType) -> int:
-	var bonus := 0
-	for tech in get_researched_techs():
-		if tech.type_damage_attacker == attacker:
-			bonus += tech.type_damage_bonus.get(target, 0)
-	return bonus
+	return research.get_type_damage_bonus(attacker, target)
 
 
-## Extra movement points for every land unit (All-Terrain Drives).
-## Extra tiles every vision-giving structure sees (CCTV - see Visibility).
+## See PlayerResearch.get_vision_bonus().
 func get_vision_bonus() -> int:
-	var bonus := 0
-	for tech in get_researched_techs():
-		bonus += tech.vision_bonus
-	return bonus
+	return research.get_vision_bonus()
 
 
-## Tiles linked to the hub by belts: the hub, and the belts, extractors,
-## FOBs and command points on its network (see update_network()).
+## See SupplyNetwork.get_network_tiles().
 func get_network_tiles() -> Array[Vector2i]:
-	var result: Array[Vector2i] = []
-	for h: Vector2i in _network:
-		result.append(h)
-	return result
+	return network.get_network_tiles()
 
 
+## See PlayerResearch.get_movement_bonus().
 func get_movement_bonus() -> int:
-	var bonus := 0
-	for tech in get_researched_techs():
-		bonus += tech.movement_bonus
-	return bonus
+	return research.get_movement_bonus()
 
 
-## What one of our extractors on a deposit of `type` delivers per turn: the
-## resource's own rate plus any tech bonus (Advanced Drilling).
+## See PlayerResearch.get_extractor_output().
 func get_extractor_output(type: ResourceDeposit.Type) -> float:
-	var output := ExtractorBuildable.output_for(type)
-	for tech in get_researched_techs():
-		output += tech.extractor_bonus.get(type, 0.0)
-	return output
+	return research.get_extractor_output(type)
 
 
-## Why Builders can't build `buildable` yet (a tech it needs), or "".
+## See PlayerResearch.get_buildable_refusal().
 func get_buildable_refusal(buildable: Buildable) -> String:
-	var tech := TechList.unlocking_buildable(buildable.id)
-	if tech and not _has_unlock(tech):
-		return "needs the %s tech" % tech.display_name
-	return ""
+	return research.get_buildable_refusal(buildable)
 
 
-## Why `tech_id` can't be researched right now, or "" if it can: it must be
-## the next one on its tree (the one before researched, not just paid for),
-## its prerequisite researched, and the Electrum to hand.
+## See PlayerResearch.get_research_refusal().
 func get_research_refusal(tech_id: String) -> String:
-	var tech := TechList.get_tech(tech_id)
-	if tech == null or tech_trees == null:
-		return "no such tech"
-	if has_tech(tech_id):
-		return "already researched"
-	if tech_id in research_queue:
-		return "being researched - done at the end of the turn"
-	var previous := tech_trees.get_previous(tech_id)
-	if previous != "" and not has_tech(previous):
-		return "research %s first" % TechList.get_tech(previous).display_name
-	if tech.requires != "" and not has_tech(tech.requires):
-		return "needs the %s tech" % TechList.get_tech(tech.requires).display_name
-	var cost := get_research_cost(tech_id)
-	if not can_afford(cost):
-		return "need %s" % Cost.format(cost)
-	return ""
+	return research.get_research_refusal(tech_id)
 
 
-## What researching `tech_id` costs: its place on its tree, in Electrum.
+## See PlayerResearch.get_research_cost().
 func get_research_cost(tech_id: String) -> Dictionary:
-	return {ResourceDeposit.Type.ELECTRUM: tech_trees.get_cost_of(tech_id)}
+	return research.get_research_cost(tech_id)
 
 
-## Pays for a tech; it's researched at the end of the turn. Returns "" if
-## it was started, otherwise why not.
+## See PlayerResearch.research_tech().
 func research_tech(tech_id: String) -> String:
-	var reason := get_research_refusal(tech_id)
-	if reason != "":
-		return reason
-	var cost := get_research_cost(tech_id)
-	_change_resources(cost, -1)
-	research_queue.append(tech_id)
-	unit_event.emit("Started researching %s (%s) - done at the end of the turn" % [
-		TechList.get_tech(tech_id).display_name, Cost.format(cost)])
-	research_changed.emit()
-	return ""
+	return research.research_tech(tech_id)
 
 
-## Calls off research paid for this turn, refunding it in full.
+## See PlayerResearch.cancel_research().
 func cancel_research(tech_id: String) -> bool:
-	if not tech_id in research_queue:
-		return false
-	research_queue.erase(tech_id)
-	var cost := get_research_cost(tech_id)
-	_change_resources(cost, 1)
-	unit_event.emit("Cancelled researching %s (refunded %s)" % [
-		TechList.get_tech(tech_id).display_name, Cost.format(cost)])
-	research_changed.emit()
-	return true
+	return research.cancel_research(tech_id)
 
 
-func _finish_research() -> void:
-	if research_queue.is_empty():
-		return
-	for tech_id in research_queue:
-		researched.append(tech_id)
-		unit_event.emit("Research complete: %s - %s" % [
-			TechList.get_tech(tech_id).display_name, TechList.get_tech(tech_id).get_effect_text()])
-	research_queue.clear()
-	research_changed.emit()
+## See PlayerResearch.finish_research().
+func finish_research() -> void:
+	research.finish_research()
 
 
-## What every building in the hub produces in a turn: Type -> int.
+## See PlayerEconomy.get_building_output().
 func get_building_output() -> Dictionary:
-	var total := {}
-	for b in buildings:
-		for type in b.output:
-			total[type] = total.get(type, 0) + b.output[type]
-	return total
+	return economy.get_building_output()
 
 
 ## The blueprint for training a unit type, e.g. "Builder", or null.
@@ -486,7 +508,7 @@ func add_unit(unit: Unit) -> void:
 	unit.mission_failed.connect(_on_unit_mission_failed)
 	unit.returned_to_hub.connect(_on_unit_returned)
 	units_changed.emit()
-	queue_redraw()
+	redraw_hub()
 
 
 ## Takes a unit killed in combat out of the colony. Whatever it was carrying,
@@ -503,7 +525,7 @@ func remove_unit(unit: Unit) -> void:
 	if unit.battle_group_id != 0:
 		battle_groups.on_member_dropped(unit)  # Its group may break, or go.
 	units_changed.emit()
-	queue_redraw()
+	redraw_hub()
 
 
 func get_garrison() -> Array[Unit]:
@@ -700,7 +722,7 @@ func assign_mission(unit: Unit, mission: Mission) -> bool:
 	var cost := mission.get_cost()
 	if not can_afford(cost):
 		return false
-	_change_resources(cost, -1)
+	change_resources(cost, -1)
 	unit.assign_mission(mission)
 	unit.set_room(mission.get_departure_room_id())
 	unit.add_materials(cost)
@@ -717,7 +739,7 @@ func cancel_mission(unit: Unit) -> bool:
 		return false
 	if not unit.cancel_mission():
 		return false
-	_change_resources(unit.take_materials(), 1)
+	change_resources(unit.take_materials(), 1)
 	unit.set_room(_room_for_returning(unit))
 	if unit is BattleGroupUnit:
 		battle_groups.cancel(unit as BattleGroupUnit)
@@ -725,157 +747,86 @@ func cancel_mission(unit: Unit) -> bool:
 	return true
 
 
-## Hands the hub's resources to `unit` to carry for a job (Unit.materials).
-## Returns false (taking nothing) if the stockpile can't cover `cost`.
+## See PlayerEconomy.give_materials().
 func give_materials(unit: Unit, cost: Dictionary) -> bool:
-	if not pay(cost):
-		return false
-	unit.add_materials(cost)
-	return true
+	return economy.give_materials(unit, cost)
 
 
-## Puts whatever `unit` is carrying for its job back in the stockpile.
-## Returns what came back.
+## See PlayerEconomy.take_back_materials().
 func take_back_materials(unit: Unit) -> Dictionary:
-	var returned := unit.take_materials()
-	_change_resources(returned, 1)
-	return returned
+	return economy.take_back_materials(unit)
 
 
-## Adds to the stockpile. Resources that aren't stored (Biomass - see
-## ResourceType.stored) are ignored: they count as production instead.
+## See PlayerEconomy.add_resource().
 func add_resource(type: ResourceDeposit.Type, amount: int) -> void:
-	if not ResourceDeposit.get_info(type).stored:
-		return
-	inventory[type] = get_resource(type) + amount
-	inventory_changed.emit()
+	economy.add_resource(type, amount)
 
 
+## See PlayerEconomy.get_resource().
 func get_resource(type: ResourceDeposit.Type) -> int:
-	return inventory.get(type, 0)
+	return economy.get_resource(type)
 
 
-## Takes `cost` from the stockpile if the colony can afford it. Returns
-## whether it did.
+## See PlayerEconomy.pay().
 func pay(cost: Dictionary) -> bool:
-	if not can_afford(cost):
-		return false
-	_change_resources(cost, -1)
-	return true
+	return economy.pay(cost)
 
 
+## See PlayerEconomy.can_afford().
 func can_afford(cost: Dictionary) -> bool:
-	return Cost.fits(cost, inventory)
+	return economy.can_afford(cost)
 
 
-func _change_resources(cost: Dictionary, direction: int) -> void:
-	if cost.is_empty():
-		return
-	for type in cost:
-		inventory[type] = get_resource(type) + cost[type] * direction
-	inventory_changed.emit()
+## See PlayerEconomy.change_resources().
+func change_resources(cost: Dictionary, direction: int) -> void:
+	economy.change_resources(cost, direction)
 
 
 # --- Training --------------------------------------------------------------
 
-## What training one more of `blueprint` costs: its base price, and for a
-## military unit (anything but a civilian) 1 more Gold for every military
-## unit we've trained before (military_trained).
+## See PlayerTraining.get_training_cost().
 func get_training_cost(blueprint: UnitBlueprint) -> Dictionary:
-	var cost := blueprint.base_cost.duplicate()
-	if is_military(blueprint) and military_trained > 0:
-		var gold := ResourceDeposit.Type.GOLD
-		cost[gold] = cost.get(gold, 0) + military_trained
-	return cost
+	return training.get_training_cost(blueprint)
 
 
-## Fighting units: everything but civilians (Miner, Builder).
+## See PlayerTraining.is_military().
 static func is_military(blueprint: UnitBlueprint) -> bool:
-	return blueprint.unit_type != Unit.UnitType.CIVILIAN
+	return PlayerTraining.is_military(blueprint)
 
 
-## Whether we have the tech (if any) that unlocks `blueprint`.
+## See PlayerResearch.has_unit_tech().
 func has_unit_tech(blueprint: UnitBlueprint) -> bool:
-	var tech := TechList.unlocking_unit(blueprint.unit_name)
-	return tech == null or _has_unlock(tech)
+	return research.has_unit_tech(blueprint)
 
 
-## Whether the room that holds `blueprint` while training (its quarters)
-## is open, i.e. its building has been built.
+## See PlayerTraining.has_training_building().
 func has_training_building(blueprint: UnitBlueprint) -> bool:
-	return get_missing_training_building(blueprint) == ""
+	return training.has_training_building(blueprint)
 
 
-## The building `blueprint` needs before it can train, or "" if none.
+## See PlayerTraining.get_missing_training_building().
 func get_missing_training_building(blueprint: UnitBlueprint) -> String:
-	for room in rooms:
-		if room.holds_training(blueprint) and not is_room_open(room):
-			return room.required_building
-	return ""
+	return training.get_missing_training_building(blueprint)
 
 
-## Why `blueprint` can't be trained at all right now (e.g. "needs a
-## Barracks"), or "" if it can - not counting whether we can afford it. A
-## unit needs the room that holds it while training (its quarters) to be
-## built, and its unlock tech if it has one (see TechList); the Miner and
-## Builders are capped (get_unit_limit()).
+## See PlayerTraining.get_training_refusal().
 func get_training_refusal(blueprint: UnitBlueprint) -> String:
-	if not has_unit_tech(blueprint):
-		return "needs the %s tech" % TechList.unlocking_unit(blueprint.unit_name).display_name
-	var missing := get_missing_training_building(blueprint)
-	if missing != "":
-		return "needs a %s" % Building.get_name_for(missing)
-	var limit := get_unit_limit(blueprint.unit_name)
-	if limit >= 0 and count_units_named(blueprint.unit_name) >= limit:
-		return "%s limit reached (%d)" % [blueprint.unit_name, limit]
-	# Never train a unit we couldn't feed (production already counts the
-	# ones in training - see get_upkeep()).
-	var after := get_biomass_production() - blueprint.upkeep
-	if after < 0:
-		return "not enough biomass (would be %s a turn)" % ResourceDeposit.format_change(after)
-	return ""
+	return training.get_training_refusal(blueprint)
 
 
-## Pays for and queues a new unit. Returns false if we can't afford it or
-## haven't the building it needs.
+## See PlayerTraining.queue_training().
 func queue_training(blueprint: UnitBlueprint) -> bool:
-	var cost := get_training_cost(blueprint)
-	if not can_afford(cost) or get_training_refusal(blueprint) != "":
-		return false
-	_change_resources(cost, -1)
-	training_queue.append(TrainingOrder.new(blueprint, cost))
-	if is_military(blueprint):
-		military_trained += 1
-	unit_event.emit("Started training a %s (%s)" % [blueprint.unit_name, Cost.format(cost)])
-	training_changed.emit()
-	return true
+	return training.queue_training(blueprint)
 
 
-## Removes an order from the queue and refunds what was paid for it.
+## See PlayerTraining.cancel_training().
 func cancel_training(index: int) -> bool:
-	if index < 0 or index >= training_queue.size():
-		return false
-	var order := training_queue[index]
-	training_queue.remove_at(index)
-	_change_resources(order.paid, 1)
-	if is_military(order.blueprint):
-		military_trained = maxi(military_trained - 1, 0)
-	unit_event.emit("Cancelled %s training (refunded %s)" % [order.blueprint.unit_name, Cost.format(order.paid)])
-	training_changed.emit()
-	return true
+	return training.cancel_training(index)
 
 
-func _process_training() -> void:
-	if training_queue.is_empty():
-		return
-	var order := training_queue[0]
-	order.turns_left -= 1
-	if order.turns_left <= 0:
-		training_queue.remove_at(0)
-		var unit := order.blueprint.create_unit()
-		add_unit(unit)
-		unit_event.emit("%s has finished training and is ready for orders" % unit.display_name)
-	training_changed.emit()
+## See PlayerTraining.process_training().
+func process_training() -> void:
+	training.process_training()
 
 
 # --- Supply network --------------------------------------------------------
@@ -886,7 +837,7 @@ func place(p_map: HexMap, p_hex: Vector2i) -> void:
 	hex = p_hex
 	global_position = map.hex_to_world(hex)
 	map.register_player(self)
-	queue_redraw()
+	redraw_hub()
 	if not map.tile_changed.is_connected(_on_tile_changed):
 		map.tile_changed.connect(_on_tile_changed)
 	update_network()
@@ -901,65 +852,24 @@ func _on_tile_changed(_h: Vector2i) -> void:
 			u.refresh_visibility()
 
 
-## Flood-fills out from the hub through this player's own conveyors and
-## extractors (a rival's belts never carry our resources). Called
-## whenever a tile changes.
+## See SupplyNetwork.update_network().
 func update_network() -> void:
-	var network := {hex: hex}
-	var frontier: Array[Vector2i] = [hex]
-	while not frontier.is_empty():
-		var current: Vector2i = frontier.pop_front()
-		for n in Hex.neighbors(current):
-			if network.has(n):
-				continue
-			var tile := map.get_tile(n)
-			if tile and Structure.carries_resources(tile.structure) and tile.structure_owner == id:
-				network[n] = current
-				frontier.append(n)
-	# Redraw only the tiles whose link to the hub changed (lights, flow arrows).
-	for h in network:
-		if _network.get(h) != network[h]:
-			map.mark_dirty(h)
-	for h in _network:
-		if not network.has(h):
-			map.mark_dirty(h)
-	_network = network
-
-	var producing := {}
-	for h in get_producing_extractors():
-		producing[h] = true
-		if not _producing.has(h):
-			var deposit := map.get_tile(h).deposit
-			extractor_connected.emit(h, deposit.type)
-			unit_event.emit("Extractor at (%d, %d) is connected: %s %s per turn"
-				% [h.x, h.y, ResourceDeposit.format_change(get_extractor_output(deposit.type)), deposit.get_display_name()])
-	for h in _producing:
-		if not producing.has(h) and map.get_tile(h).has_deposit():
-			unit_event.emit("Extractor at (%d, %d) lost its connection to the hub" % [h.x, h.y])
-	_producing = producing
-	network_changed.emit()
+	network.update_network()
 
 
-## The next tile from `h` towards the hub along the supply network (`h`
-## itself if it isn't on the network, or is the hub).
+## See SupplyNetwork.get_network_parent().
 func get_network_parent(h: Vector2i) -> Vector2i:
-	return _network.get(h, h)
+	return network.get_network_parent(h)
 
 
-## Whether `h` is linked to the hub by conveyor belts.
+## See SupplyNetwork.is_supply_connected().
 func is_supply_connected(h: Vector2i) -> bool:
-	return _network.has(h)
+	return network.is_supply_connected(h)
 
 
-## How many of the map's control points have one of our command points on
-## them, linked to the hub by belts (only those count towards victory).
+## See SupplyNetwork.count_linked_command_points().
 func count_linked_command_points() -> int:
-	var count := 0
-	for h in map.control_points:
-		var tile := map.get_tile(h)
-		if tile.structure == Structure.Type.COMMAND_POINT and tile.structure_owner == id and is_supply_connected(h):
-			count += 1
-	return count
+	return network.count_linked_command_points()
 
 
 ## Initiative this turn: +1 for every linked command point, plus the
@@ -973,9 +883,9 @@ func get_initiative() -> int:
 	return initiative
 
 
-## The win condition: a linked command point on every control point.
+## See SupplyNetwork.holds_every_control_point().
 func holds_every_control_point() -> bool:
-	return not map.control_points.is_empty() and count_linked_command_points() == map.control_points.size()
+	return network.holds_every_control_point()
 
 
 ## Whether `other` is on our team (we count as our own ally).
@@ -988,107 +898,44 @@ func is_enemy(other: Player) -> bool:
 	return other != null and other.team != team
 
 
-## Extractors linked to the hub that still have something to mine.
+## See SupplyNetwork.get_producing_extractors().
 func get_producing_extractors() -> Array[Vector2i]:
-	var result: Array[Vector2i] = []
-	for h in _network:
-		var tile := map.get_tile(h)
-		if tile.structure == Structure.Type.EXTRACTOR and tile.has_deposit():
-			result.append(h)
-	return result
+	return network.get_producing_extractors()
 
 
-## Biomass made per turn (Greenhouses and Biomass extractors) less what every
-## unit eats. Below zero, a unit starves each turn (see starve()).
+## See PlayerEconomy.get_biomass_production().
 func get_biomass_production() -> float:
-	return get_net_income()[ResourceDeposit.Type.BIOMASS]
+	return economy.get_biomass_production()
 
 
-## Biomass eaten per turn by all of this hub's units, counting the ones in
-## training: their food is set aside from the moment they're ordered.
+## See PlayerEconomy.get_upkeep().
 func get_upkeep() -> int:
-	var total := 0
-	for u in units:
-		total += u.upkeep
-	for order in training_queue:
-		total += order.blueprint.upkeep
-	return total
+	return economy.get_upkeep()
 
 
-## Overall change per turn, on average: extractors + buildings - unit
-## upkeep. Type -> float (may be fractional or negative).
+## See PlayerEconomy.get_net_income().
 func get_net_income() -> Dictionary:
-	var net := get_income()
-	var made := get_building_output()
-	for type in made:
-		net[type] = net.get(type, 0.0) + made[type]
-	var biomass := ResourceDeposit.Type.BIOMASS
-	net[biomass] = net.get(biomass, 0.0) - get_upkeep()
-	return net
+	return economy.get_net_income()
 
 
-## Resources delivered per turn by the supply network, on average:
-## Type -> float.
+## See PlayerEconomy.get_income().
 func get_income() -> Dictionary:
-	var income := {}
-	for h in get_producing_extractors():
-		var type := map.get_tile(h).deposit.type
-		income[type] = income.get(type, 0.0) + get_extractor_output(type)
-	var research := get_research_electrum()
-	if research > 0.0:
-		var electrum := ResourceDeposit.Type.ELECTRUM
-		income[electrum] = income.get(electrum, 0.0) + research
-	return income
+	return economy.get_income()
 
 
-## Electrum a turn made by units on Research (the Miner, with Labwork).
+## See PlayerEconomy.get_research_electrum().
 func get_research_electrum() -> float:
-	var total := 0.0
-	for u in units:
-		if u.mission is ResearchMission and (u.mission as ResearchMission).is_researching():
-			total += ResearchMission.ELECTRUM_PER_TURN
-	return total
+	return economy.get_research_electrum()
 
 
-## Units on Research add their Electrum (counted in hundredths, like an
-## extractor's; every full 100 is 1 Electrum).
-func _process_research() -> void:
-	_research_progress += roundi(get_research_electrum() * 100)
-	var whole := _research_progress / 100
-	_research_progress %= 100
-	if whole > 0:
-		add_resource(ResourceDeposit.Type.ELECTRUM, whole)
+## See PlayerEconomy.process_research().
+func process_research() -> void:
+	economy.process_research()
 
 
-## Each producing extractor adds its output to its progress (in hundredths);
-## every full 100 delivers 1 unit from its deposit. An extractor whose
-## deposit runs dry is dismantled, leaving the conveyor belt it was built on
-## (so a line running through it stays connected).
-func _process_extractors() -> void:
-	# Forget progress on tiles that are no longer our extractors.
-	for h in _extractor_progress.keys():
-		var tile := map.get_tile(h)
-		if tile.structure != Structure.Type.EXTRACTOR or tile.structure_owner != id:
-			_extractor_progress.erase(h)
-	for h in get_producing_extractors():
-		var deposit := map.get_tile(h).deposit
-		var rate := roundi(get_extractor_output(deposit.type) * 100)
-		var progress: int = _extractor_progress.get(h, 0) + rate
-		var whole := progress / 100
-		_extractor_progress[h] = progress % 100
-		if whole > 0:
-			add_resource(deposit.type, deposit.extract(whole))
-		if deposit.is_depleted():
-			map.set_structure(h, Structure.Type.CONVEYOR, id)
-			_extractor_progress.erase(h)
-			unit_event.emit("Extractor at (%d, %d) has exhausted its %s deposit and was removed (the belt stays)"
-				% [h.x, h.y, deposit.get_display_name()])
-	# Any other extractor of ours whose deposit has run dry (e.g. harvested
-	# out by a Miner) is dismantled too.
-	for h in _network.keys():  # A copy: changing a tile rebuilds _network.
-		var tile := map.get_tile(h)
-		if tile.structure == Structure.Type.EXTRACTOR and tile.structure_owner == id and not tile.has_deposit():
-			map.set_structure(h, Structure.Type.CONVEYOR, id)
+## See PlayerEconomy.process_extractors().
+func process_extractors() -> void:
+	economy.process_extractors()
 
 
 # --- Turn steps (run by TurnManager, in this order) ------------------------
@@ -1117,8 +964,8 @@ func units_work() -> void:
 ## "Production" step: extractors deliver and the hub's buildings make
 ## resources (e.g. a Greenhouse grows biomass).
 func produce() -> void:
-	_process_extractors()
-	_process_research()
+	process_extractors()
+	process_research()
 	for building in buildings:
 		building.produce(self)
 
@@ -1128,9 +975,9 @@ func produce() -> void:
 ## Hangar refits). (After movement, so a freshly trained unit just waits in
 ## the hub. After production, so a new Greenhouse first grows next turn.)
 func run_hub() -> void:
-	_finish_research()
+	finish_research()
 	_finish_buildings()
-	_process_training()
+	process_training()
 	for room in rooms:
 		room.process_turn(self)
 	fobs.heal_all()
@@ -1139,379 +986,71 @@ func run_hub() -> void:
 	repeat_orders()
 
 
-## Makes the line job `kind` at `target` (e.g. "build:conveyor") the one all
-## Builders work on: every idle Builder in Mission Briefing joins now, and
-## any that come home or finish training join later (_join_builder_group())
-## until it's done. `more` is how many more times each repeats it (see
-## Unit.repeats_left). Only line jobs are shared - Builders split their tiles
-## between them (see LineBuildMission).
+## See UnitDuties.start_builder_group().
 func start_builder_group(kind: String, target: Vector2i, more: int) -> void:
-	builder_group_order = {"kind": kind, "target": [target.x, target.y], "repeats": more}
-	_join_builder_group()
+	duties.start_builder_group(kind, target, more)
 
 
-## Gives the group job (builder_group_order) to idle Builders that aren't
-## repeating something of their own - but never more Builders than the job
-## has tiles left to work on, so the rest stay free for other orders. Ends
-## the group once there's nothing left to build, or the job can't be given
-## any more.
-func _join_builder_group() -> void:
-	if builder_group_order.is_empty():
-		return
-	var kind: String = builder_group_order["kind"]
-	var target := Vector2i(int(builder_group_order["target"][0]), int(builder_group_order["target"][1]))
-	var plan := MissionRegistry.create(self, kind, target)
-	if not plan is LineBuildMission or plan.get_next_jobs(self, map, hex).is_empty():
-		builder_group_order = {}  # Done (or nothing to share).
-		return
-	var room_for: int = plan.get_next_jobs(self, map, hex).size()
-	for u in units:
-		if u.mission is LineBuildMission and u.mission.get_kind() == kind and u.mission.target == target:
-			room_for -= 1
-	for u in units:
-		if not u is Builder or not u.needs_orders() or u.repeats_left != 0:
-			continue
-		if room_for <= 0:
-			return  # Enough Builders on it already.
-		var m := MissionRegistry.create(self, kind, target)
-		var reason := Orders.get_invalid_reason(self, u, m)
-		if reason == "" and assign_mission(u, m):
-			u.set_repeats(target, int(builder_group_order["repeats"]))
-			room_for -= 1
-		elif reason != "":
-			unit_event.emit("Builders stopped joining %s: %s" % [m.get_description(), reason])
-			builder_group_order = {}
-			return
-
-
-## Recall (the Field panel): one unit out on the map drops its mission and
-## any repeats and heads home, bringing back anything it carries. A unit in a
-## battle group can't be recalled on its own: recalling its group's star
-## brings the whole group home (and stops the group's repeats). Returns ""
-## or why it can't.
-## A unit already heading home just has its repeats called off.
+## See UnitDuties.recall_unit().
 func recall_unit(u: Unit) -> String:
-	if u.flies:
-		return "aircraft come home by themselves"
-	if u.battle_group_id != 0:
-		return "%s is in %s - recall the group's star to bring the whole group home" % [
-			u.display_name, battle_groups.get_group_of(u).display_name]
-	if u is BattleGroupUnit and u.state == Unit.State.ON_MISSION and not u.is_in_hub():
-		battle_groups.recall(u as BattleGroupUnit)
-		unit_event.emit("%s and its units were recalled to the hub" % u.display_name)
-		return ""
-	if u.state == Unit.State.RETURNING and not u.is_in_hub():
-		if not u.will_go_out_again():
-			return "it's already heading home"
-		u.stop_repeats()
-		unit_event.emit("%s will stand down when it gets home" % u.display_name)
-		return ""
-	if u.state != Unit.State.ON_MISSION or u.is_in_hub():
-		return "it isn't out on a mission"
-	u.recall()
-	unit_event.emit("%s was recalled to the hub" % u.display_name)
-	return ""
+	return duties.recall_unit(u)
 
 
-## RTB (return to base): every unit drops what it's doing and comes home.
-## Units still waiting to set out (or waiting at the hub, like the QRF or a
-## Builder short of resources) are stood down on the spot, getting back
-## whatever they were given for the job; units out on the map turn for home,
-## bringing back anything they carry. No repeats or group job carry on.
-## Units off duty in their quarters stay there. Returns how many were
-## recalled.
+## See UnitDuties.recall_all().
 func recall_all() -> int:
-	builder_group_order = {}
-	var count := 0
-	for u in units.duplicate():
-		u.repeats_left = 0
-		if u.mission == null:
-			continue
-		if u.can_cancel_mission():
-			cancel_mission(u)
-		else:
-			u.recall()
-		count += 1
-	if count > 0:
-		unit_event.emit("RTB: %d unit(s) recalled to the hub" % count)
-	return count
+	return duties.recall_all()
 
 
 # --- Regroup ----------------------------------------------------------------
 
-## Starts a regroup - the Central Hub panel's Regroup button, or any unit
-## given Regroup in Mission Briefing (see Orders). Every ground military unit
-## (get_regroup_units(); never aircraft) joins in: ones waiting in Mission
-## Briefing go on Regroup now; ones waiting to set out are stood down (any
-## cost refunded) and join; ones out on the map drop their missions and
-## come home (Unit.recall()), joining when they get there (see
-## repeat_orders()) - except QRF units, which carry on with their QRF job.
-## It lasts until the army is all home and healed (check_regroup()). Returns
-## "" if it started, otherwise why not.
+## See UnitDuties.start_regroup().
 func start_regroup() -> String:
-	var refusal := start_regroup_refusal()
-	if refusal != "":
-		return refusal
-	regroup_active = true
-	var recalled := 0
-	for u in get_regroup_units():
-		if u.mission is QrfMission and (u.mission as QrfMission).base != null:
-			(u.mission as QrfMission).base = null  # Comes home from its FOB.
-			u.set_destination(hex)
-			continue
-		if u.mission == null or u.mission is QrfMission:
-			continue
-		u.repeats_left = 0
-		if u.can_cancel_mission():
-			cancel_mission(u)
-		elif u.state == Unit.State.ON_MISSION:
-			u.recall()
-			recalled += 1
-	# Battle groups come home as a whole (a group on QRF carries on, like
-	# its units). The rest regroup with the army; when it's over their stars
-	# go to Mission Briefing (see finish_regroup()).
-	for group in battle_groups.get_all():
-		if group.mission is QrfMission:
-			continue
-		battle_groups.start_regroup(group)
-		if group.mission == null:
-			continue
-		group.repeats_left = 0
-		if group.can_cancel_mission():
-			cancel_mission(group)
-		elif group.state == Unit.State.ON_MISSION:
-			group.recall()
-	unit_event.emit("Regroup: the whole army is coming home to stand by until every unit is home and healed%s" % (
-		" (%d recalled)" % recalled if recalled > 0 else ""))
-	_join_regroup()
-	return ""
+	return duties.start_regroup()
 
 
-## Why the Regroup button can't start a regroup now, or "" if it can.
+## See UnitDuties.start_regroup_refusal().
 func start_regroup_refusal() -> String:
-	if regroup_active:
-		return "a regroup is already under way"
-	if get_regroup_units().is_empty():
-		return "no military units to regroup"
-	return ""
+	return duties.start_regroup_refusal()
 
 
-## Units that take part in a regroup: for the whole army (`group` null),
-## every military unit that can stand by; for one battle group, its units.
+## See UnitDuties.get_regroup_units().
 func get_regroup_units(group: BattleGroupUnit = null) -> Array[Unit]:
-	var result: Array[Unit] = []
-	for u in (battle_groups.get_members(group) if group else units):
-		if u.can_take("regroup"):
-			result.append(u)
-	return result
+	return duties.get_regroup_units(group)
 
 
-## Whether a regroup is on - for the whole army (`group` null): the button's,
-## or any unit given Regroup (or away healing from one); for one battle
-## group: while it's regrouping (BattleGroupUnit.regrouping).
+## See UnitDuties.is_regrouping().
 func is_regrouping(group: BattleGroupUnit = null) -> bool:
-	if group:
-		return group.regrouping
-	if regroup_active:
-		return true
-	for u in units:
-		if (u.mission is RegroupMission and (u.mission as RegroupMission).group_id == 0) or u.get_rejoin_kind() == "regroup":
-			return true
-	return false
+	return duties.is_regrouping(group)
 
 
-## Whether `unit` counts as regrouped: in the hub and at full health (a hurt
-## unit the hub has nowhere to heal - no Med Bay or Garage yet - counts as
-## healed), and not refitting or out on some other job. Units just given an
-## order (waiting to set out) count too.
+## See UnitDuties.is_regrouped().
 func is_regrouped(unit: Unit) -> bool:
-	if not unit.is_in_hub() or unit.refit_turns_left > 0:
-		return false
-	if unit.is_injured() and get_healing_room_for(unit) != null:
-		return false
-	return unit.mission == null or unit.mission is QrfMission or unit.state == Unit.State.DEPLOYING
+	return duties.is_regrouped(unit)
 
 
-## How many of the regrouping units (the army's, or one battle group's) are
-## home and at full health, and how many there are: [home, total].
+## See UnitDuties.get_regroup_progress().
 func get_regroup_progress(group: BattleGroupUnit = null) -> Array:
-	var regrouping := get_regroup_units(group)
-	var home := 0
-	for u in regrouping:
-		if is_regrouped(u):
-			home += 1
-	return [home, regrouping.size()]
+	return duties.get_regroup_progress(group)
 
 
-## Ends the army's regroup once every military unit that can regroup is in
-## the hub and at full health (see finish_regroup()). A battle group's own
-## regroup is checked by BattleGroups.update_group().
+## See UnitDuties.check_regroup().
 func check_regroup() -> void:
-	if not is_regrouping():
-		return
-	var progress := get_regroup_progress()
-	if progress[0] < progress[1]:
-		return
-	regroup_active = false
-	var ready := finish_regroup()
-	unit_event.emit("Regroup complete: %d unit(s) home, healed and ready for orders" % ready)
+	duties.check_regroup()
 
 
-## Ends a regroup (the whole army's, or `group`'s): its units come off
-## whatever standby duty they were on (Regroup - and, for the army, QRF) and
-## go where they wait for orders (get_ready_room(): Mission Briefing, or a
-## grouped unit's quarters). Units just given some other order (waiting to
-## set out) keep it. Returns how many units are ready.
+## See UnitDuties.finish_regroup().
 func finish_regroup(group: BattleGroupUnit = null) -> int:
-	var scope := group.id if group else 0
-	var ready := 0
-	for u in get_regroup_units(group):
-		if group == null:
-			u.rejoin_mission = null
-		var ours := u.mission is RegroupMission and (u.mission as RegroupMission).group_id == scope
-		if (u.state == Unit.State.DEPLOYING and not ours) or u.refit_turns_left > 0:
-			continue  # Just given another order: keeps it.
-		if u.mission:
-			var army_duty := group == null and u.mission is QrfMission
-			if not (ours or army_duty) or not u.can_cancel_mission():
-				continue
-			cancel_mission(u)
-		u.repeats_left = 0
-		u.set_room(get_ready_room(u))
-		ready += 1
-	if group == null:
-		# Groups on QRF standby are stood down too; every group's star goes to
-		# Mission Briefing for its next orders (see BattleGroups.update_group()).
-		for star in battle_groups.get_all():
-			if star.mission and star.can_cancel_mission():
-				cancel_mission(star)
-			star.repeats_left = 0
-			battle_groups.update_group(star)
-	return ready
+	return duties.finish_regroup(group)
 
 
-## While the Regroup button is on, puts every military unit waiting at home
-## on Regroup (instead of any repeat order): those in Mission Briefing, and
-## units in a battle group waiting in their quarters. (A battle group's own
-## regroup is run by BattleGroups.update_group().)
-func _join_regroup() -> void:
-	if not regroup_active:
-		return
-	for u in units:
-		var waiting := u.needs_orders() or (u.battle_group_id != 0 and u.state == Unit.State.IN_HUB \
-			and u.mission == null and u.refit_turns_left <= 0 and not (u.is_injured() and get_healing_room_for(u) != null))
-		if waiting and u.can_take("regroup"):
-			var m := RegroupMission.new()
-			if u.can_accept_mission(m) and assign_mission(u, m):
-				u.repeats_left = 0
-
-## Gives a repeating unit (see Unit.repeats_left) its last mission again
-## once it's back in Mission Briefing; it sets out next turn. If the hub
-## can't pay for it yet, it waits and tries again next turn. If the order
-## can't be given any more (e.g. the deposit has run out), the unit stops
-## repeating and waits for new orders.
-## Units back in Mission Briefing after healing take up the standby duty they
-## left to heal or refit (Unit.rejoin_mission - QRF or Intercept with the
-## turns it had left, or Regroup if the regroup is still on; see
-## QrfMission.on_rejoin()).
-func _rejoin_duties() -> void:
-	for u in units:
-		if u.rejoin_mission == null or not u.needs_orders():
-			continue
-		var m := u.rejoin_mission
-		u.rejoin_mission = null
-		if not (m as QrfMission).on_rejoin(self):
-			continue  # e.g. the regroup ended while it was away.
-		if u.can_accept_mission(m) and assign_mission(u, m):
-			var how := "refitted" if u.flies else "healed"
-			unit_event.emit("%s is %s and back on %s" % [u.display_name, how, m.get_display_name()])
-
-
-## Before that: units back from healing take up the standby duty they left
-## (Unit.rejoin_mission), and during a Regroup (button) military units join it.
+## See UnitDuties.repeat_orders().
 func repeat_orders() -> void:
-	_rejoin_duties()
-	_join_regroup()
-	for u in units:
-		if u.repeats_left == 0 or not u.needs_orders():
-			continue
-		if u is BattleGroupUnit:
-			_repeat_group_order(u as BattleGroupUnit)
-			continue
-		var m := MissionRegistry.create(self, u.last_mission_kind, u.repeat_target)
-		if m != null and m.is_valid_for(u) and not can_afford(m.get_cost()):
-			continue  # Waits until it can afford it.
-		var reason := "it isn't a mission any more" if m == null else Orders.get_invalid_reason(self, u, m)
-		var more := u.repeats_left
-		if reason == "" and not assign_mission(u, m):
-			reason = "it can't be given"
-		if reason != "":
-			u.repeats_left = 0
-			unit_event.emit("%s stopped repeating its order: %s" % [u.display_name, reason])
-			continue
-		u.repeats_left = more - 1 if more > 0 else more
-	_join_builder_group()
+	duties.repeat_orders()
 
 
-## A battle group back in Mission Briefing with repeats left takes its last
-## order again (see repeat_orders()).
-func _repeat_group_order(group: BattleGroupUnit) -> void:
-	var kind := group.last_mission_kind.trim_prefix("battle_group:")
-	var reason := battle_groups.get_mission_refusal(group, kind, group.repeat_target)
-	if reason.begins_with("need "):
-		return  # Waits until it can afford it.
-	var more := group.repeats_left
-	if reason == "":
-		reason = battle_groups.give_mission(group, kind, group.repeat_target, 1)
-	if reason != "":
-		group.repeats_left = 0
-		unit_event.emit("%s stopped repeating its order: %s" % [group.display_name, reason])
-		return
-	group.repeats_left = more - 1 if more > 0 else more
-
-
-## "Starvation" step: if biomass production is below zero, one unit starves
-## to death - the most injured military unit first (ties at random, so healthy
-## ones go at random), and the Miner and Builders only once nobody else is left. Returns
-## what happened (for the event log and the starvation popup):
-## {"unit": its name, "production": before it died, "after": production now,
-## "eaten": what the units ate, "units": how many there were}, or {} if
-## nobody starved.
+## See PlayerEconomy.starve().
 func starve(rng: RandomNumberGenerator) -> Dictionary:
-	var production := get_biomass_production()
-	if production >= 0 or units.is_empty():  # (Units in training count, but never starve.)
-		return {}
-	var others: Array[Unit] = []
-	var civilians: Array[Unit] = []
-	for u in units:
-		if u is BattleGroupUnit or u is GuardUnit:
-			continue  # Eats nothing.
-		if u is Builder or u is Miner:
-			civilians.append(u)
-		else:
-			others.append(u)
-	var victim := _most_injured(others if not others.is_empty() else civilians, rng)
-	var report := {"unit": victim.display_name, "production": production,
-		"eaten": get_upkeep(), "units": units.size()}
-	remove_unit(victim)
-	report["after"] = get_biomass_production()
-	unit_event.emit("%s has starved to death - biomass production is %s a turn" % [
-		victim.display_name, ResourceDeposit.format_change(production)])
-	return report
-
-
-## The unit with the lowest share of its HP left; a random one of those tied.
-static func _most_injured(candidates: Array[Unit], rng: RandomNumberGenerator) -> Unit:
-	var lowest := INF
-	var tied: Array[Unit] = []
-	for u in candidates:
-		var share := float(u.health) / u.max_health
-		if share < lowest - 0.0001:
-			lowest = share
-			tied.clear()
-		if share < lowest + 0.0001:
-			tied.append(u)
-	return tied[rng.randi_range(0, tied.size() - 1)]
+	return economy.starve(rng)
 
 
 ## Out of the game (see TurnManager): the hub knocked out (no health left),
@@ -1528,7 +1067,7 @@ func damage_hub(attacker: Player) -> void:
 		return
 	hub_health -= 1
 	last_attacker = attacker
-	queue_redraw()
+	redraw_hub()
 	hub_damaged.emit(attacker, hub_health)
 
 
@@ -1552,7 +1091,7 @@ func repair_hub() -> String:
 	pay(HUB_REPAIR_COST)
 	hub_health += 1
 	hub_repaired_this_turn = true
-	queue_redraw()
+	redraw_hub()
 	hub_repaired.emit(hub_health)
 	return ""
 
@@ -1562,7 +1101,7 @@ func repair_hub() -> String:
 func finish_turn() -> void:
 	hub_repaired_this_turn = false
 	update_network()
-	queue_redraw()
+	redraw_hub()
 
 
 # --- Saving ----------------------------------------------------------------
@@ -1700,7 +1239,7 @@ func get_info_text() -> String:
 
 
 func _on_unit_state_changed(_unit: Unit) -> void:
-	queue_redraw()
+	redraw_hub()
 	units_changed.emit()
 
 
@@ -1743,89 +1282,3 @@ func _on_unit_returned(unit: Unit) -> void:
 		unit_event.emit("%s returned to the hub" % unit.display_name)
 	else:
 		unit_event.emit("%s returned and %s" % [unit.display_name, " and ".join(parts)])
-
-
-## One geodesic glass dome of the hub, standing on `base` (its rim's centre):
-## seen from the front, rings of panel joints joined into triangles.
-func _draw_hub_dome(base: Vector2, r: float) -> void:
-	var dome := PackedVector2Array()
-	for i in 17:
-		var a := PI + PI * i / 16.0
-		dome.append(Vector2(cos(a), sin(a)) * r + base)
-	draw_colored_polygon(dome, Color(0.72, 0.88, 0.98, 0.95))
-	# Rings of joints, rim first, each with one fewer joint; the apex last.
-	const RINGS := 3
-	var rings: Array[PackedVector2Array] = []
-	for k in RINGS:
-		var lat := PI / 2.0 * k / RINGS
-		var ring := PackedVector2Array()
-		var n := 6 - k
-		for j in n + 1:
-			var lon := PI * j / n
-			ring.append(base + Vector2(r * cos(lat) * cos(lon), -r * sin(lat)))
-		rings.append(ring)
-	var apex := base + Vector2(0, -r)
-	var frame := Color(0.35, 0.5, 0.62, 0.9)
-	for k in RINGS:
-		var ring := rings[k]
-		if k > 0:
-			draw_polyline(ring, frame, 1.0, true)
-		var above := rings[k + 1] if k + 1 < RINGS else PackedVector2Array([apex])
-		# Triangles: each joint to the nearest one or two in the ring above.
-		for j in ring.size():
-			var t := float(j) / (ring.size() - 1)
-			var m := t * (above.size() - 1)
-			draw_line(ring[j], above[floori(m)], frame, 1.0, true)
-			if ceili(m) != floori(m):
-				draw_line(ring[j], above[ceili(m)], frame, 1.0, true)
-	draw_polyline(dome, Color(0.25, 0.4, 0.55), 2.0, true)
-	draw_arc(base, r * 0.65, PI * 1.12, PI * 1.38, 6, Color(1, 1, 1, 0.75), 2.0)
-
-
-func _draw() -> void:
-	var size := map.hex_size if map else 36.0
-	var outer := Hex.corners(Vector2.ZERO, size * 0.82)
-	# Landing pad.
-	draw_colored_polygon(outer, Color(0.32, 0.34, 0.38))
-	var outline := outer.duplicate()
-	outline.append(outer[0])
-	# In the fog of war (see Visibility) a rival's hub shows, but not whose it
-	# is or who's home.
-	var known := map == null or map.shows_owner(hex, id)
-	draw_polyline(outline, get_color() if known else Visibility.NEUTRAL_COLOR, 3.0, true)
-	# Linked geodesic biome domes, like a chain of bubbles: a big one with
-	# the antenna and door, then a medium and a small one drawn in front.
-	var base_y := size * 0.34
-	var big := [Vector2(-size * 0.12, base_y), size * 0.42]
-	var bubbles := [big, [Vector2(size * 0.38, base_y), size * 0.27], [Vector2(-size * 0.52, base_y), size * 0.17]]
-	var top: Vector2 = big[0] + Vector2(0, -big[1])
-	draw_line(top, top + Vector2(0, -size * 0.16), Color(0.8, 0.82, 0.85), 2.0)
-	draw_circle(top + Vector2(0, -size * 0.16), size * 0.05, Color(1.0, 0.3, 0.25))
-	for bubble: Array in bubbles:
-		_draw_hub_dome(bubble[0], bubble[1])
-	var foot := Rect2(-size * 0.66, base_y, size * 1.32, size * 0.08)
-	draw_rect(foot, Color(0.6, 0.62, 0.66))
-	draw_rect(foot, Color(0.25, 0.3, 0.38), false, 1.0)
-	draw_rect(Rect2(big[0].x - size * 0.07, base_y - size * 0.16, size * 0.14, size * 0.16), Color(0.2, 0.25, 0.32))
-	# Badge: units at home.
-	if not known:
-		return
-	var badge := Vector2(size * 0.55, -size * 0.55)
-	draw_circle(badge, size * 0.24, Color(0.1, 0.1, 0.1))
-	var font := ThemeDB.fallback_font
-	var font_size := 14
-	var text := str(get_garrison().size())
-	var tw := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
-	var baseline := (font.get_ascent(font_size) - font.get_descent(font_size)) / 2.0
-	draw_string(font, badge + Vector2(-tw / 2.0, baseline), text,
-		HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, Color.WHITE)
-	# Health bar along the bottom of the pad, once it's been damaged.
-	if hub_health < HUB_MAX_HEALTH and not collapsed:
-		var bar := Rect2(-size * 0.55, size * 0.5, size * 1.1, size * 0.13)
-		draw_rect(bar.grow(1.5), Color(0.05, 0.05, 0.05))
-		var share := float(hub_health) / HUB_MAX_HEALTH
-		var fill := Color(0.35, 0.85, 0.35) if share > 0.6 else (Color(1.0, 0.75, 0.2) if share > 0.3 else Color(1.0, 0.3, 0.25))
-		draw_rect(Rect2(bar.position, Vector2(bar.size.x * share, bar.size.y)), fill)
-		for i in range(1, HUB_MAX_HEALTH):
-			var x := bar.position.x + bar.size.x * i / HUB_MAX_HEALTH
-			draw_line(Vector2(x, bar.position.y), Vector2(x, bar.end.y), Color(0, 0, 0, 0.6), 1.0)
