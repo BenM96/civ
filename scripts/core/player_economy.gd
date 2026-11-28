@@ -187,7 +187,7 @@ func starve(rng: RandomNumberGenerator) -> Dictionary:
 	for u in player.units:
 		if u is BattleGroupUnit or u is GuardUnit:
 			continue  # Eats nothing.
-		if u is Builder or u is Miner:
+		if UnitTypeInfo.of(u.unit_type).starves_last:
 			civilians.append(u)
 		else:
 			others.append(u)

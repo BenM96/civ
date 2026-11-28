@@ -18,7 +18,7 @@ extends RefCounted
 ##
 ## To add a new kind of mission, extend this class, override the virtuals
 ## and the mission info (kind_name(), create(), menu_choices()... - see
-## below), add it to MissionRegistry.all(), and add its kind_name() to the
+## below), add it to Registry.missions(), and add its kind_name() to the
 ## allowed_missions of each unit that can do it.
 ##
 ## Wording - every mission's text follows the same pattern, e.g. Harvest:

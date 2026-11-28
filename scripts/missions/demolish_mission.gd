@@ -4,7 +4,7 @@ extends BuildMission
 ## spend DemolitionBuildable's build turns (3) tearing down everything
 ## man-made on it (leaving Rubble, or the Chasm for a bridge), then return
 ## home. On an enemy hub it knocks 1 off the hub's health instead (see
-## Player.damage_hub()). Free; Infantry only.
+## Hub.damage()). Free; Infantry only.
 
 ## What was on the tile when the order was given, for messages.
 var _what := ""
@@ -67,12 +67,11 @@ func get_progress_text() -> String:
 
 
 func get_completion_text() -> String:
-	var hub := unit.map.get_player_at(target) if unit else null
-	if hub:
-		return "damaged %s (%d/%d health left)" % [_what, hub.hub_health, Player.HUB_MAX_HEALTH]
-	var fob_owner := _damaged_fob_owner()
-	if fob_owner:
-		return "damaged the FOB at (%d, %d) (%d/%d health left)" % [target.x, target.y, fob_owner.fobs.get_health(target), FobBuildable.MAX_HEALTH]
+	var base := DemolitionBuildable.get_damaged_base(unit.map, target, unit.player.id) if unit else {}
+	if not base.is_empty() and base["hub"]:
+		return "damaged %s (%d/%d health left)" % [_what, base["health"], base["max"]]
+	if not base.is_empty():
+		return "damaged the FOB at (%d, %d) (%d/%d health left)" % [target.x, target.y, base["health"], base["max"]]
 	return "demolished the %s at (%d, %d)" % [_what, target.x, target.y]
 
 
@@ -92,14 +91,3 @@ func get_invalid_reason(u: Unit) -> String:
 		if tile.structure_owner != u.player.id and u.map.are_allied(tile.structure_owner, u.player.id):
 			return "that belongs to an ally"
 	return super(u)
-
-
-## The owner of the FOB still standing on the target after it was hit (it
-## takes several - see Player.fobs.damage()), or null.
-func _damaged_fob_owner() -> Player:
-	if unit == null:
-		return null
-	var tile := unit.map.get_tile(target)
-	if tile == null or tile.structure != Structure.Type.FOB or tile.structure_owner == unit.player.id:
-		return null
-	return unit.map.players.get(tile.structure_owner)

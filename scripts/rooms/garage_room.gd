@@ -10,7 +10,6 @@ const ID := "garage"
 
 func _init() -> void:
 	super(ID, "Garage", Unit.UnitType.ARMOUR, GarageBuilding.ID)
-	heals = [Unit.UnitType.ARMOUR]
 	heal_slots_building = RepairBay.ID
 	heal_rate_building = MachineShop.ID
 	description += "\nDamaged armour is repaired here, then sent to Mission Briefing. Only the vehicle at the top of the list is repaired (1 HP a turn); drag one up or down the list to change who's next.\nRepair Bays repair more at once; Machine Shops repair faster."

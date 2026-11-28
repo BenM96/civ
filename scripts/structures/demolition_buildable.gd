@@ -7,7 +7,7 @@ extends Buildable
 ## the bank so the unit isn't standing on it when it falls.
 ##
 ## An enemy hub can be demolished too, from a tile next to it: each
-## demolition knocks 1 off its health (see Player.damage_hub()), and at 0 the
+## demolition knocks 1 off its health (see Hub.damage()), and at 0 the
 ## colony is knocked out. So can an enemy FOB, the same way: it has
 ## FobBuildable.MAX_HEALTH (5), and at 0 it's flattened (see Player.fobs.damage()).
 ## Used by DemolishMission and CarpetBombMission; Infantry do this, not
@@ -19,6 +19,19 @@ func _init() -> void:
 	display_name = "Demolition"
 	cost = {}
 	build_turns = 3
+
+
+## A base (a hub or an FOB) still standing on `h` after `attacker_faction`
+## hit it: {"hub": true for a hub, "health": what's left, "max": its full
+## health}, or {} if there's none (it was flattened, or it isn't a base).
+static func get_damaged_base(map: HexMap, h: Vector2i, attacker_faction: int) -> Dictionary:
+	var hub := map.get_player_at(h)
+	if hub:
+		return {"hub": true, "health": hub.hub_health, "max": Hub.MAX_HEALTH}
+	var tile := map.get_tile(h)
+	if tile == null or tile.structure != Structure.Type.FOB or tile.structure_owner == attacker_faction:
+		return {}
+	return {"hub": false, "health": tile.structure_health, "max": FobBuildable.MAX_HEALTH}
 
 
 ## Whether anything on `tile` was made by people.

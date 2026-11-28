@@ -8,16 +8,14 @@ extends RefCounted
 ## A kind is the mission's kind_name(), sometimes with more after a ":"
 ## ("build:<buildable id>", "escort:<unit id>").
 ##
-## To add a mission: add its script to all(). Which units can do it is in
+## To add a mission: add its script to Registry.missions(). Which units can do it is in
 ## each unit's allowed_missions.
 
 
-## Every mission, in the order Mission Briefing lists them. (A Battle Group
-## unit's own mission is never offered - no unit lists it as allowed.)
+## Every mission, in the order Mission Briefing lists them (see
+## Registry.missions()).
 static func all() -> Array[GDScript]:
-	return [MoveMission, EscortMission, SortieMission, InterceptMission, CarpetBombMission,
-		QrfMission, RegroupMission, CaptureMission, HarvestMission, ResearchMission, BuildMission,
-		RepairMission, DemolishMission, BattleGroupMission]
+	return Registry.missions()
 
 
 ## The mission script for order kind `kind`, or null if there's none.

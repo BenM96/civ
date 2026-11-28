@@ -84,23 +84,27 @@ var map: HexMap
 ## left standing as a ruin.
 var collapsed := false
 
-## What the hub is called on the map.
-const HUB_NAME := "Central Hub"
-
-## The hub's health when undamaged. Each demolish by an enemy Infantry takes
-## 1 off; at 0 the colony is knocked out (see is_wiped_out()).
-const HUB_MAX_HEALTH := 10
-
-## What repairing 1 health costs (see repair_hub()).
-const HUB_REPAIR_COST := {ResourceDeposit.Type.TITANIUM: 10, ResourceDeposit.Type.SEDIMENT: 10}
-
-var hub_health := HUB_MAX_HEALTH
-
-## Repaired this turn already (only once a turn). Cleared in finish_turn().
-var hub_repaired_this_turn := false
-
-## The colony that last damaged the hub, or null.
-var last_attacker: Player = null
+## The hub as a base with health (see Hub). The constants and fields below
+## pass on to it.
+var hub: Hub
+const HUB_NAME := Hub.NAME
+const HUB_MAX_HEALTH := Hub.MAX_HEALTH
+const HUB_REPAIR_COST := Hub.REPAIR_COST
+var hub_health: int:
+	get:
+		return hub.health
+	set(value):
+		hub.health = value
+var hub_repaired_this_turn: bool:
+	get:
+		return hub.repaired_this_turn
+	set(value):
+		hub.repaired_this_turn = value
+var last_attacker: Player:
+	get:
+		return hub.last_attacker
+	set(value):
+		hub.last_attacker = value
 
 ## Buildings inside the hub, in the order they were added.
 var buildings: Array[Building] = []
@@ -245,6 +249,7 @@ var _units_ever_had: Dictionary = {}
 
 
 func _init() -> void:
+	hub = Hub.new(self)
 	research = PlayerResearch.new(self)
 	economy = PlayerEconomy.new(self)
 	network = SupplyNetwork.new(self)
@@ -256,11 +261,7 @@ func _init() -> void:
 	fobs = Fobs.new(self)
 	# Units this hub can train. Their costs, training times and upkeep are
 	# set in each unit's own script (scripts/units/<type>/).
-	for unit_script in [
-			Miner, Builder,
-			Infantry, AssaultInfantry, AtInfantry, StingerInfantry,
-			Apc, TankDestroyer, Tank, AntiAircraftGun,
-			Chopper, Fighter, FighterBomber, Bomber]:
+	for unit_script in Registry.units():
 		blueprints.append(UnitBlueprint.new(unit_script))
 	buildables = Buildable.create_all()
 
@@ -1061,45 +1062,25 @@ func is_wiped_out() -> bool:
 
 # --- Hub health --------------------------------------------------------------
 
-## `attacker`'s Infantry finished demolishing part of the hub: 1 health off.
+## See Hub.damage().
 func damage_hub(attacker: Player) -> void:
-	if hub_health <= 0:
-		return
-	hub_health -= 1
-	last_attacker = attacker
-	redraw_hub()
-	hub_damaged.emit(attacker, hub_health)
+	hub.damage(attacker)
 
 
-## Why the hub can't be repaired right now, or "" if it can.
+## See Hub.get_repair_refusal().
 func get_hub_repair_refusal() -> String:
-	if hub_health >= HUB_MAX_HEALTH:
-		return "the hub isn't damaged"
-	if hub_repaired_this_turn:
-		return "already repaired this turn"
-	if not can_afford(HUB_REPAIR_COST):
-		return "need %s" % Cost.format(HUB_REPAIR_COST)
-	return ""
+	return hub.get_repair_refusal()
 
 
-## Pays HUB_REPAIR_COST to restore 1 health, straight away (once a turn).
-## Returns "" on success, otherwise why not.
+## See Hub.repair().
 func repair_hub() -> String:
-	var reason := get_hub_repair_refusal()
-	if reason != "":
-		return reason
-	pay(HUB_REPAIR_COST)
-	hub_health += 1
-	hub_repaired_this_turn = true
-	redraw_hub()
-	hub_repaired.emit(hub_health)
-	return ""
+	return hub.repair()
 
 
 ## End of turn: deposits may have run dry or structures changed, so refresh
 ## the supply network and redraw.
 func finish_turn() -> void:
-	hub_repaired_this_turn = false
+	hub.new_turn()
 	update_network()
 	redraw_hub()
 
@@ -1135,16 +1116,15 @@ func to_dict() -> Dictionary:
 		"healing_order": healing,
 		"hex": SaveGame.hex_to_data(hex),
 		"collapsed": collapsed,
-		"hub_health": hub_health,
 		"military_trained": military_trained,
 		"regroup_active": regroup_active,
-		"hub_repaired_this_turn": hub_repaired_this_turn,
 		"inventory": SaveGame.resources_to_data(inventory),
 		"units_named": _units_ever_had.duplicate(),
 		"training": training,
 		"units": unit_data,
 	}
 	data.merge(fobs.to_dict())
+	data.merge(hub.to_dict())
 	return data
 
 
@@ -1199,11 +1179,10 @@ func load_dict(data: Dictionary) -> void:
 		room.healing_order.clear()
 		for unit_id in data["healing_order"].get(room.id, []):
 			room.healing_order.append(int(unit_id))
-	hub_health = int(data["hub_health"])
 	military_trained = int(data["military_trained"])
 	regroup_active = bool(data["regroup_active"])
 	fobs.load_dict(data)
-	hub_repaired_this_turn = bool(data["hub_repaired_this_turn"])
+	hub.load_dict(data)
 	buildings_changed.emit()
 	if data["collapsed"]:
 		collapse()

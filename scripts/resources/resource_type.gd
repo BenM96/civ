@@ -6,7 +6,7 @@ extends RefCounted
 ##
 ## To add a new resource: add a value to ResourceDeposit.Type, write a
 ## script extending this class (see biomass_resource.gd), and list it in
-## ResourceDeposit._type_scripts().
+## Registry.resources().
 
 var type: ResourceDeposit.Type
 var display_name := "Resource"

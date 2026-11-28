@@ -6,15 +6,10 @@ extends RefCounted
 ## Each resource's data (name, colour, where it spawns, what the Miner and
 ## Extractors get from it, its icon) lives in its own file in
 ## scripts/resources/ - see ResourceType. To add a new resource: add it to
-## Type, write its file, and list it in _type_scripts().
+## Type, write its file, and list it in Registry.resources().
 
 enum Type { BIOMASS, TITANIUM, SEDIMENT, GOLD, ELECTRUM }
 
-## Every resource's script. Deposits are placed in this order, one per tile
-## at most - Gold first, as it's rare and small, so commoner resources don't
-## crowd it out.
-static func _type_scripts() -> Array:
-	return [GoldResource, TitaniumResource, SedimentResource, BiomassResource, ElectrumResource]
 
 ## Type -> ResourceType, made on first use.
 static var _infos: Dictionary = {}
@@ -23,13 +18,13 @@ static var _infos: Dictionary = {}
 ## Everything about a resource type (see ResourceType).
 static func get_info(type: Type) -> ResourceType:
 	if _infos.is_empty():
-		for script in _type_scripts():
+		for script in Registry.resources():
 			var info: ResourceType = script.new()
 			_infos[info.type] = info
 	return _infos[type]
 
 
-## Every resource type's info, in placement order (see _type_scripts()).
+## Every resource type's info, in placement order (see Registry.resources()).
 static func all_infos() -> Array[ResourceType]:
 	get_info(Type.BIOMASS)  # Make sure they exist.
 	var result: Array[ResourceType] = []

@@ -12,7 +12,7 @@ extends RefCounted
 ##
 ## To add a building type: make a script extending Building that sets its id,
 ## name, description and whatever else it needs in _init(), and add it to
-## create_all() below.
+## Registry.buildings().
 
 ## What every building costs for now.
 const STANDARD_COST := {
@@ -38,18 +38,10 @@ var requires := ""
 
 ## One of every building type, in the order the Buildings panel lists them.
 static func create_all() -> Array[Building]:
-	return [
-		Greenhouse.new(),
-		BarracksBuilding.new(),
-		GarageBuilding.new(),
-		HangarBuilding.new(),
-		MedBayBuilding.new(),
-		RegenLab.new(),
-		SurgicalWard.new(),
-		MachineShop.new(),
-		RepairBay.new(),
-		FlightCrewQuarters.new(),
-	]
+	var result: Array[Building] = []
+	for script in Registry.buildings():
+		result.append(script.new())
+	return result
 
 
 ## A new building from its id (as saved), or null if there's no such type.

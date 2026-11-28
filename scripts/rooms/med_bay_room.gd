@@ -13,7 +13,6 @@ func _init() -> void:
 	id = ID
 	display_name = "Med Bay"
 	required_building = MedBayBuilding.ID
-	heals = [Unit.UnitType.INFANTRY, Unit.UnitType.CIVILIAN]
 	heal_rate_building = RegenLab.ID
 	heal_slots_building = SurgicalWard.ID
 	description = "Heals injured infantry and civilians, then sends them to Mission Briefing. Injured ones that come home are brought here.\nOnly the unit at the top of the list heals (1 HP a turn); the rest wait their turn. Drag a unit up or down the list to change who's next.\nRegen Labs heal faster; Surgical Wards heal more at once."

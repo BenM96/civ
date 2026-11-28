@@ -19,5 +19,5 @@ this whole folder (`.gdignore`), so nothing here is loaded.
   turns), which no unit could do any more. To restore it, move it back to
   `scripts/missions/`, give it the static mission info (`kind_name()`,
   `create()`, `menu_choices()`, `needs_target()`, `target_hint()` - see
-  `Mission`), add it to `MissionRegistry.all()`, and add `"guard"` to a
+  `Mission`), add it to `Registry.missions()`, and add `"guard"` to a
   unit's `allowed_missions`.

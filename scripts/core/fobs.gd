@@ -87,7 +87,7 @@ func get_heal_rate() -> int:
 ## Whether an FOB of ours would heal `unit` while it's inside: infantry,
 ## once we can heal at FOBs at all.
 func heals(unit: Unit) -> bool:
-	return unit.unit_type == Unit.UnitType.INFANTRY and get_heal_rate() > 0
+	return UnitTypeInfo.of(unit.unit_type).heals_at_fobs and get_heal_rate() > 0
 
 
 ## The injured units inside the FOB at `h` it heals, in healing order: the

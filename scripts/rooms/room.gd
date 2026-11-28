@@ -23,7 +23,7 @@ extends RefCounted
 ##
 ## To add a room: make a script extending Room that sets its id, name and
 ## description in _init() and overrides what it needs, then add it to
-## create_all() below.
+## Registry.rooms().
 
 ## Saved in save files (Unit.room_id) - never change one once it's in use.
 var id := ""
@@ -34,8 +34,6 @@ var description := ""
 ## open from the start. See Player.is_room_open().
 var required_building := ""
 
-## Unit types this room heals; empty if it doesn't heal anyone.
-var heals: Array[Unit.UnitType] = []
 ## HP a unit being healed gets back each turn, before upgrades.
 var heal_rate := 1
 ## Upgrade buildings (ids): each one built lets one more unit heal at a time
@@ -50,16 +48,10 @@ var healing_order: Array[int] = []
 
 ## One of every room, in the order the Central Hub panel shows them.
 static func create_all() -> Array[Room]:
-	return [
-		MissionBriefingRoom.new(),
-		AirlockRoom.new(),
-		MedBayRoom.new(),
-		QrfRoom.new(),
-		BreakRoom.new(),
-		BarracksRoom.new(),
-		HangarRoom.new(),
-		GarageRoom.new(),
-	]
+	var result: Array[Room] = []
+	for script in Registry.rooms():
+		result.append(script.new())
+	return result
 
 
 # --- Virtuals --------------------------------------------------------------
@@ -102,9 +94,18 @@ func process_turn(player: Player) -> void:
 
 # --- Healing -----------------------------------------------------------------
 
-## Whether this room heals units like `unit` (when they're hurt).
+## Whether this room heals units like `unit` (when they're hurt) - see
+## UnitTypeInfo.healing_room_id.
 func heals_unit(unit: Unit) -> bool:
-	return unit.unit_type in heals
+	return UnitTypeInfo.of(unit.unit_type).healing_room_id == id
+
+
+## Whether this room heals anyone (it's some unit type's healing room).
+func heals_any() -> bool:
+	for type in Unit.UnitType.values():
+		if UnitTypeInfo.of(type).healing_room_id == id:
+			return true
+	return false
 
 
 ## How many units heal at once.
@@ -121,7 +122,7 @@ func get_heal_rate(player: Player) -> int:
 ## get_heal_slots() of them are being healed, the rest wait their turn.
 ## Units that have arrived since last time join the end of the queue.
 func get_healing_queue(player: Player) -> Array[Unit]:
-	if heals.is_empty():
+	if not heals_any():
 		return []
 	var waiting: Array[Unit] = []
 	for unit in player.get_units_in_room(id):

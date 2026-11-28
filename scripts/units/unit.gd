@@ -11,7 +11,7 @@ extends Node2D
 ## icon - and can add new abilities for missions. Units of each type share
 ## a base: ArmourUnit (fires twice a round) and AirUnit (flies straight to
 ## its target and home again in one turn, then refits). To make a hub able to
-## train a unit, add its class to the list in Player._init().
+## train a unit, add its class to Registry.units().
 ##
 ## Icons are shaped by unit type: civilians are round, infantry pentagons and
 ## armour squares (see draw_icon()). Aircraft are drawn as a top-down outline
@@ -361,8 +361,9 @@ static func damage_vs(civilian: int, infantry: int, armour: int, air: int) -> Di
 
 
 ## Display name of a unit type, e.g. "Civilian".
+## E.g. "Infantry" (see UnitTypeInfo).
 static func get_type_name(type: UnitType) -> String:
-	return UnitType.keys()[type].capitalize()
+	return UnitTypeInfo.of(type).display_name
 
 
 # --- Saving ----------------------------------------------------------------
@@ -1107,26 +1108,7 @@ static func aircraft_points(kind: String, c: Vector2, size: float, heading := 0.
 ## as a circle of radius `r`: a pentagon (infantry), square (armour) or
 ## triangle (air). Civilians are round - this gives a 20-sided polygon.
 static func shape_points(type: UnitType, c: Vector2, r: float) -> PackedVector2Array:
-	var sides := 20
-	var radius := r
-	var turn := -PI / 2.0  # First corner straight up.
-	match type:
-		UnitType.INFANTRY:
-			sides = 5
-			radius = r * 1.12
-		UnitType.ARMOUR:
-			sides = 4
-			radius = r * 1.2
-			turn = -PI / 4.0  # Flat top.
-		UnitType.AIR:
-			sides = 3
-			radius = r * 1.4
-			c += Vector2(0, r * 0.2)  # Balance the point on top.
-	var points := PackedVector2Array()
-	for i in sides:
-		var a := turn + TAU * i / sides
-		points.append(c + Vector2(cos(a), sin(a)) * radius)
-	return points
+	return UnitTypeInfo.of(type).icon_points(c, r)
 
 
 func _draw() -> void:

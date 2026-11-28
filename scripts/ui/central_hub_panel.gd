@@ -205,7 +205,7 @@ func _make_room(room: Room) -> PanelContainer:
 	var heading := UiStyle.heading(room.display_name + ("  (%d)" % units.size() if not units.is_empty() else ""))
 	column.add_child(heading)
 	var healing_now: Array[Unit] = []
-	if not room.heals.is_empty():
+	if room.heals_any():
 		var slots := room.get_heal_slots(player)
 		column.add_child(_small_text("Heals %d at a time, +%d HP a turn" % [slots, room.get_heal_rate(player)]))
 		var queue := room.get_healing_queue(player)

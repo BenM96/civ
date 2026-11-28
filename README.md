@@ -673,7 +673,7 @@ Open the project folder in Godot 4.7 and press Play (F5 in the editor).
   type (`scripts/units/civilian/`, `infantry/`, `armour/`, `air/`); the
   shared `Unit` base is `scripts/units/unit.gd`, and armour and air units
   also share `armour/armour_unit.gd` / `air/air_unit.gd`. Register new
-  units in the list in `Player._init()`.
+  units in `Registry.units()`.
 - Buildings inside the hub (e.g. the Greenhouse) each have a file in
   `scripts/buildings/`; register new ones in `Building.create_all()`.
 - Techs are all listed in `scripts/techs/tech_list.gd` (each tier must have

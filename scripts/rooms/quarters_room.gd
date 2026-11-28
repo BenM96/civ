@@ -33,7 +33,7 @@ func get_refusal(unit: Unit) -> String:
 		# A group's star waits in the Barracks (or the Garage if there's none).
 		var quarters := unit.player.get_quarters_for(unit)
 		return "" if quarters == self else "a battle group's star waits in the %s" % (quarters.display_name if quarters else "Barracks")
-	if unit.unit_type != unit_type:
+	if UnitTypeInfo.of(unit.unit_type).quarters_room_id != id:
 		return "only %s units are allowed in the %s" % [Unit.get_type_name(unit_type).to_lower(), display_name]
 	return ""
 
@@ -68,7 +68,7 @@ func get_activity_text(unit: Unit) -> String:
 
 
 func holds_training(blueprint: UnitBlueprint) -> bool:
-	return blueprint.unit_type == unit_type
+	return UnitTypeInfo.of(blueprint.unit_type).quarters_room_id == id
 
 
 ## Heals (if this room heals - the Garage); refitting units get a turn
