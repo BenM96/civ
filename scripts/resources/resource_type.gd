@@ -26,6 +26,10 @@ var terrains: Array = []
 ## does every hub get one nearby.
 var min_distance_from_hubs := 0
 var min_spacing := 0
+## If above 0 (remote resources only), every hub must have a deposit within
+## this many tiles; a map that can't manage it is thrown away (see
+## Game._new_world()).
+var max_distance_from_hubs := 0
 
 # --- What it yields ---------------------------------------------------------
 ## Whether the hub keeps a stockpile of it. If not (Biomass), it isn't

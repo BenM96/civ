@@ -201,13 +201,16 @@ func _scatter_deposits(rng: RandomNumberGenerator) -> void:
 ## Places the "remote" resources (e.g. Electrum - see
 ## ResourceType.min_distance_from_hubs): as many deposits as fit on tiles
 ## more than min_distance_from_hubs from every hub and more than min_spacing
-## from each other, on their usual terrain, reachable from a hub. Tiles are
-## tried in a random order from the map's seed, so the same map always gets
-## the same deposits. Returns how many were placed.
-func place_remote_deposits(hub_spots: Array[Vector2i]) -> int:
+## from each other, on their usual terrain, reachable from a hub. If the
+## resource has a max_distance_from_hubs, one goes within that of each hub
+## first (picking tiles that serve as many hubs at once as possible), then
+## the rest fill in as before. Tiles are tried in a random order from the
+## map's seed, so the same map always gets the same deposits. Returns false
+## if some hub was left without a deposit within max_distance_from_hubs.
+func place_remote_deposits(hub_spots: Array[Vector2i]) -> bool:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = last_seed + 5
-	var placed := 0
+	var all_served := true
 	for info in ResourceDeposit.all_infos():
 		if not info.is_remote():
 			continue
@@ -224,6 +227,18 @@ func place_remote_deposits(hub_spots: Array[Vector2i]) -> int:
 			candidates[i] = candidates[j]
 			candidates[j] = tmp
 		var mine: Array[Vector2i] = []
+		if info.max_distance_from_hubs > 0:
+			for spot in hub_spots:
+				if not _farther_than(spot, mine, info.max_distance_from_hubs):
+					continue  # A deposit placed for an earlier hub serves this one too.
+				var h := _best_remote_spot(spot, candidates, mine, hub_spots, info)
+				if h == Vector2i(-9999, -9999):
+					push_warning("No %s deposit fits within %d tiles of the hub at %s"
+						% [info.display_name, info.max_distance_from_hubs, spot])
+					all_served = false
+					continue
+				tiles[h].deposit = ResourceDeposit.create_random(info.type, h, rng)
+				mine.append(h)
 		for h in candidates:
 			if not _farther_than(h, mine, info.min_spacing):
 				continue
@@ -233,9 +248,33 @@ func place_remote_deposits(hub_spots: Array[Vector2i]) -> int:
 			mine.append(h)
 		if mine.is_empty():
 			push_warning("No room for any %s deposit on this map" % info.display_name)
-		placed += mine.size()
 	redraw_all()
-	return placed
+	return all_served
+
+
+## For place_remote_deposits(): the candidate tile within
+## info.max_distance_from_hubs of `spot`, far enough from `placed` and
+## reachable from `spot`, that's also within reach of the most other hubs
+## not yet served. Ties go to the earliest in `candidates` (already
+## shuffled). Vector2i(-9999, -9999) if none fits.
+func _best_remote_spot(spot: Vector2i, candidates: Array[Vector2i], placed: Array[Vector2i],
+		hub_spots: Array[Vector2i], info: ResourceType) -> Vector2i:
+	var unserved := hub_spots.filter(func(other: Vector2i) -> bool:
+		return _farther_than(other, placed, info.max_distance_from_hubs))
+	var scored: Array = []  # [hubs served, index in candidates, hex]
+	for i in candidates.size():
+		var h := candidates[i]
+		if Hex.distance(h, spot) > info.max_distance_from_hubs or not _farther_than(h, placed, info.min_spacing):
+			continue
+		var served := unserved.filter(func(other: Vector2i) -> bool:
+			return Hex.distance(h, other) <= info.max_distance_from_hubs).size()
+		scored.append([served, i, h])
+	scored.sort_custom(func(a: Array, b: Array) -> bool:
+		return a[0] > b[0] or (a[0] == b[0] and a[1] < b[1]))
+	for entry: Array in scored:
+		if not find_path(spot, entry[2]).is_empty():
+			return entry[2]
+	return Vector2i(-9999, -9999)
 
 
 ## Places one control point per hub, CONTROL_POINT_MIN_DISTANCE to

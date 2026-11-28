@@ -30,6 +30,8 @@ static var pending_load: Dictionary = {}
 @export var min_edge_distance := 5
 ## How many random layouts to try on each map before generating another.
 const HUB_LAYOUT_TRIES := 300
+## How many maps _new_world() tries before settling for one that breaks a rule.
+const WORLD_TRIES := 20
 ## Most seconds the battle replays wait for this turn's moves to play first.
 const MAX_MOVE_WAIT := 5.0
 
@@ -246,12 +248,20 @@ var _hub_spots: Array[Vector2i] = []
 
 
 ## A fresh game: a new map with a hub for every colony, each with every kind
-## of resource nearby but none right next to it, and a control point.
+## of resource nearby but none right next to it, and a control point. If a
+## hub is left without Electrum in reach (see
+## ResourceType.max_distance_from_hubs), starts again on a new random map -
+## up to WORLD_TRIES times, then keeps the last one.
 func _new_world() -> void:
-	_generate_world()
-	map.clear_deposits_around(_hub_spots)
-	map.guarantee_deposits_near(_hub_spots, starting_deposit_radius)
-	map.place_remote_deposits(_hub_spots)  # Electrum, far from everyone.
+	for attempt in WORLD_TRIES:
+		_generate_world()
+		map.clear_deposits_around(_hub_spots)
+		map.guarantee_deposits_near(_hub_spots, starting_deposit_radius)
+		if map.place_remote_deposits(_hub_spots):  # Electrum, far from everyone.
+			break
+		if map.map_seed != 0:
+			break  # A fixed seed would only give the same map again.
+		push_warning("Map %d left a hub without Electrum in reach - trying another." % map.last_seed)
 	map.place_control_points(_hub_spots)
 	for faction in _hub_spots.size():
 		players.append(_create_player(faction, _hub_spots[faction]))

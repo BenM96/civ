@@ -126,7 +126,9 @@ shows it by the Biomass icon, e.g. "+2/turn".
 
 Every hub has at least one deposit of each resource within 4 tiles (but none
 right next to it), except Electrum: its deposits are only found more than
-10 tiles from every hub and from each other. The Miner can carry it home 1
+10 tiles from every hub and from each other - but every hub has one within
+20 tiles (a map that can't manage that is thrown away and a new one
+generated). The Miner can carry it home 1
 a trip, or an extractor at the end of a belt line brings in 0.1 a turn.
 Every deposit holds 999, so in practice none ever runs out.
 
