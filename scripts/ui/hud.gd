@@ -99,6 +99,13 @@ const STRIKE_SVG := """<svg xmlns="http://www.w3.org/2000/svg" width="64" height
 <path d="M20 40a12 12 0 0 1 24 0z" fill="#3a2a10" stroke="#fff1b8" stroke-width="2"/>
 <path d="M32 28l-3 6 4 2-2 4" fill="none" stroke="#ffb02e" stroke-width="2"/>
 </svg>"""
+## An eye, for an enemy sighted (see Notices: "alert").
+const SIGHTED_SVG := """<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48">
+<path d="M3 24C10 12 38 12 45 24C38 36 10 36 3 24z" fill="#3a2a10" stroke="#ffc24a" stroke-width="3"/>
+<circle cx="24" cy="24" r="8" fill="#ffc24a"/><circle cx="24" cy="24" r="3.5" fill="#1a1208"/>
+</svg>"""
+## Banners for a heads-up rather than a warning (see Notices: "alert").
+const ALERT_COLOR := Color(1.0, 0.76, 0.29)
 ## A warning triangle, for our hub being hit.
 const WARNING_SVG := """<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64">
 <path d="M32 4L62 58H2z" fill="#b01810" stroke="#ffd0c8" stroke-width="3" stroke-linejoin="round"/>
@@ -466,7 +473,9 @@ func show_notice(notice: Dictionary) -> void:
 func _play_notice(notice: Dictionary) -> void:
 	notice_shown.emit(notice)
 	var good: bool = notice["good"]
-	var color := HUB_STRIKE_COLOR if good else STARVING_COLOR
+	# A heads-up (e.g. an enemy sighted): amber, no flash, shake or red edges.
+	var alert: bool = notice.get("alert", false)
+	var color := HUB_STRIKE_COLOR if good else (ALERT_COLOR if alert else STARVING_COLOR)
 	var layer := Control.new()
 	layer.set_anchors_preset(Control.PRESET_FULL_RECT)
 	layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -480,6 +489,8 @@ func _play_notice(notice: Dictionary) -> void:
 	flash.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	if good:
 		flash.color = Color(1.0, 0.85, 0.4, 0.0)
+	elif alert:
+		flash.color = Color(0, 0, 0, 0)
 	else:
 		flash.color = Color(0, 0, 0, 0)
 		var edges := StyleBoxFlat.new()
@@ -504,19 +515,19 @@ func _play_notice(notice: Dictionary) -> void:
 	var panel := PanelContainer.new()
 	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	panel.add_theme_stylebox_override("panel", UiStyle.box_style(
-		Color(0.16, 0.11, 0.03, 0.96) if good else Color(0.2, 0.03, 0.03, 0.96), color, 3, 10))
+		Color(0.16, 0.11, 0.03, 0.96) if good or alert else Color(0.2, 0.03, 0.03, 0.96), color, 2 if alert else 3, 10))
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 14)
 	panel.add_child(row)
 	var icon := TextureRect.new()
-	icon.texture = UiStyle.svg_texture(STRIKE_SVG if good else WARNING_SVG)
+	icon.texture = UiStyle.svg_texture(STRIKE_SVG if good else (SIGHTED_SVG if alert else WARNING_SVG))
 	icon.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
 	row.add_child(icon)
 	var box := VBoxContainer.new()
 	row.add_child(box)
 	var title := Label.new()
 	title.text = notice["title"]
-	title.add_theme_font_size_override("font_size", 30)
+	title.add_theme_font_size_override("font_size", 22 if alert else 30)
 	title.add_theme_color_override("font_color", color)
 	box.add_child(title)
 	var body := Label.new()
@@ -542,6 +553,9 @@ func _play_notice(notice: Dictionary) -> void:
 		tween.tween_property(panel, "scale", Vector2(1.06, 1.06), 0.15)
 		tween.tween_property(panel, "scale", Vector2.ONE, 0.15)
 		tween.tween_interval(2.6)
+	elif alert:
+		tween.tween_property(panel, "modulate:a", 1.0, 0.25)
+		tween.tween_interval(2.4)
 	else:
 		tween.tween_property(panel, "modulate:a", 1.0, 0.15)
 		for i in 8:  # Shake.

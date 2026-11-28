@@ -347,6 +347,23 @@ func get_type_damage_bonus(attacker: Unit.UnitType, target: Unit.UnitType) -> in
 
 
 ## Extra movement points for every land unit (All-Terrain Drives).
+## Extra tiles every vision-giving structure sees (CCTV - see Visibility).
+func get_vision_bonus() -> int:
+	var bonus := 0
+	for tech in _researched_techs():
+		bonus += tech.vision_bonus
+	return bonus
+
+
+## Tiles linked to the hub by belts: the hub, and the belts, extractors,
+## FOBs and command points on its network (see update_network()).
+func get_network_tiles() -> Array[Vector2i]:
+	var result: Array[Vector2i] = []
+	for h: Vector2i in _network:
+		result.append(h)
+	return result
+
+
 func get_movement_bonus() -> int:
 	var bonus := 0
 	for tech in _researched_techs():
@@ -1870,7 +1887,10 @@ func _draw() -> void:
 	draw_colored_polygon(outer, Color(0.32, 0.34, 0.38))
 	var outline := outer.duplicate()
 	outline.append(outer[0])
-	draw_polyline(outline, get_color(), 3.0, true)
+	# In the fog of war (see Visibility) a rival's hub shows, but not whose it
+	# is or who's home.
+	var known := map == null or map.shows_owner(hex, id)
+	draw_polyline(outline, get_color() if known else Visibility.NEUTRAL_COLOR, 3.0, true)
 	# Linked geodesic biome domes, like a chain of bubbles: a big one with
 	# the antenna and door, then a medium and a small one drawn in front.
 	var base_y := size * 0.34
@@ -1886,6 +1906,8 @@ func _draw() -> void:
 	draw_rect(foot, Color(0.25, 0.3, 0.38), false, 1.0)
 	draw_rect(Rect2(big[0].x - size * 0.07, base_y - size * 0.16, size * 0.14, size * 0.16), Color(0.2, 0.25, 0.32))
 	# Badge: units at home.
+	if not known:
+		return
 	var badge := Vector2(size * 0.55, -size * 0.55)
 	draw_circle(badge, size * 0.24, Color(0.1, 0.1, 0.1))
 	var font := ThemeDB.fallback_font

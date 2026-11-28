@@ -5,6 +5,9 @@ this whole folder (`.gdignore`), so nothing here is loaded.
 
 - `techs/disabled_techs.gd` - removed techs (Workforce II and III), with how
   to restore them.
+- `techs/surgery.gd` and `buildings/surgical_ward.gd` - Surgery (T3) and the
+  Surgical Ward it unlocked (Med Bay upgrade: one more unit heals at a time).
+  Its slot went to CCTV. See `techs/disabled_techs.gd` for how to restore them.
 - `techs/machine_tools.gd` and `buildings/machine_shop.gd` - Machine Tools (T4) and
   the Machine Shop it unlocked (Garage upgrade: vehicles repaired 1 HP a turn
   faster). See `techs/disabled_techs.gd` for how to restore them.

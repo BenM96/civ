@@ -44,6 +44,12 @@ var control_points: Array[Vector2i] = []
 ## only redraws the blocks it touches (mark_dirty()). Chunk key -> chunk.
 var _terrain_chunks: Dictionary = {}
 var _feature_chunks: Dictionary = {}
+var _fog_chunks: Dictionary = {}
+## Fog of war (see Visibility): whose view the map shows (Faction.NONE: no
+## fog, everything shown), and the tiles that colony can see: hex -> true.
+## Drawing only; the game itself never looks at it.
+var fog_faction := Faction.NONE
+var _seen: Dictionary = {}
 ## What draw calls go to while a chunk is drawing (see draw_chunk()).
 var _canvas: CanvasItem
 ## Tiles still drawn as they looked before a change the player hasn't seen
@@ -628,10 +634,11 @@ func _rebuild_pathfinding() -> void:
 ## Makes the chunk nodes (see HexMapChunk) for the current tiles: a terrain
 ## layer under a features layer, each split into CHUNK_TILES blocks.
 func _build_chunks() -> void:
-	for chunk: HexMapChunk in _terrain_chunks.values() + _feature_chunks.values():
+	for chunk: HexMapChunk in _terrain_chunks.values() + _feature_chunks.values() + _fog_chunks.values():
 		chunk.queue_free()
 	_terrain_chunks.clear()
 	_feature_chunks.clear()
+	_fog_chunks.clear()
 	var groups := {}  # Chunk key -> Array[Vector2i].
 	for h in tiles:
 		var key := _chunk_key(h)
@@ -641,18 +648,22 @@ func _build_chunks() -> void:
 		groups[key].append(h)
 	var keys := groups.keys()
 	keys.sort()
-	# Every terrain chunk first, so all features draw over all terrain.
-	for layer in [HexMapChunk.Layer.TERRAIN, HexMapChunk.Layer.FEATURES]:
+	# Every terrain chunk first, so all features draw over all terrain, and
+	# the fog over both.
+	for layer in [HexMapChunk.Layer.TERRAIN, HexMapChunk.Layer.FEATURES, HexMapChunk.Layer.FOG]:
 		for key: Vector2i in keys:
 			var chunk := HexMapChunk.new()
 			chunk.map = self
 			chunk.layer = layer
 			chunk.hexes = groups[key]
 			add_child(chunk)
-			if layer == HexMapChunk.Layer.TERRAIN:
-				_terrain_chunks[key] = chunk
-			else:
-				_feature_chunks[key] = chunk
+			match layer:
+				HexMapChunk.Layer.TERRAIN:
+					_terrain_chunks[key] = chunk
+				HexMapChunk.Layer.FEATURES:
+					_feature_chunks[key] = chunk
+				_:
+					_fog_chunks[key] = chunk
 
 
 func _chunk_key(h: Vector2i) -> Vector2i:
@@ -662,7 +673,7 @@ func _chunk_key(h: Vector2i) -> Vector2i:
 
 ## Redraws the whole map (after generating or loading it).
 func redraw_all() -> void:
-	for chunk: HexMapChunk in _terrain_chunks.values() + _feature_chunks.values():
+	for chunk: HexMapChunk in _terrain_chunks.values() + _feature_chunks.values() + _fog_chunks.values():
 		chunk.queue_redraw()
 
 
@@ -678,6 +689,56 @@ func mark_dirty(h: Vector2i, terrain := false) -> void:
 			_feature_chunks[key].queue_redraw()
 		if terrain and _terrain_chunks.has(key):
 			_terrain_chunks[key].queue_redraw()
+
+
+## Shows the map as colony `faction` sees it: `seen` (hex -> true, see
+## Visibility) is what it can see, the rest is in the fog. Redraws only what
+## changed.
+func set_seen(faction: int, seen: Dictionary) -> void:
+	var first := fog_faction != faction
+	var old := _seen
+	fog_faction = faction
+	_seen = seen
+	if first:
+		redraw_all()
+		return
+	for h: Vector2i in old:
+		if not seen.has(h):
+			_mark_fog_dirty(h)
+	for h: Vector2i in seen:
+		if not old.has(h):
+			_mark_fog_dirty(h)
+
+
+## Whether `h` is in the fog of war for the colony the map is shown for.
+func is_fogged(h: Vector2i) -> bool:
+	return fog_faction != Faction.NONE and not _seen.has(h)
+
+
+## Whether the player can tell that `faction` owns what's on `h`: it's ours
+## (or an ally's), or not in the fog.
+func shows_owner(h: Vector2i, faction: int) -> bool:
+	return fog_faction == Faction.NONE or are_allied(faction, fog_faction) or not is_fogged(h)
+
+
+## The colour to draw `faction`'s things on `h` in: its own, or
+## Visibility.NEUTRAL_COLOR in the fog (see shows_owner()).
+func owner_color(h: Vector2i, faction: int) -> Color:
+	return Faction.get_color(faction) if shows_owner(h, faction) else Visibility.NEUTRAL_COLOR
+
+
+## Whether `unit` is shown standing on `h`: our own and allies' units
+## always; anyone else's only outside the fog.
+func shows_unit_at(unit: Unit, h: Vector2i) -> bool:
+	return unit.player == null or shows_owner(h, unit.player.id)
+
+
+func _mark_fog_dirty(h: Vector2i) -> void:
+	var key := _chunk_key(h)
+	if _fog_chunks.has(key):
+		_fog_chunks[key].queue_redraw()
+	if get_tile(h).structure != Structure.Type.NONE:
+		mark_dirty(h)  # Its owner's colour shows, or doesn't.
 
 
 ## Keeps drawing `h` as it looks now, whatever changes on it, until
@@ -705,10 +766,13 @@ func show_now(h: Vector2i) -> void:
 func draw_chunk(chunk: HexMapChunk) -> void:
 	_canvas = chunk
 	_swap_shown_tiles()
-	if chunk.layer == HexMapChunk.Layer.TERRAIN:
-		_draw_terrain(chunk.hexes)
-	else:
-		_draw_features(chunk.hexes)
+	match chunk.layer:
+		HexMapChunk.Layer.TERRAIN:
+			_draw_terrain(chunk.hexes)
+		HexMapChunk.Layer.FEATURES:
+			_draw_features(chunk.hexes)
+		_:
+			_draw_fog(chunk.hexes)
 	_swap_shown_tiles()
 	_canvas = null
 
@@ -720,6 +784,16 @@ func _swap_shown_tiles() -> void:
 		var real: HexTile = tiles[h]
 		tiles[h] = _shown_before[h]
 		_shown_before[h] = real
+
+
+## Greys out the tiles in the fog of war.
+func _draw_fog(hexes: Array[Vector2i]) -> void:
+	if fog_faction == Faction.NONE:
+		return
+	var shade := Color(0.42, 0.42, 0.44, 0.62)
+	for h in hexes:
+		if not _seen.has(h):
+			_canvas.draw_colored_polygon(Hex.corners(Hex.to_pixel(h, hex_size), hex_size), shade)
 
 
 func _draw_terrain(hexes: Array[Vector2i]) -> void:
@@ -804,7 +878,7 @@ func _draw_belt_links(h: Vector2i, owner_faction: int) -> void:
 	var tile := get_tile(h)
 	var is_belt := tile.structure == Structure.Type.CONVEYOR
 	var lit := _is_supply_connected(h, owner_faction)
-	var faction_color := Faction.get_color(owner_faction)
+	var faction_color := owner_color(h, owner_faction)
 	var frame := Color(0.16, 0.16, 0.19)
 	var surface := Color(0.36, 0.4, 0.46) if lit else Color(0.33, 0.3, 0.3)
 	var rail := Color(faction_color, 0.95) if lit else Color(faction_color.darkened(0.45), 0.7)
@@ -846,7 +920,7 @@ func _draw_fob(h: Vector2i) -> void:
 	var s := hex_size
 	var c := Hex.to_pixel(h, s)
 	var tile := get_tile(h)
-	var owner_color := Faction.get_color(tile.structure_owner)
+	var owner_color := owner_color(h, tile.structure_owner)
 	var shell := Color(0.84, 0.82, 0.78)
 	var metal := Color(0.55, 0.57, 0.6)
 	var dark := Color(0.2, 0.2, 0.22)
@@ -920,7 +994,7 @@ func _draw_extractor(h: Vector2i) -> void:
 	# Base platform, edged in the owner's colour.
 	_canvas.draw_rect(Rect2(c + Vector2(-0.34, 0.2) * s, Vector2(0.68, 0.13) * s), dark)
 	_canvas.draw_rect(Rect2(c + Vector2(-0.34, 0.2) * s, Vector2(0.68, 0.13) * s),
-		Faction.get_color(tile.structure_owner), false, 2.5)
+		owner_color(h, tile.structure_owner), false, 2.5)
 	# Tower legs and cross braces.
 	for leg in [left, right]:
 		_canvas.draw_line(leg, top, dark, 4.0)
@@ -961,7 +1035,7 @@ func _draw_command_point(h: Vector2i) -> void:
 	var s := hex_size
 	var c := Hex.to_pixel(h, s)
 	var tile := get_tile(h)
-	var owner_color := Faction.get_color(tile.structure_owner)
+	var owner_color := owner_color(h, tile.structure_owner)
 	var dark := Color(0.2, 0.21, 0.25)
 	var ring := Hex.corners(c, s * 0.8)
 	ring.append(ring[0])

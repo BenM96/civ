@@ -32,7 +32,7 @@ Techs are researched with Electrum from **Research (R)**. Each game deals every 
 
 | Tech | What it does | Also needs |
 |---|---|---|
-| **Surgery** | Lets you build a Surgical Ward. | Med Bay (tier 1) |
+| **CCTV** | Your hub, FOBs and belts see 1 tile further through the fog of war. | - |
 | **AT Infantry** | Lets you train AT Infantry. | Barracks (tier 1) |
 | **Forward Bases** | Lets Builders build FOBs. | - |
 | **Hangar** | Lets you build a Hangar. | - |

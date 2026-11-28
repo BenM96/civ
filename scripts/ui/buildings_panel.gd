@@ -91,7 +91,7 @@ func _column_width() -> float:
 	return (panel_width - 16 - 16) / 2.0
 
 
-## "Surgical Ward  0/2" and what it does, with a "Build - 5 Sediment,
+## "Regen Lab  0/2" and what it does, with a "Build - 5 Sediment,
 ## 2 Titanium" button (disabled, saying why, if it can't be built now).
 func _make_build_row(type: Building) -> HBoxContainer:
 	var row := HBoxContainer.new()

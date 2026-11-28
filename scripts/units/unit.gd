@@ -906,7 +906,7 @@ func play_movement(delay := 0.0) -> void:
 func _play_steps(delay: float) -> void:
 	if _move_tween and _move_tween.is_valid():
 		_move_tween.kill()
-	visible = true
+	visible = _shown_at(global_position)
 	_move_tween = create_tween()
 	if delay > 0.0:
 		_move_tween.tween_interval(delay)
@@ -915,6 +915,7 @@ func _play_steps(delay: float) -> void:
 		if flies and p != from:
 			_move_tween.tween_callback(_set_heading.bind((p - from).angle() + PI / 2.0))
 		_move_tween.tween_property(self, "global_position", p, _get_step_time())
+		_move_tween.tween_callback(func() -> void: visible = _shown_at(p))  # Into or out of the fog.
 		from = p
 	_anim_steps.clear()
 	_move_tween.tween_callback(_on_move_played)
@@ -966,16 +967,22 @@ func _reveal_target() -> void:
 		_reveal_on_leave = null
 
 
+## Whether the player may see this unit at `world_pos` (see Visibility).
+func _shown_at(world_pos: Vector2) -> bool:
+	return map == null or map.shows_unit_at(self, map.world_to_hex(world_pos))
+
+
 func _set_heading(angle: float) -> void:
 	_heading = angle
 	queue_redraw()
 
 
 ## Units are only drawn while out in the world (not on their own hub, e.g.
-## a Builder waiting there for resources, nor inside their FOB).
+## a Builder waiting there for resources, nor inside their FOB) - and
+## other colonies' only outside the fog of war (see Visibility).
 func refresh_visibility() -> void:
 	visible = (state == State.ON_MISSION or state == State.RETURNING) and not (player and hex == player.hex) \
-		and not is_inside_fob()
+		and not is_inside_fob() and (map == null or map.shows_unit_at(self, hex))
 	if not visible and map:
 		global_position = map.hex_to_world(hex)
 

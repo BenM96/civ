@@ -77,9 +77,9 @@ var _hub_hits: Dictionary = {}
 ## Our structures an enemy took this turn, for the next turn's banner:
 ## [[Structure.Type, by faction, captured?, hex]].
 var _lost_structures: Array = []
-## Enemy units standing on our structures (our territory) last we looked:
-## unit id -> true. Only newcomers get a banner (see _check_intruders()).
-var _intruders: Dictionary = {}
+## Enemy units we could see last we looked: unit id -> true. Only newly
+## sighted ones get a banner (see _check_sightings()).
+var _sighted: Dictionary = {}
 ## Banners waiting for the battle replays to finish (see Notices).
 var _pending_notices: Array[Dictionary] = []
 
@@ -199,6 +199,8 @@ func _ready() -> void:
 	_update_inventory()
 	hud.set_player(local_player)
 	_refresh_markers()
+	_update_fog()
+	_check_sightings(false)  # Enemies already in view aren't news.
 	if save.is_empty():
 		hud.log_event("Your colony hub has landed on Mars. Open Mission Briefing (bottom bar) to give orders, or Central Hub to see its rooms.")
 	else:
@@ -419,7 +421,8 @@ func _setup_turns(start_turn: int) -> void:
 	turns.event_logged.connect(hud.log_event)
 	turns.turn_started.connect(func(turn: int) -> void:
 		hud.set_turn(turn)
-		_check_intruders()
+		_update_fog()
+		_check_sightings()
 		_show_notices.call_deferred()  # After any battles start (see there).
 		_update_inventory()
 		_refresh_markers())
@@ -618,35 +621,47 @@ func _on_structure_lost(h: Vector2i, type: Structure.Type, owner_faction: int, b
 		Structure.get_display_name(type).to_lower(), h.x, h.y])
 
 
-## Looks for enemy units that have just stepped onto one of our structures
-## (our territory) or our hub, and queues a banner for the newcomers.
-func _check_intruders() -> void:
+## Shows the map as the local player sees it through the fog of war (see
+## Visibility): which tiles are greyed out, whose structures and hubs show,
+## and which enemy units are drawn.
+func _update_fog() -> void:
+	map.set_seen(local_player.id, Visibility.compute(map, local_player))
+	for colony in players:
+		colony.queue_redraw()
+		for u in colony.units:
+			if not u.is_animating():  # Moving ones check at each step.
+				u.refresh_visibility()
+
+
+## Looks for enemy units that have just come into view (out of the fog of
+## war) and queues a banner for them, unless `announce` is false.
+func _check_sightings(announce := true) -> void:
 	var now := {}
 	var newcomers: Array[Unit] = []
 	for colony in players:
 		if local_player.is_ally(colony) or colony.collapsed:
 			continue
 		for u in colony.units:
-			if not u.is_in_world():
-				continue
-			var tile := map.get_tile(u.hex)
-			if u.hex != local_player.hex and (tile == null or tile.structure_owner != local_player.id):
+			if not u.is_in_world() or not u.fights or u.is_inside_fob() or map.is_fogged(u.hex):
 				continue
 			now[u.id] = true
-			if not _intruders.has(u.id):
+			if not _sighted.has(u.id):
 				newcomers.append(u)
-	_intruders = now
-	if newcomers.is_empty():
+	_sighted = now
+	if newcomers.is_empty() or not announce:
 		return
 	var first := newcomers[0]
-	var where := "your hub" if first.hex == local_player.hex \
-		else "your " + Structure.get_display_name(map.get_tile(first.hex).structure).to_lower()
 	var who := "The %s's %s" % [_colony(first.player.id), first.display_name]
+	var where := "at (%d, %d)" % [first.hex.x, first.hex.y]
+	if Hex.distance(first.hex, local_player.hex) <= 1:
+		where = "next to your hub"
+	elif map.get_tile(first.hex).structure_owner == local_player.id:
+		where = "on your " + Structure.get_display_name(map.get_tile(first.hex).structure).to_lower()
 	if newcomers.size() > 1:
 		who = "%d enemy units" % newcomers.size()
-		where = "your structures"
-	_notify(Notices.Kind.ENEMY_IN_TERRITORY, {"who": who, "where": where}, first.hex)
-	hud.log_event("%s moved onto %s" % [who, where])
+		where = "- the nearest %s" % where
+	_notify(Notices.Kind.ENEMY_SIGHTED, {"who": who, "where": where}, first.hex)
+	hud.log_event("Enemy sighted: %s %s" % [who, where])
 
 
 ## Queues an event banner (see Notices) for after any battle replays. `at`:
@@ -864,6 +879,8 @@ func _update_hover_info() -> void:
 	var tile := map.get_tile(_hover_hex)
 	var info := "%s (%d, %d)" % [tile.get_display_name(), _hover_hex.x, _hover_hex.y]
 	info += "  -  move cost %d" % tile.get_move_cost() if tile.is_passable() else "  -  impassable"
+	if map.is_fogged(_hover_hex):
+		info += "\nIn the fog of war - you can't see units here, or whose anything is"
 	if tile.has_deposit():
 		info += "\n" + tile.deposit.get_info_text()
 	if tile.control_point and tile.structure != Structure.Type.COMMAND_POINT:
@@ -871,9 +888,12 @@ func _update_hover_info() -> void:
 	if tile.structure != Structure.Type.NONE:
 		info += "\n" + _structure_info(tile)
 	var player_here := map.get_player_at(_hover_hex)
-	if player_here:
+	if player_here and map.shows_owner(_hover_hex, player_here.id):
 		info += "\n" + player_here.get_info_text()
-	var units_here := map.get_units_at(_hover_hex)
+	elif player_here:
+		info += "\n%s (whose, you can't see from here)" % Player.HUB_NAME
+	var units_here := map.get_units_at(_hover_hex).filter(func(u: Unit) -> bool:
+		return map.shows_unit_at(u, _hover_hex))
 	if not units_here.is_empty():
 		info += "\nUnits here:"
 		for u in units_here:
@@ -924,6 +944,8 @@ func _update_hover_info() -> void:
 
 func _structure_info(tile: HexTile) -> String:
 	var text := Structure.get_display_name(tile.structure)
+	if not map.shows_owner(tile.coord, tile.structure_owner):
+		return text + " (whose, you can't see from here)"
 	if tile.structure_owner != local_player.id:
 		text = "%s's %s" % [Faction.get_display_name(tile.structure_owner), text]
 	var owner_player: Player = map.players.get(tile.structure_owner)

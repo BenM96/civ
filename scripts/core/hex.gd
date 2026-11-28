@@ -33,6 +33,15 @@ static func distance(a: Vector2i, b: Vector2i) -> int:
 
 
 ## Centre of a hex in pixels, relative to the map origin.
+## Every hex within `radius` steps of `h`, `h` included (radius 0: just it).
+static func within(h: Vector2i, radius: int) -> Array[Vector2i]:
+	var result: Array[Vector2i] = []
+	for dq in range(-radius, radius + 1):
+		for dr in range(maxi(-radius, -dq - radius), mini(radius, -dq + radius) + 1):
+			result.append(h + Vector2i(dq, dr))
+	return result
+
+
 static func to_pixel(h: Vector2i, size: float) -> Vector2:
 	return Vector2(size * SQRT3 * (h.x + h.y * 0.5), size * 1.5 * h.y)
 

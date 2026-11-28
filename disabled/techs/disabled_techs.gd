@@ -31,3 +31,10 @@
 # disabled/buildings/machine_shop.gd back to scripts/buildings/, add
 # MachineShop.new() to Building.create_all() and set GarageRoom's
 # heal_rate_building = MachineShop.ID - and swap a tech out of tier 4.
+
+# --- Surgery (was tier 3): unlocks the Surgical Ward ----------------------
+# Removed: its slot went to CCTV. The file is surgery.gd here; to restore it,
+# move it back to scripts/techs/tier_3/, move
+# disabled/buildings/surgical_ward.gd back to scripts/buildings/, add
+# SurgicalWard.new() to Building.create_all() and set MedBayRoom's
+# heal_slots_building = SurgicalWard.ID - and swap a tech out of tier 3.

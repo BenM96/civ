@@ -3,8 +3,8 @@ extends RefCounted
 ## A building inside a player's central hub (see Player.buildings). Buildings
 ## don't stand on map tiles - they live in the hub and do their work there,
 ## e.g. a Greenhouse grows biomass every turn, a Barracks opens the hub's
-## Barracks room (see Room.required_building) and a Surgical Ward lets the
-## Med Bay treat one more unit at a time.
+## Barracks room (see Room.required_building) and a Repair Bay lets the
+## Garage repair one more vehicle at a time.
 ##
 ## The player orders new ones from the Buildings panel (a "build_building"
 ## order, see Player.order_building()); they're paid for straight away and
@@ -32,7 +32,7 @@ var cost: Dictionary = STANDARD_COST
 ## How many a hub may have (finished and under construction).
 var max_count := 1
 ## A building the hub must have first (its id), or "" for none - e.g. a
-## Surgical Ward needs a Med Bay.
+## Regen Lab needs a Med Bay.
 var requires := ""
 
 
@@ -44,7 +44,6 @@ static func create_all() -> Array[Building]:
 		GarageBuilding.new(),
 		HangarBuilding.new(),
 		MedBayBuilding.new(),
-		SurgicalWard.new(),
 		RegenLab.new(),
 		RepairBay.new(),
 		FlightCrewQuarters.new(),

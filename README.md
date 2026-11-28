@@ -164,7 +164,7 @@ tier 6.
 - A tree is researched in order: each tech needs the one before it. The 1st
   tech on a tree costs 1 Electrum, the 2nd costs 2, and so on.
 - Some techs also need another tech, on any tree, always from a lower tier
-  (e.g. Surgery needs the Med Bay tech). The panel says what's missing.
+  (e.g. Regeneration needs the Med Bay tech). The panel says what's missing.
 - You pay when you start it and it's done at the end of the turn (cancel
   before then for a refund). You can research on all three trees in the same
   turn, but only one tech per tree.
@@ -206,7 +206,6 @@ now.
 | Garage | Garage | - | 1 | Opens the Garage room. Needed to train armour; repairs damaged armour. |
 | Hangar | Hangar | - | 1 | Opens the Hangar room. Needed to train air units. |
 | Med Bay | Med Bay | - | 1 | Opens the Med Bay room, which heals infantry and civilians. |
-| Surgical Ward | Surgery | Med Bay | 2 | One more unit heals in the Med Bay at a time. |
 | Regen Lab | Regeneration | Med Bay | 2 | Units in the Med Bay heal 1 HP a turn faster. |
 | Repair Bay | Vehicle Repair | Garage | 2 | One more vehicle is repaired in the Garage at a time. |
 | Flight Crew Quarters | Flight Crews | Hangar | 3 | Aircraft refit 1 turn faster after every flight. |
@@ -305,8 +304,8 @@ haven't built one, they go to Mission Briefing and stay hurt.
 
 Only one unit heals at a time, 1 HP a turn; the rest wait their turn. The
 ones waiting are listed at the top of the room in healing order. Drag a unit
-onto another one in the queue to put it in that place. Surgical Wards
-and Repair Bays heal more units at once; Regen Labs heal
+onto another one in the queue to put it in that place. Repair Bays
+repair more vehicles at once; Regen Labs heal
 faster. Aircraft are repaired by refitting in the **Hangar** after every
 flight (see Missions): they come out of it at full HP.
 
@@ -563,6 +562,23 @@ Units have 3 movement points. Open ground costs 3 (one tile a turn);
 foundations and bridges cost 1, so foundations triple your speed. Bridges span
 chasms.
 
+### Fog of war
+
+You only see what your colony can see. Tiles out of sight are greyed out:
+you still see the ground, deposits and structures there, but not whose the
+structures (or hubs) are - they're drawn in grey - and no units at all.
+
+What gives vision:
+
+- every unit out on the map: its tile and the six around it;
+- your hub, and every FOB linked to it by belts: their tile and the six
+  around it;
+- every belt and extractor linked to your hub: its own tile.
+
+**CCTV** (tier 3) lets every structure see 1 tile further. When an enemy
+unit comes into view, an "Enemy sighted" banner tells you where. The
+computer colonies aren't limited by the fog yet.
+
 ## Controls
 
 | Key / mouse | Action |
@@ -601,10 +617,10 @@ duty. Units about to repeat an order don't count.
 
 Some events also stop Skip idle turns and show a banner at the top of the
 screen (the full list is in `scripts/game/notices.gd`): your hub being
-damaged (or you damaging a rival's), an enemy unit stepping onto one of
-your structures (your territory), and an enemy demolishing or capturing
-one of your structures. Each banner, and each popup, moves the camera to
-where it happened.
+damaged (or you damaging a rival's), an enemy demolishing or capturing
+one of your structures, and - as a milder amber banner - an enemy unit
+coming into view out of the fog of war ("Enemy sighted"). Each banner, and
+each popup, moves the camera to where it happened.
 
 ## Running the game
 

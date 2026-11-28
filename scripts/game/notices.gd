@@ -8,13 +8,15 @@ extends RefCounted
 ## Each entry:
 ##   "good":  true for good news (gold banner with a flash and punch-in),
 ##            false for a warning (red banner that shakes, red screen edges);
+##   "alert": (optional) true for a milder heads-up instead of a warning:
+##            an amber banner that just fades in and out;
 ##   "title": the banner's headline;
 ##   "body":  the text under it, with {placeholders} filled from the values
 ##            the game passes (String.format()).
 ## Several of the same kind in one turn are shown as one banner (the game
 ## gathers them up first - e.g. "3 enemy units...").
 
-enum Kind { HUB_BREACHED, HUB_ATTACKED, ENEMY_IN_TERRITORY, STRUCTURE_LOST }
+enum Kind { HUB_BREACHED, HUB_ATTACKED, ENEMY_SIGHTED, STRUCTURE_LOST }
 
 const LIST := {
 	# Our Infantry or Bombers knocked health off a rival's hub.
@@ -31,13 +33,15 @@ const LIST := {
 		"title": "YOUR HUB IS UNDER ATTACK!",
 		"body": "The {other} is attacking your hub - {left}.\nAt 0 your colony is lost. Drive them off and repair the hub (Central Hub).",
 	},
-	# Enemy units stepped onto one of our structures (our territory) - once
-	# when they arrive, not every turn they stay.
-	# {who}: e.g. "Pink colony Infantry", {where}: e.g. "a conveyor belt".
-	Kind.ENEMY_IN_TERRITORY: {
+	# Enemy units came into view out of the fog of war (see Visibility) -
+	# once when they're first seen, not every turn they stay in sight. A
+	# milder banner than the warnings: no shake, no red screen edges.
+	# {who}: e.g. "The pink colony's Infantry 2", {where}: e.g. "at (4, 7)".
+	Kind.ENEMY_SIGHTED: {
 		"good": false,
-		"title": "ENEMY IN YOUR TERRITORY!",
-		"body": "{who} moved onto {where}.\nSend a force (or put units on QRF duty) to drive them off.",
+		"alert": true,
+		"title": "Enemy sighted",
+		"body": "{who} {where}.",
 	},
 	# An enemy demolished or captured one of our structures.
 	# {what}: e.g. "An extractor was demolished by the Pink colony".
@@ -54,4 +58,4 @@ const LIST := {
 ## shows), or null.
 static func make(kind: Kind, values: Dictionary, at: Variant = null) -> Dictionary:
 	var entry: Dictionary = LIST[kind]
-	return {"good": entry["good"], "title": entry["title"], "body": String(entry["body"]).format(values), "at": at}
+	return {"good": entry["good"], "alert": entry.get("alert", false), "title": entry["title"], "body": String(entry["body"]).format(values), "at": at}
