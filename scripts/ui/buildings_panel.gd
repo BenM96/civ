@@ -12,7 +12,7 @@ func _init(p_hud: Hud) -> void:
 	panel_width = 880.0
 	title = "Buildings"
 	button_text = "Buildings"
-	tooltip = "Buildings in your hub (B)"
+	tooltip = "Build and see the buildings in your hub."
 	shortcut = KEY_B
 	## A greenhouse: a glass dome with a sprout inside.
 	icon_svg = """<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32">
@@ -23,9 +23,12 @@ func _init(p_hud: Hud) -> void:
 </svg>"""
 
 
-func get_button_text() -> String:
-	var building := player.building_queue.size() if player else 0
-	return "Buildings  (%d building)" % building if building > 0 else button_text
+func get_count() -> int:
+	return player.building_queue.size() if player else 0
+
+
+func get_count_text(count: int) -> String:
+	return "%d being built" % count
 
 
 func fill() -> void:

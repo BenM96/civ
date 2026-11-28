@@ -616,7 +616,7 @@ func _research_rank(tech: Tech) -> int:
 		return 0
 	if tech.building_limit_bonus.has(Greenhouse.ID):
 		return 1
-	if tech.unlocks_building in [BarracksBuilding.ID, MedBayBuilding.ID, GarageBuilding.ID, HangarBuilding.ID]:
+	if tech.unlocks_buildings.any(func(b: String) -> bool: return b in [BarracksBuilding.ID, MedBayBuilding.ID, GarageBuilding.ID, HangarBuilding.ID]):
 		return 2
 	if tech.unlocks_unit != "":
 		return 3

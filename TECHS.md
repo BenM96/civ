@@ -22,7 +22,7 @@ Techs are researched with Electrum from **Research (R)**. Each game deals every 
 | Tech | What it does | Also needs |
 |---|---|---|
 | **Initiative II** | +1 initiative (whoever has the most fires first in battle). | Initiative I (tier 1) |
-| **Regeneration** | Lets you build a Regen Lab. | Med Bay (tier 1) |
+| **Labwork** | Your Miner can do Research in the hub: +0.1 Electrum a turn while it's on it. | - |
 | **Workforce II** | +1 Builder limit. | - |
 | **Assault Infantry** | Lets you train Assault Infantry. | Barracks (tier 1) |
 | **Command Doctrine** | Lets Builders build Command Points. | - |
@@ -32,7 +32,7 @@ Techs are researched with Electrum from **Research (R)**. Each game deals every 
 
 | Tech | What it does | Also needs |
 |---|---|---|
-| **CCTV** | Your hub, FOBs and belts see 1 tile further through the fog of war. | - |
+| **CCTV** | Your hub, FOBs, extractors and belts see 1 tile further through the fog of war. | - |
 | **AT Infantry** | Lets you train AT Infantry. | Barracks (tier 1) |
 | **Forward Bases** | Lets Builders build FOBs. | - |
 | **Hangar** | Lets you build a Hangar. | - |
@@ -44,7 +44,7 @@ Techs are researched with Electrum from **Research (R)**. Each game deals every 
 | Tech | What it does | Also needs |
 |---|---|---|
 | **Field Medicine** | Each FOB heals one injured infantry unit on QRF duty inside it 1 HP a turn. | Forward Bases (tier 3) |
-| **Vehicle Repair** | Lets you build a Repair Bay. | Garage (tier 2) |
+| **Rapid Recovery** | Lets you build the Regen Lab, Surgical Ward, Machine Shop and Repair Bay. | - |
 | **Workforce III** | +1 Builder limit. | - |
 | **Anti-Aircraft Gun** | Lets you train Anti-Aircraft Gun. | Garage (tier 2) |
 | **Fighter** | Lets you train Fighter. | Hangar (tier 3) |

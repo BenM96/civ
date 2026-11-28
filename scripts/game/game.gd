@@ -60,6 +60,8 @@ var _blockers_wait := 0.0
 
 var _hover_hex := Vector2i.ZERO
 var _has_hover := false
+## The info box text for the HUD button under the mouse, or "".
+var _hud_hover_text := ""
 ## The unit we're choosing a destination for, or null.
 var _targeting_unit: Unit = null
 ## Mission id being targeted ("move", "harvest").
@@ -263,13 +265,15 @@ var _hub_spots: Array[Vector2i] = []
 ## of resource nearby but none right next to it, and a control point. If a
 ## hub is left without Electrum in reach (see
 ## ResourceType.max_distance_from_hubs), starts again on a new random map -
-## up to WORLD_TRIES times, then keeps the last one.
+## up to WORLD_TRIES times; the last try (or a fixed seed) bends the rules
+## so every hub still gets one (see HexMap.place_remote_deposits()).
 func _new_world() -> void:
 	for attempt in WORLD_TRIES:
 		_generate_world()
 		map.clear_deposits_around(_hub_spots)
 		map.guarantee_deposits_near(_hub_spots, starting_deposit_radius)
-		if map.place_remote_deposits(_hub_spots):  # Electrum, far from everyone.
+		var last_try := attempt == WORLD_TRIES - 1 or map.map_seed != 0
+		if map.place_remote_deposits(_hub_spots, last_try):  # Electrum, far from everyone.
 			break
 		if map.map_seed != 0:
 			break  # A fixed seed would only give the same map again.
@@ -315,6 +319,11 @@ func _create_player(faction: int, spot: Vector2i) -> Player:
 	map.remove_deposit(spot)
 	new_player.add_unit(Miner.new())  # Every colony starts with its Miner, but no Builder.
 	new_player.add_building(Greenhouse.new())
+	# And its Guards, on QRF duty with no time limit (see GuardUnit).
+	for i in GuardUnit.GUARDS_AT_START:
+		var guard := GuardUnit.new()
+		new_player.add_unit(guard)
+		new_player.assign_mission(guard, QrfMission.new())
 	return new_player
 
 
@@ -733,13 +742,22 @@ func _process(delta: float) -> void:
 		hud.set_next_turn_hint(issue != Attention.Issue.NONE, attention.describe(issue))
 		hud.set_blockers(_skip_blockers(), "Nothing - idle turns are skipped while something's under way." if turns.auto_skip
 			else "Nothing. (Skip idle turns is off, so every turn waits for you.)")
+	# Over the HUD the tile underneath isn't hovered; a bottom-bar button
+	# shows its name in the info box instead.
+	var hud_hover := hud.get_hover_info()
 	var h := map.world_to_hex(get_global_mouse_position())
-	var has := map.has_tile(h)
+	var has: bool = map.has_tile(h) and not hud_hover["over_hud"]
 	if h != _hover_hex or has != _has_hover:
 		_hover_hex = h
 		_has_hover = has
 		overlay.set_hover(h, has)
 		_update_hover_info()
+	if hud_hover["text"] != _hud_hover_text:
+		_hud_hover_text = hud_hover["text"]
+		if _hud_hover_text != "":
+			hud.set_tile_info(_hud_hover_text)
+		else:
+			_update_hover_info()
 
 
 ## What's stopping idle turns being skipped, for the list down the right
@@ -870,6 +888,9 @@ func _cancel_targeting() -> void:
 
 
 func _update_hover_info() -> void:
+	if _hud_hover_text != "":
+		hud.set_tile_info(_hud_hover_text)
+		return
 	if not _has_hover:
 		hud.set_tile_info("")
 		if _targeting_unit:

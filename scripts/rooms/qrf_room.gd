@@ -11,7 +11,7 @@ const ID := "qrf"
 func _init() -> void:
 	id = ID
 	display_name = "Quick Reaction Force"
-	description = "Units on QRF duty stand by here. After everyone else has moved each turn, they head for the nearest enemy standing on one of your extractors or belts, and come back here once none are left.\nDrag a unit in to put it on QRF duty for %d turns (or give it the QRF mission in Mission Briefing to pick how long); drag it out to take it off. Units on Regroup wait here too." % QrfMission.DRAG_TURNS
+	description = "Units on QRF duty stand by here. After everyone else has moved each turn, they head for the nearest enemy standing on one of your extractors or belts, and come back here once none are left.\nDrag a unit in to put it on QRF duty (no time limit); drag it out to take it off. Units on Regroup wait here too."
 
 
 func get_refusal(unit: Unit) -> String:

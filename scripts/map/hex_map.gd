@@ -213,7 +213,10 @@ func _scatter_deposits(rng: RandomNumberGenerator) -> void:
 ## the rest fill in as before. Tiles are tried in a random order from the
 ## map's seed, so the same map always gets the same deposits. Returns false
 ## if some hub was left without a deposit within max_distance_from_hubs.
-func place_remote_deposits(hub_spots: Array[Vector2i]) -> bool:
+## With `force`, a hub the rules can't serve gets one anyway, bending them
+## (see _fallback_remote_spot()), so no hub is ever left without - and it
+## returns true.
+func place_remote_deposits(hub_spots: Array[Vector2i], force := false) -> bool:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = last_seed + 5
 	var all_served := true
@@ -238,6 +241,8 @@ func place_remote_deposits(hub_spots: Array[Vector2i]) -> bool:
 				if not _farther_than(spot, mine, info.max_distance_from_hubs):
 					continue  # A deposit placed for an earlier hub serves this one too.
 				var h := _best_remote_spot(spot, candidates, mine, hub_spots, info)
+				if h == Vector2i(-9999, -9999) and force:
+					h = _fallback_remote_spot(spot, hub_spots, info)
 				if h == Vector2i(-9999, -9999):
 					push_warning("No %s deposit fits within %d tiles of the hub at %s"
 						% [info.display_name, info.max_distance_from_hubs, spot])
@@ -279,6 +284,33 @@ func _best_remote_spot(spot: Vector2i, candidates: Array[Vector2i], placed: Arra
 		return a[0] > b[0] or (a[0] == b[0] and a[1] < b[1]))
 	for entry: Array in scored:
 		if not find_path(spot, entry[2]).is_empty():
+			return entry[2]
+	return Vector2i(-9999, -9999)
+
+
+## For place_remote_deposits(force): somewhere for a deposit when no tile
+## meets every rule - the passable, empty tile within
+## info.max_distance_from_hubs of `spot` and reachable from it that's
+## furthest from every hub, preferring the resource's usual terrain (the
+## spacing between deposits is ignored). Vector2i(-9999, -9999) if there's
+## no such tile at all.
+func _fallback_remote_spot(spot: Vector2i, hub_spots: Array[Vector2i], info: ResourceType) -> Vector2i:
+	var scored: Array = []  # [usual terrain, distance to the nearest hub, hex]
+	for h: Vector2i in Hex.within(spot, info.max_distance_from_hubs):
+		var tile := get_tile(h)
+		if tile == null or not tile.is_passable() or tile.deposit != null or h in hub_spots:
+			continue
+		var nearest := 9999
+		for other in hub_spots:
+			nearest = mini(nearest, Hex.distance(h, other))
+		scored.append([info.can_spawn_on(tile.terrain), nearest, h])
+	scored.sort_custom(func(a: Array, b: Array) -> bool:
+		if a[0] != b[0]:
+			return a[0]
+		return a[1] > b[1])
+	for entry: Array in scored:
+		if not find_path(spot, entry[2]).is_empty():
+			push_warning("%s for the hub at %s placed at %s, bending the placement rules" % [info.display_name, spot, entry[2]])
 			return entry[2]
 	return Vector2i(-9999, -9999)
 

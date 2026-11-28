@@ -21,11 +21,11 @@ const STAR_COLOR := Color(1.0, 0.82, 0.25)
 
 ## Which group this is, 1 to MAX_GROUPS.
 var group_number := 0
-## Put on standby by the player (Wait in Mission Briefing, or dragged into
-## the Battle Groups room): it stays there instead of going to Mission
-## Briefing when its units are home and healed - for wait_turns_left turns,
-## or (0) until it's moved.
-var standing_by := false
+## Its group is regrouping (see BattleGroups): it waits in its quarters
+## (Barracks or Garage) until every unit is home and healed, then goes to
+## Mission Briefing. (Waiting there by choice - Wait in Mission Briefing, or
+## dragged in - is just being off duty, like any unit.)
+var regrouping := false
 
 
 func _init() -> void:
@@ -70,7 +70,8 @@ func send_home() -> void:
 	if _move_tween and _move_tween.is_valid():
 		_move_tween.kill()
 	_set_state(State.IN_HUB)
-	set_room(BattleGroupRoom.ID)
+	var quarters := player.get_quarters_for(self)
+	set_room(quarters.id if quarters else MissionBriefingRoom.ID)
 	refresh_visibility()
 
 
@@ -85,14 +86,14 @@ func get_hover_text() -> String:
 func to_dict() -> Dictionary:
 	var data := super()
 	data["group_number"] = group_number
-	data["standing_by"] = standing_by
+	data["regrouping"] = regrouping
 	return data
 
 
 func load_dict(data: Dictionary) -> void:
 	super(data)
 	set_group_number(int(data["group_number"]))
-	standing_by = bool(data["standing_by"])
+	regrouping = bool(data.get("regrouping", false))
 
 
 ## A five-pointed star around `c`, its points `r` out (and its inner

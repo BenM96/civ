@@ -9,7 +9,7 @@ Made with [Godot 4.7](https://godotengine.org/).
 
 ## How to play
 
-Each colony starts with a hub and a single Miner. During a turn you give
+Each colony starts with a hub, a single Miner and 3 Guards. During a turn you give
 orders to units waiting at your hub; when you press **End Turn**, every
 colony's orders play out at the same time. Units walk out, do their job and
 come home on their own.
@@ -149,8 +149,9 @@ shows it by the Biomass icon, e.g. "+2/turn".
 Every hub has at least one deposit of each resource within 4 tiles (but none
 right next to it), except Electrum: its deposits are only found more than
 10 tiles from every hub and from each other - but every hub has one within
-20 tiles (a map that can't manage that is thrown away and a new one
-generated). The Miner can carry it home 1
+15 tiles (a map that can't manage that is thrown away and a new one
+generated; if that keeps failing, the rules are bent so every hub still
+gets one). The Miner can carry it home 1
 a trip, or an extractor at the end of a belt line brings in 0.1 a turn.
 Every deposit holds 999, so in practice none ever runs out.
 
@@ -164,11 +165,11 @@ tier 6.
 - A tree is researched in order: each tech needs the one before it. The 1st
   tech on a tree costs 1 Electrum, the 2nd costs 2, and so on.
 - Some techs also need another tech, on any tree, always from a lower tier
-  (e.g. Regeneration needs the Med Bay tech). The panel says what's missing.
+  (e.g. Field Medicine needs the Forward Bases tech). The panel says what's missing.
 - You pay when you start it and it's done at the end of the turn (cancel
   before then for a refund). You can research on all three trees in the same
   turn, but only one tech per tree.
-- The panel shows the tech you can research next on each tree, the one after
+- The panel shows the tech you can research next on each tree, the two after
   it (greyed out), and what you've researched.
 - Techs only unlock things - researching Barracks lets you build a Barracks;
   it doesn't build one.
@@ -181,6 +182,7 @@ after changing techs, run:
 Godot_v4.7.2-stable_win64_console.exe --headless --path . -s tools/generate_tech_doc.gd
 ```
 
+**Labwork** (tier 2) gives the Miner the Research mission (see Missions).
 Each **Workforce** tech raises your Builder limit by 1 (you start limited to
 1 Builder, counting any in training). **Infantry, Armour and Air Weapons** each
 give every unit of that type +1 damage against everything; **Civil Defence**
@@ -206,8 +208,10 @@ now.
 | Garage | Garage | - | 1 | Opens the Garage room. Needed to train armour; repairs damaged armour. |
 | Hangar | Hangar | - | 1 | Opens the Hangar room. Needed to train air units. |
 | Med Bay | Med Bay | - | 1 | Opens the Med Bay room, which heals infantry and civilians. |
-| Regen Lab | Regeneration | Med Bay | 2 | Units in the Med Bay heal 1 HP a turn faster. |
-| Repair Bay | Vehicle Repair | Garage | 2 | One more vehicle is repaired in the Garage at a time. |
+| Regen Lab | Rapid Recovery | Med Bay | 2 | Units in the Med Bay heal 1 HP a turn faster. |
+| Surgical Ward | Rapid Recovery | Med Bay | 2 | One more unit heals in the Med Bay at a time. |
+| Machine Shop | Rapid Recovery | Garage | 2 | Vehicles in the Garage are repaired 1 HP a turn faster. |
+| Repair Bay | Rapid Recovery | Garage | 2 | One more vehicle is repaired in the Garage at a time. |
 | Flight Crew Quarters | Flight Crews | Hangar | 3 | Aircraft refit 1 turn faster after every flight. |
 
 ### The central hub's rooms
@@ -223,7 +227,9 @@ everyone home: every unit drops its mission and repeats. Units still waiting
 to set out, the QRF and Builders waiting at the hub for resources are stood
 down at once (getting back what they were given for the job); units out on
 the map turn for home with whatever they carry. Units off duty stay put.
-To call just one unit home, press **Recall** next to it in **Field**.
+To call just one unit home, press **Recall** next to it in **Field** (this also
+calls off its repeats). A unit in a battle group can't be recalled on its
+own: recall its group's star to bring the whole group home.
 
 Next to it, **Regroup** gathers the ground army (infantry and armour -
 never aircraft). Units waiting to set out are stood down and units out on
@@ -232,9 +238,11 @@ on with their QRF job. Every one of them goes on Regroup - standing by in
 the QRF room, defending like the QRF and going off to heal when hurt -
 until all of them are home and at full health (hurt units the hub has
 nowhere to heal count as healed). Then the regroup ends and the whole army
-comes to Mission Briefing together. Giving any one unit Regroup in Mission
-Briefing does the same. While it runs the button shows how
-many are home.
+comes to Mission Briefing together (units in a battle group go to their
+quarters, and each group's star to Mission Briefing). Giving any one unit
+Regroup in Mission Briefing does the same. While it runs the button shows
+how many are home. A battle group runs the same regroup for just its own
+units every time it comes home (see Battle groups).
 
 Mission Briefing, the Airlock, the QRF room and the Break Room are open from
 the start. The others show a padlock until you build their building.
@@ -244,12 +252,11 @@ the start. The others show a padlock until you build their building.
 | Mission Briefing | Idle units wait here for orders. Only units in Mission Briefing can be given a mission. Units come here when they get home. |
 | Airlock | Units given a mission wait here to leave at the end of the turn. Drag one out to call its mission off. |
 | Med Bay | Heals injured infantry and civilians (see Healing). Only injured infantry and civilians are allowed in. |
-| Quick Reaction Force | Units on QRF duty (or Regroup) stand by here (see Missions). Drag a unit in to put it on QRF duty for 20 turns; drag one out to take it off. |
-| Battle Groups | Units in a battle group wait here for their group's orders, and each group's star waits here until all of its units are home and healed (see Battle groups). Drag a star here to keep its group standing by. |
+| Quick Reaction Force | Units on QRF duty (or Regroup) stand by here (see Missions). Drag a unit in to put it on QRF duty (no time limit); drag one out to take it off. |
 | Break Room | Off-duty civilian units (Miner, Builders). Civilians in training are shown here. |
-| Barracks | The same, for infantry. |
+| Barracks | The same, for infantry. Infantry in a battle group wait here for their group's orders, and each group's star waits here while its group regroups (see Battle groups). |
 | Hangar | The same, for air units. Aircraft back from any flight refit here for 10 turns (1 less per Flight Crew Quarters) and can't leave until they're done; refitting repairs them fully. Interceptors stand by here too (drag one out to take it off duty). |
-| Garage | The same, for armour units. Also repairs damaged armour (see Healing). |
+| Garage | The same, for armour units (armour in a battle group waits here too). Also repairs damaged armour (see Healing). |
 
 Units only get to the Airlock by being given a mission, and to the QRF
 room by being given QRF or Regroup (or dragged in).
@@ -275,24 +282,32 @@ is a unit of its own: it can't be trained, eats nothing, and appears with
 the group's first unit and goes with its last.
 
 - **Orders.** Units in a group never go to Mission Briefing: they wait in
-  the Battle Groups room. Once every unit in the group is home and fully
-  healed, the star goes to Mission Briefing and gets the group's order. It
-  can take any mission one of its units can do. Every unit that can do it
-  gets that mission, and the rest escort the star. The order can repeat,
-  like a civilian's. **Wait (stand by)** keeps the group in the Battle
-  Groups room for the chosen number of turns (INF: until you drag the star
-  back to Mission Briefing).
+  their quarters (infantry in the Barracks, armour in the Garage). You can
+  only drag them to be healed (the Med Bay, or the Garage) and back. Once
+  every unit in the group is home and fully healed, the star goes to
+  Mission Briefing and gets the group's order. It can take any mission one
+  of its units can do. Every unit that can do it gets that mission, and the
+  rest escort the star. The order can repeat, like a civilian's. **Wait
+  (off duty)** sends the star off duty in the Barracks (the Garage if
+  there's no Barracks) for the chosen number of turns (INF: until you drag
+  it back to Mission Briefing).
 - **Out on the map**, the star moves in step with its units and never
   fights. It's never in a battle and can't be shot. On **QRF** duty the
   star picks which intruder to go after and the whole group goes together.
 - **Breaking.** If every unit doing the group's mission breaks or dies,
   the group breaks too: the star goes straight home, its escorts follow, and
   the group regroups. If every unit in the group dies, the star goes.
-- **Coming home**, the group regroups: the star waits until all of its units
-  are home and healed before it comes back to Mission Briefing (or takes up
-  its repeat order). On QRF duty, a unit that's healed rejoins the group's
-  QRF straight away.
-- **Regroup** and **RTB** treat a group as one unit. Drag a star from the
+- **Coming home**, the group regroups - the same Regroup as the whole
+  army's, just for its own units. They stand by in the QRF room, defending
+  the hub, and hurt ones go off to heal and come back. Meanwhile the star
+  waits in the Barracks, showing how many are home and healed. Once they
+  all are, the units go to their quarters and the star to Mission Briefing
+  (or it takes up its repeat order). A unit that gets hurt while waiting
+  at home goes off to heal by itself, and its group regroups until it's
+  better. On QRF duty, a unit that's healed rejoins the group's QRF
+  straight away.
+- **Regroup** and **RTB** treat a group as one unit: in the army's Regroup
+  the group regroups with everyone else. Drag a star from the
   Airlock (or the QRF room) to Mission Briefing to call off its group's order.
 
 ### Healing
@@ -304,9 +319,9 @@ haven't built one, they go to Mission Briefing and stay hurt.
 
 Only one unit heals at a time, 1 HP a turn; the rest wait their turn. The
 ones waiting are listed at the top of the room in healing order. Drag a unit
-onto another one in the queue to put it in that place. Repair Bays
-repair more vehicles at once; Regen Labs heal
-faster. Aircraft are repaired by refitting in the **Hangar** after every
+onto another one in the queue to put it in that place. Surgical Wards and
+Repair Bays heal more units at once; Regen Labs and Machine Shops heal
+faster (all four come from the Rapid Recovery tech). Aircraft are repaired by refitting in the **Hangar** after every
 flight (see Missions): they come out of it at full HP.
 
 ### Units
@@ -323,6 +338,14 @@ same. Your work is split between two civilians:
 
 Give the Miner a repeating harvest order (see Missions) and it gathers on
 its own while your Builders build.
+
+Every hub also starts with 3 **Guards**, its defence against early rushes.
+They start on QRF duty with no time limit, so they defend your structures
+and hub from turn 1 (see QRF under Missions). They hit as hard as Infantry
+and are infantry (they heal in the Med Bay), but eat no Biomass and can
+only do QRF. Take one off duty and QRF is the only order it can be given.
+They can't be trained, so a Guard that dies is gone for good. They take
+no part in Regroup or battle groups.
 
 Other units: Infantry cost 1 Gold + 2 Titanium,
 armour 1 Gold + 3 Titanium + 2 Sediment and air units 1 Gold + 2 Titanium +
@@ -353,6 +376,7 @@ Each ground unit's icon shows its short name, e.g. W, I, AA. Aircraft show no la
 |---|---|---|---|---|---|
 | Miner | Civilian | MI | Free (only 1) | 2 | Harvest |
 | Builder | Civilian | BU | 1 Gold, 1 Titanium | 2 | Build |
+| Guard | Infantry | G | Can't be trained (3 at the start, no Biomass) | - | QRF |
 | Infantry | Infantry | I | 1 Gold, 2 Titanium | 3 | Move, escort, capture, demolish, QRF |
 | Assault Infantry | Infantry | AS | 1 Gold, 2 Titanium, 1 Electrum | 3 | As Infantry |
 | AT Infantry | Infantry | AT | 1 Gold, 2 Titanium, 1 Electrum | 3 | As Infantry |
@@ -401,7 +425,7 @@ target's type (hover over a unit in Training to see its numbers):
 | Attacker | vs Infantry | vs Civilian | vs Armour | vs Air |
 |---|---|---|---|---|
 | Miner, Builder | 1 | 2 (3 with Civil Defence) | 0 | 0 |
-| Infantry | 4 | 6 | 2 | 2 |
+| Infantry, Guard | 4 | 6 | 2 | 2 |
 | Assault Infantry | 6 | 10 | 5 | 2 |
 | AT Infantry | 5 | 7 | 10 | 2 |
 | Stinger Infantry | 4 | 5 | 6 | 10 |
@@ -431,8 +455,14 @@ fought:
 
 1. Each colony's units are put in a list in random order - hurt ones too.
    The lists take turns highest **initiative** first (colonies with the same
-   initiative go in a random order): the first unit of each list fires,
-   then the second of each, and so on.
+   initiative go in a random order). The sides take turns: each turn, a
+   side's next unit still in the fight fires. If a unit was killed or broken
+   before its turn came, the next one on its side fires instead, so a side
+   never loses its turn while it has units left. Once one side has nobody
+   left to fire, the other side's remaining units fire one after another.
+   A side with 2 or more initiative above its opponent takes that many
+   turns in a row at the start (2 above: 2 turns, 3 above: 3, and so on)
+   before the sides alternate.
 2. Every unit fires once (armour twice in a row), at an enemy still in the
    fight, picked at random from its preferred targets (see above). A unit hit to 0 HP dies at once; one hit leaving it at or below
    half its HP (5 or less) breaks and flees at once - even one that was
@@ -456,9 +486,10 @@ dropdown, press **Select Target** and click a tile. (Escort, QRF, Intercept, Reg
 Wait and Heal need no tile: the button says **Give Order**.)
 
 The second dropdown says how many times to do it: 1 (the default), 5, 10,
-20 or INF for forever (for QRF, Intercept and Wait it's the number of turns).
+20 or INF for forever (for Intercept and Wait it's the number of turns).
 Only civilians repeat orders: military units do each order once, so for
-them the dropdown only shows for Wait, QRF and Intercept. Each time the unit is back in Mission Briefing (hurt units
+them the dropdown only shows for Wait and Intercept. QRF never shows it:
+QRF duty has no time limit. Each time the unit is back in Mission Briefing (hurt units
 once healed, aircraft once refitted) it's given the same order again at the
 end of the turn, and sets out the turn after. If the hub can't pay for it
 yet, the unit waits until it can. If the order can't be given any more (e.g.
@@ -476,6 +507,7 @@ them. A bridge order goes to just the Builder you picked.
 |---|---|---|
 | Move | Infantry, armour | Walk to a tile, then come home |
 | Harvest | Miner | Bring back 1 resource from a deposit |
+| Research | Miner (needs Labwork) | Stay in the hub (Break Room) working in the lab: +0.1 Electrum a turn, with no time limit, until you drag it out. It can't harvest meanwhile |
 | Build | Builder | Foundation, bridge, conveyor belt, extractor, command point or FOB |
 | Repair FOB | Builder | Take 5 Titanium + 5 Sediment to one of your damaged FOBs and restore 1 of its 5 health (1 turn on the spot) |
 | Escort | Infantry, armour | Follow a unit from the hub wherever it goes, fighting beside it, and come home with it (not aircraft) |
@@ -525,13 +557,10 @@ Once every other unit has finished moving, each QRF unit heads for the
 nearest enemy standing on one of your structures (extractors and conveyor
 belts; foundations and bridges can't be owned) or right next to your hub,
 hoping to start a battle. It picks again every turn, and walks back to the
-QRF room once no enemies are left there. It stays on duty for the number
-of turns picked in the second dropdown (20 when dragged into the QRF room;
-INF until you drag it out), then goes to Mission Briefing - at once if it's
-standing by, or once it's back if it's out chasing. A hurt QRF unit
-standing by goes to the Med Bay or Garage and comes back on duty once
-healed, with the turns it had left; one that breaks in battle does the
-same once it's home.
+QRF room once no enemies are left there. It stays on duty with no time
+limit, until you drag it out of the QRF room (or recall it). A hurt QRF
+unit standing by goes to the Med Bay or Garage and comes back on duty once
+healed; one that breaks in battle does the same once it's home.
 
 ### Building an economy
 
@@ -573,7 +602,8 @@ What gives vision:
 - every unit out on the map: its tile and the six around it;
 - your hub, and every FOB linked to it by belts: their tile and the six
   around it;
-- every belt and extractor linked to your hub: its own tile.
+- every extractor linked to your hub: its tile and the six around it;
+- every belt linked to your hub: its own tile.
 
 **CCTV** (tier 3) lets every structure see 1 tile further. When an enemy
 unit comes into view, an "Enemy sighted" banner tells you where. The
@@ -588,11 +618,15 @@ computer colonies aren't limited by the fog yet.
 | Left click | Select a target; click your hub to open it |
 | Right click / Esc | Cancel targeting |
 | H / M / G / F / T / B / R | Central Hub, Mission Briefing, Battle Groups, In the Field, Training, Buildings, Research panels |
-| E | Show or hide the event log (also the log button at the right end of the bottom bar) |
+| E | Show or hide the event log (hidden at the start; also the log button at the right end of the bottom bar) |
 | Drag a unit card | Move a unit between the hub's rooms (Central Hub panel) |
 | Space | End turn (or Next) |
 | Enter | End turn (skips Next) |
 | F5 / F9 | Save / load |
+
+The bottom bar's buttons are icons only. Hover over one and the info box
+(bottom right) shows its name, key and what it's for. A number on a button's
+corner is its count, e.g. units ready for orders on Mission Briefing.
 
 **Skip idle turns** (top bar) moves straight on to the next turn while
 nothing needs you, and nobody is in enemy territory (your units on a

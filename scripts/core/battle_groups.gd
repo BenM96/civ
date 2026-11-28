@@ -11,10 +11,10 @@ extends RefCounted
 ## off whatever it was about to do (refunded). A group's star appears with
 ## its first unit and goes with its last.
 ##
-## Orders: units in a group never go to Mission Briefing - they wait in the
-## Battle Groups room (BattleGroupRoom). The star goes to Mission Briefing
-## instead, once every unit in the group is home and healed (update()), and
-## gets the group's orders there. It can take any mission one of its units
+## Orders: units in a group never go to Mission Briefing - they wait in their
+## quarters (the Barracks or Garage), and can only be moved to be healed and
+## back. The star goes to Mission Briefing instead, once every unit in the
+## group is home and healed, and gets the group's orders there. It can take any mission one of its units
 ## can (BattleGroupUnit.can_take()); giving it one (give_mission()) gives
 ## that mission to every unit that can do it - the group's "main" units -
 ## and has the rest escort the star. The star goes out with the main units
@@ -23,10 +23,15 @@ extends RefCounted
 ## (QrfMission.react()), so the group moves as one.
 ##
 ## Coming home: when the main units are done the star comes home, its
-## escorts with it, and waits in the Battle Groups room until everyone is
-## home and healed before going to Mission Briefing again (or taking up its
-## repeat order). On QRF duty, a unit that's healed joins the group's QRF
-## straight away.
+## escorts with it, and the group regroups - the same Regroup as the whole
+## army's (see Player's Regroup section), just for its own units: they stand
+## by in the QRF room defending the hub, hurt ones go off to heal and come
+## back, and the star waits in its quarters (the Barracks, or the Garage if
+## there's none). Once everyone is home and healed the units go to their
+## quarters and the star to Mission Briefing (or it takes up its repeat
+## order). Hurt units at home always go off to heal, whatever the group is
+## doing. On QRF duty, a unit that's healed joins the group's QRF straight
+## away.
 ##
 ## Breaking: if every main unit on the mission breaks or dies, the group
 ## breaks - the star goes straight home (on_member_dropped()). If every unit
@@ -80,7 +85,7 @@ func get_members(group: BattleGroupUnit) -> Array[Unit]:
 
 ## Units that could join a group: ground military units.
 static func can_be_grouped(unit: Unit) -> bool:
-	return not unit is BattleGroupUnit and unit.unit_type != Unit.UnitType.CIVILIAN and not unit.flies
+	return not unit is BattleGroupUnit and not unit is GuardUnit and unit.unit_type != Unit.UnitType.CIVILIAN and not unit.flies
 
 
 ## Whether `group`'s units can be changed now: it's at home with no orders.
@@ -116,28 +121,17 @@ func get_group_kind(group: BattleGroupUnit) -> String:
 	return group.mission.get_kind() if group.mission else ""
 
 
-## Whether every unit in `group` is in the hub, at full health (or with
-## nowhere to heal) and has nothing to do.
+## Whether every unit in `group` is home and healed (Player.is_regrouped()).
 func is_everyone_home(group: BattleGroupUnit) -> bool:
-	for u in get_members(group):
-		if not u.is_in_hub() or u.mission != null or u.refit_turns_left > 0:
-			return false
-		if u.is_injured() and player.get_healing_room_for(u) != null:
-			return false
-	return true
+	var progress := player.get_regroup_progress(group)
+	return progress[0] >= progress[1]
 
 
-## What the star is doing while it waits in the Battle Groups room.
+## How far `group`'s regroup has got, e.g. "Regrouping: 2/3 unit(s) home and
+## healed".
 func get_waiting_text(group: BattleGroupUnit) -> String:
-	var members := get_members(group)
-	var home := 0
-	for u in members:
-		if u.is_in_hub() and u.mission == null and not (u.is_injured() and player.get_healing_room_for(u) != null):
-			home += 1
-	if group.standing_by:
-		var timer := " for %d more turn(s)" % group.wait_turns_left if group.wait_turns_left > 0 else ""
-		return "Standing by%s (%d/%d unit(s) home and healed)" % [timer, home, members.size()]
-	return "Regrouping: %d/%d unit(s) home and healed" % [home, members.size()]
+	var progress := player.get_regroup_progress(group)
+	return "Regrouping: %d/%d unit(s) home and healed" % [progress[0], progress[1]]
 
 
 # --- Joining and leaving -----------------------------------------------------
@@ -149,7 +143,7 @@ func get_join_refusal(unit: Unit, number: int) -> String:
 	if number < 1 or number > BattleGroupUnit.MAX_GROUPS:
 		return "no such battle group"
 	if not can_be_grouped(unit):
-		return "only ground military units go in battle groups"
+		return "only ground military units go in battle groups (not Guards)"
 	var group := get_group(number)
 	if group != null and unit.battle_group_id == group.id:
 		return "%s is already in %s" % [unit.display_name, group.display_name]
@@ -178,13 +172,15 @@ func join(unit: Unit, number: int) -> String:
 	if group == null:
 		group = BattleGroupUnit.new()
 		group.set_group_number(number)
-		group.room_id = BattleGroupRoom.ID
+		group.room_id = MissionBriefingRoom.ID
 		player.add_unit(group)
 	unit.battle_group_id = group.id
 	unit.stop_repeats()
 	unit.wait_turns_left = 0
-	if player.get_room(unit.room_id) == null or not player.get_room(unit.room_id).heals_unit(unit) or not unit.is_injured():
-		unit.set_room(BattleGroupRoom.ID)
+	if not unit.is_injured() or player.get_healing_room_for(unit) == null:
+		unit.set_room(player.get_ready_room(unit))
+	elif unit.room_id != player.get_healing_room_for(unit).id:
+		unit.set_room(player.get_healing_room_for(unit).id)
 	player.unit_event.emit("%s joined %s" % [unit.display_name, group.display_name])
 	if old != null:
 		_dissolve_if_empty(old)
@@ -210,8 +206,11 @@ func leave(unit: Unit) -> String:
 	if refusal != "":
 		return refusal
 	var group := get_group_of(unit)
+	if unit.mission is RegroupMission and unit.can_cancel_mission():
+		player.cancel_mission(unit)  # Off its group's regroup.
+	var quarters := player.get_quarters_for(unit)
 	unit.battle_group_id = 0
-	if unit.room_id == BattleGroupRoom.ID:
+	if quarters and unit.room_id == quarters.id:
 		unit.set_room(MissionBriefingRoom.ID)
 	player.unit_event.emit("%s left %s" % [unit.display_name, group.display_name])
 	if not _dissolve_if_empty(group):
@@ -258,12 +257,12 @@ func get_mission_refusal(group: BattleGroupUnit, kind: String, target: Vector2i)
 
 
 ## Gives `group` mission `kind` at `target`: its units that can do it get it,
-## the rest escort the star. `repeats` as in the "mission" order (for QRF,
-## the turns of duty). Check get_mission_refusal() first. Returns "" or why
+## the rest escort the star. `repeats` as in the "mission" order (QRF has
+## no time limit and doesn't repeat). Check get_mission_refusal() first. Returns "" or why
 ## not.
 func give_mission(group: BattleGroupUnit, kind: String, target: Vector2i, repeats: int) -> String:
 	var is_qrf := kind == QrfMission.kind_name()
-	var turns := repeats if repeats > 0 else Unit.REPEAT_FOREVER
+	var turns := Unit.REPEAT_FOREVER  # QRF has no time limit.
 	var own: Mission
 	if is_qrf:
 		own = MissionRegistry.create(player, kind, target)
@@ -294,7 +293,7 @@ func give_mission(group: BattleGroupUnit, kind: String, target: Vector2i, repeat
 		group.set_repeats(target, 0)
 	else:
 		group.set_repeats(target, repeats - 1 if repeats > 0 else Unit.REPEAT_FOREVER)
-	group.standing_by = false
+	group.regrouping = false
 	return ""
 
 
@@ -344,40 +343,74 @@ func on_member_dropped(unit: Unit) -> void:
 func _break(group: BattleGroupUnit) -> void:
 	group.mission = null
 	group.repeats_left = 0
-	group.standing_by = false
 	group.send_home()
+	start_regroup(group)
 	player.unit_event.emit("%s broke: all of its units on the mission broke or were lost - it's back at the hub to regroup" % group.display_name)
 
 
-## The Hub step (see Player.run_hub()): every group's star goes to Mission
-## Briefing once everyone is home and healed (or back to waiting if not),
-## stand-by timers count down, and on QRF duty healed units join in.
+## The Hub step (see Player.run_hub()): sorts out every group at home (see
+## update_group()).
 func update() -> void:
 	for group in get_all():
-		if group.standing_by and group.wait_turns_left > 0 and group.state == Unit.State.IN_HUB:
-			group.wait_turns_left -= 1
-			if group.wait_turns_left == 0:
-				group.standing_by = false
 		update_group(group)
 
 
-## Sorts out `group` at home: who waits where, and whether the star is ready
-## for orders.
+## Starts `group`'s regroup (see the top): it's home from an order, or
+## broke, or the army is regrouping. Its star waits in its quarters until
+## everyone is home and healed.
+func start_regroup(group: BattleGroupUnit) -> void:
+	group.regrouping = true
+	group.wait_turns_left = 0
+	if group.state == Unit.State.IN_HUB and group.mission == null:
+		var quarters := player.get_quarters_for(group)
+		if quarters and group.room_id != quarters.id:
+			group.set_room(quarters.id)
+
+
+## Sorts out `group` at home: hurt units go off to heal; a star that's home
+## from an order (in Mission Briefing with its units not all home and
+## healed) starts the group's regroup; while it regroups, units at home go on
+## its Regroup, and once everyone is home and healed it's over - units to
+## their quarters, the star to Mission Briefing.
 func update_group(group: BattleGroupUnit) -> void:
 	for u in get_members(group):
-		u.rejoin_kind = ""  # The group decides what they do next.
-		if u.is_in_hub() and u.mission == null and u.room_id == MissionBriefingRoom.ID:
-			u.set_room(BattleGroupRoom.ID)
+		if u.rejoin_kind != "regroup":
+			u.rejoin_kind = ""  # The group decides what they do next.
+		_send_to_heal(u)
 	if group.mission is QrfMission and group.state == Unit.State.ON_MISSION:
 		_join_qrf(group)
 	if group.state != Unit.State.IN_HUB or group.mission != null:
 		return
-	if is_everyone_home(group) and not group.standing_by:
-		if group.room_id != MissionBriefingRoom.ID:
-			group.set_room(MissionBriefingRoom.ID)
-			player.unit_event.emit("%s is home, healed and ready for orders in Mission Briefing" % group.display_name)
-	elif group.room_id != BattleGroupRoom.ID:
-		group.set_room(BattleGroupRoom.ID)
+	if not group.regrouping:
+		if group.room_id == MissionBriefingRoom.ID and not is_everyone_home(group):
+			start_regroup(group)
+		else:
+			return
+	var quarters := player.get_quarters_for(group)
+	if quarters and group.room_id != quarters.id:
+		group.set_room(quarters.id)  # e.g. just home from an order.
+	if player.is_regrouping():
+		return  # The army's regroup runs things; its end finishes ours.
+	for u in get_members(group):
+		if u.state == Unit.State.IN_HUB and u.mission == null and u.refit_turns_left <= 0 \
+				and player.is_regrouped(u) and u.can_take("regroup") and not is_everyone_home(group):
+			player.assign_mission(u, RegroupMission.new(group.id))
+	if is_everyone_home(group):
+		player.finish_regroup(group)
+		group.regrouping = false
+		group.set_room(MissionBriefingRoom.ID)
+		player.unit_event.emit("%s is home, healed and ready for orders in Mission Briefing" % group.display_name)
+
+
+## A hurt unit of a group waiting at home (with nothing to do) goes off to be
+## healed, if the hub can.
+func _send_to_heal(unit: Unit) -> void:
+	if unit.state != Unit.State.IN_HUB or unit.mission != null or not unit.is_injured():
+		return
+	var healer := player.get_healing_room_for(unit)
+	if healer and unit.room_id != healer.id:
+		unit.set_room(healer.id)
+		player.unit_event.emit("%s is hurt and went to the %s" % [unit.display_name, healer.display_name])
 
 
 ## On QRF duty: units home, healed and with nothing to do go back on the

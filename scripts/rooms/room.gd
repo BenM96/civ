@@ -55,7 +55,6 @@ static func create_all() -> Array[Room]:
 		AirlockRoom.new(),
 		MedBayRoom.new(),
 		QrfRoom.new(),
-		BattleGroupRoom.new(),
 		BreakRoom.new(),
 		BarracksRoom.new(),
 		HangarRoom.new(),
@@ -168,8 +167,8 @@ func get_healing_text(unit: Unit) -> String:
 
 
 ## The first get_heal_slots() units in the queue heal; fully healed ones go
-## to Mission Briefing (or, in a battle group, back to the Battle Groups
-## room - see Player.get_ready_room()).
+## to Mission Briefing (or, in a battle group, back to their quarters - see
+## Player.get_ready_room()).
 func _heal_units(player: Player) -> void:
 	var queue := get_healing_queue(player)
 	var rate := get_heal_rate(player)

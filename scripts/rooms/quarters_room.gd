@@ -29,6 +29,10 @@ func _init(p_id: String, p_name: String, p_unit_type: Unit.UnitType, p_required_
 
 
 func get_refusal(unit: Unit) -> String:
+	if unit is BattleGroupUnit and unit.player:
+		# A group's star waits in the Barracks (or the Garage if there's none).
+		var quarters := unit.player.get_quarters_for(unit)
+		return "" if quarters == self else "a battle group's star waits in the %s" % (quarters.display_name if quarters else "Barracks")
 	if unit.unit_type != unit_type:
 		return "only %s units are allowed in the %s" % [Unit.get_type_name(unit_type).to_lower(), display_name]
 	return ""
@@ -48,6 +52,11 @@ func has_work(player: Player) -> bool:
 
 
 func get_activity_text(unit: Unit) -> String:
+	if unit is BattleGroupUnit and (unit as BattleGroupUnit).regrouping:
+		return unit.player.battle_groups.get_waiting_text(unit as BattleGroupUnit)
+	if unit.battle_group_id != 0 and unit.wait_turns_left <= 0:
+		var group := unit.player.battle_groups.get_group_of(unit)
+		return "Waiting for %s's orders" % (group.display_name if group else "its battle group")
 	if unit.refit_turns_left > 0:
 		return "Refitting - %d turn(s) left" % unit.refit_turns_left
 	var healing := get_healing_text(unit)

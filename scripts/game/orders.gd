@@ -173,18 +173,17 @@ func submit(faction: int, order: Dictionary) -> String:
 					_to_hex(order.get("target")), int(order.get("repeats", 1)))
 			if unit.unit_type != Unit.UnitType.CIVILIAN and not m is QrfMission and int(order.get("repeats", 1)) != 1:
 				return "military units can't repeat orders"
-			# QRF and Regroup are standing duties, never repeated: for QRF the
-			# repeat number is how many turns of duty instead.
-			if m is QrfMission and not m is RegroupMission:
-				var turns := int(order.get("repeats", REPEAT_FOREVER))
-				(m as QrfMission).turns_left = turns if turns > 0 else REPEAT_FOREVER
+			# QRF and Regroup are standing duties, never repeated; QRF has no
+			# time limit (it lasts until the unit is taken off it).
+			if m is QrfMission:
+				(m as QrfMission).turns_left = REPEAT_FOREVER
 			if not player.assign_mission(unit, m):
 				return "can't do that"
 			# Regroup given to one unit regroups the whole army.
 			if m is RegroupMission and not player.regroup_active:
 				player.start_regroup()
-			if m is QrfMission:
-				unit.set_repeats(_to_hex(order.get("target")), 0)
+			if m is QrfMission or m is ResearchMission:
+				unit.set_repeats(_to_hex(order.get("target")), 0)  # Standing duties: no repeats.
 				return ""
 			var repeats := int(order.get("repeats", 1))
 			unit.set_repeats(_to_hex(order.get("target")), repeats - 1 if repeats > 0 else Unit.REPEAT_FOREVER)

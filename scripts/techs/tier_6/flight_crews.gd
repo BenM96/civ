@@ -5,4 +5,4 @@ extends Tech
 
 func _init() -> void:
 	super("flight_crews", "Flight Crews", "hangar")
-	unlocks_building = FlightCrewQuarters.ID
+	unlocks_buildings = [FlightCrewQuarters.ID]

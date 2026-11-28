@@ -70,6 +70,12 @@ static func menu_choices(_player: Player, _unit: Unit) -> Array:
 	return []
 
 
+## What a tech that unlocks this mission (Tech.unlocks_mission) does, for
+## the Research panel, or "" for a plain "Unlocks the ... mission.".
+static func unlock_text() -> String:
+	return ""
+
+
 ## Whether the order needs a tile picked on the map. If not, Mission
 ## Briefing gives it straight away (with the hub as its target).
 static func needs_target(_player: Player, _kind: String) -> bool:

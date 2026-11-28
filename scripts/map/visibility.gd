@@ -9,7 +9,8 @@ extends RefCounted
 ##   - every unit out on the map: its tile and the tiles around it;
 ##   - the hub, and every FOB linked to it by belts: their tile and the
 ##     tiles around it;
-##   - every belt and extractor linked to the hub: its own tile.
+##   - every extractor linked to the hub: its tile and the tiles around it;
+##   - every belt linked to the hub: its own tile.
 ## CCTV (Tech.vision_bonus, see Player.get_vision_bonus()) adds 1 to the
 ## range of every structure.
 ##
@@ -19,6 +20,7 @@ extends RefCounted
 const UNIT_RANGE := 1
 const HUB_RANGE := 1
 const FOB_RANGE := 1
+const EXTRACTOR_RANGE := 1
 const BELT_RANGE := 0
 ## Structures, hubs and units of colonies the player can't see are drawn in
 ## this instead of their owner's colour.
@@ -39,6 +41,8 @@ static func compute(map: HexMap, viewer: Player) -> Dictionary:
 				continue
 			if tile.structure == Structure.Type.FOB:
 				_see(map, seen, h, FOB_RANGE + bonus)
+			elif tile.structure == Structure.Type.EXTRACTOR:
+				_see(map, seen, h, EXTRACTOR_RANGE + bonus)
 			elif Structure.carries_resources(tile.structure):
 				_see(map, seen, h, BELT_RANGE + bonus)
 		for u in colony.units:

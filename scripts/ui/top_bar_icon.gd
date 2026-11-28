@@ -3,7 +3,8 @@ extends Control
 ## A small icon for the top bar, in place of a word: a resource (drawn by
 ## the resource's own draw_icon(), as on the map), a command point (gold
 ## ring and flag) or initiative (a lightning bolt). Hover text says what it
-## is (set by the HUD).
+## is (set by the HUD). Drawn to fit its size, so it can be shown bigger
+## elsewhere (e.g. the initiative badges in BattleView).
 
 enum Kind { RESOURCE, COMMAND_POINT, INITIATIVE }
 
@@ -22,7 +23,7 @@ func _init(p_kind := Kind.RESOURCE, p_type := ResourceDeposit.Type.TITANIUM) -> 
 
 func _draw() -> void:
 	var c := size / 2.0
-	var r := SIZE * 0.48
+	var r := minf(size.x, size.y) * 0.48
 	match kind:
 		Kind.RESOURCE:
 			var color := ResourceDeposit.get_type_color(resource_type)

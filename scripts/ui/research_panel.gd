@@ -2,12 +2,15 @@ class_name ResearchPanel
 extends HudPanel
 ## The colony's research (see Tech, TechTrees): one column per tech tree,
 ## each showing the tech that can be researched now (its cost, what it does,
-## and a Research button - or why it can't be yet), the one after it greyed
-## out, and what's been researched on that tree already. Research is paid in
+## and a Research button - or why it can't be yet), the next ones after it
+## greyed out (SHOWN_PER_TREE cards in all), and what's been researched on
+## that tree already. Research is paid in
 ## Electrum and finished at the end of the turn (via hud.research_requested).
 
 const COLUMN_WIDTH := 300.0
 const GAP := 10
+## Cards shown per tree: the tech you can research now and the ones after it.
+const SHOWN_PER_TREE := 3
 
 const CARD_COLOR := Color(0.2, 0.15, 0.14, 0.95)
 const NEXT_COLOR := Color(0.13, 0.1, 0.1, 0.95)
@@ -19,7 +22,7 @@ func _init(p_hud: Hud) -> void:
 	super(p_hud)
 	title = "Research"
 	button_text = "Research"
-	tooltip = "Research new technologies with Electrum (R)"
+	tooltip = "Research new technologies with Electrum."
 	shortcut = KEY_R
 	panel_width = TechTrees.TREE_COUNT * COLUMN_WIDTH + (TechTrees.TREE_COUNT - 1) * GAP + 16
 	## A flask with a bubbling blue liquid.
@@ -30,9 +33,12 @@ func _init(p_hud: Hud) -> void:
 </svg>"""
 
 
-func get_button_text() -> String:
-	var researching := player.research_queue.size() if player else 0
-	return "Research  (%d)" % researching if researching > 0 else button_text
+func get_count() -> int:
+	return player.research_queue.size() if player else 0
+
+
+func get_count_text(count: int) -> String:
+	return "%d being researched" % count
 
 
 func fill() -> void:
@@ -48,7 +54,7 @@ func fill() -> void:
 	add(row)
 
 
-## One tree: the tech available now, the one after it, and what's done.
+## One tree: the tech available now, the ones after it, and what's done.
 func _make_tree_column(tree: int) -> VBoxContainer:
 	var ids: Array = player.tech_trees.trees[tree]
 	var column := VBoxContainer.new()
@@ -64,8 +70,9 @@ func _make_tree_column(tree: int) -> VBoxContainer:
 		column.add_child(UiStyle.note("Every tech on this tree is researched."))
 	else:
 		column.add_child(_make_current_card(ids[position]))
-		if position + 1 < ids.size():
-			column.add_child(_make_next_card(ids[position + 1]))
+		for ahead in range(1, SHOWN_PER_TREE):
+			if position + ahead < ids.size():
+				column.add_child(_make_next_card(ids[position + ahead], ahead))
 	if not done.is_empty():
 		column.add_child(_small("Researched: " + ", ".join(done.map(
 			func(tech_id: String) -> String: return TechList.get_tech(tech_id).display_name))))
@@ -108,13 +115,15 @@ func _make_current_card(tech_id: String) -> PanelContainer:
 	return card
 
 
-## The tech after the current one: shown so you can plan, but greyed out.
-func _make_next_card(tech_id: String) -> PanelContainer:
+## A tech `ahead` places after the current one: shown so you can plan, but
+## greyed out (more the further ahead it is).
+func _make_next_card(tech_id: String, ahead: int) -> PanelContainer:
 	var tech := TechList.get_tech(tech_id)
 	var card := _card(NEXT_COLOR, BLOCKED_BORDER)
-	card.modulate = Color(1, 1, 1, 0.6)
+	card.modulate = Color(1, 1, 1, 0.6 if ahead == 1 else 0.45)
 	var lines: VBoxContainer = card.get_child(0)
-	var top := _small("Next on this tree - %s" % ResourceDeposit.format_cost(player.get_research_cost(tech_id)), 0.8)
+	var when := "Next on this tree" if ahead == 1 else "Then"
+	var top := _small("%s - %s" % [when, ResourceDeposit.format_cost(player.get_research_cost(tech_id))], 0.8)
 	lines.add_child(top)
 	lines.add_child(_title_line(tech))
 	lines.add_child(_small(tech.get_effect_text(), 0.85))

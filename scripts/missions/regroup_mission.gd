@@ -1,17 +1,28 @@
 class_name RegroupMission
 extends QrfMission
-## Regroup: the colony gathers its ground army back at the hub (giving any
-## unit Regroup starts a regroup for all of them - see Player.start_regroup()).
-## A military unit on
-## Regroup stands by in the QRF room and defends like the QRF (see
-## QrfMission) - hurt ones go off to heal and come back - until every
-## military unit that can regroup (Unit.can_take("regroup")) is home and at
-## full health. Then the regroup is over and all of them go to Mission
-## Briefing together, ready for new orders (see Player.check_regroup()).
-##
-## Given to one unit in Mission Briefing, or to every military unit that
-## comes home while the Central Hub panel's Regroup button is on
-## (Player.regroup_active). It has no turn limit; it ends with the regroup.
+## Regroup: gathers units back at the hub until they're all home and healed.
+## There are two scopes, run by the same code (see Player's Regroup section):
+##   - the whole ground army (group_id 0): giving any unit Regroup, or the
+##     Central Hub panel's Regroup button, starts it for every military unit
+##     that can regroup (see Player.start_regroup()). When it's over they all
+##     go to Mission Briefing (units in a battle group to their quarters,
+##     and the groups' stars to Mission Briefing);
+##   - one battle group (group_id = its star's id): a group regroups by
+##     itself whenever it gets home from an order (see BattleGroups). When
+##     it's over its units go to their quarters (Barracks or Garage) and its
+##     star to Mission Briefing for the group's next order.
+## A unit on Regroup stands by in the QRF room and defends like the QRF (see
+## QrfMission); hurt ones go off to heal and come back. It has no turn limit;
+## it ends with the regroup.
+
+## The battle group (its star's unit id) this regroup is for, or 0 for the
+## whole army.
+var group_id := 0
+
+
+func _init(p_group_id := 0) -> void:
+	super()
+	group_id = p_group_id
 
 
 static func kind_name() -> String:
@@ -44,7 +55,28 @@ func get_kind() -> String:
 
 
 func get_description() -> String:
+	if group_id != 0:
+		return "Regroup (stand by until the whole battle group is home and healed)"
 	return "Regroup (stand by until the whole army is home and healed)"
+
+
+## Hurt: an army regroup remembers to take the unit back once it's healed
+## (Unit.rejoin_kind); a battle group takes its units back by itself (see
+## BattleGroups.update_group()).
+func _leave_to_heal() -> void:
+	if group_id == 0:
+		super()
+
+
+func to_dict() -> Dictionary:
+	var data := super()
+	data["group"] = group_id
+	return data
+
+
+func load_dict(data: Dictionary) -> void:
+	super(data)
+	group_id = int(data.get("group", 0))
 
 
 func get_deploying_text() -> String:

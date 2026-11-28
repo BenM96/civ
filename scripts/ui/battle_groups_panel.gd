@@ -36,7 +36,7 @@ func _init(p_hud: Hud) -> void:
 	super(p_hud)
 	title = "Battle Groups"
 	button_text = "Battle Groups"
-	tooltip = "Battle groups: put ground units in groups that get their orders together (G)"
+	tooltip = "Put ground units in groups that get their orders together."
 	shortcut = KEY_G
 	panel_width = (COLUMNS + 1) * BOX_WIDTH + COLUMNS * GAP + 16
 	## Three stars: a group.
@@ -47,9 +47,12 @@ func _init(p_hud: Hud) -> void:
 </svg>"""
 
 
-func get_button_text() -> String:
-	var count := player.battle_groups.get_all().size() if player else 0
-	return "%s  (%d)" % [button_text, count] if count > 0 else button_text
+func get_count() -> int:
+	return player.battle_groups.get_all().size() if player else 0
+
+
+func get_count_text(count: int) -> String:
+	return "%d group%s" % [count, "" if count == 1 else "s"]
 
 
 func fill() -> void:

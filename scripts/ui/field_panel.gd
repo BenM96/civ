@@ -10,7 +10,7 @@ func _init(p_hud: Hud) -> void:
 	super(p_hud)
 	title = "In the Field"
 	button_text = "Field"
-	tooltip = "Units in the field (F)"
+	tooltip = "Your units out on the map."
 	shortcut = KEY_F
 	## A map pin over a route line: units out in the field.
 	icon_svg = """<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32">
@@ -20,9 +20,12 @@ func _init(p_hud: Hud) -> void:
 </svg>"""
 
 
-func get_button_text() -> String:
-	var out := _units_out().size() if player else 0
-	return "Field  (%d)" % out if out > 0 else button_text
+func get_count() -> int:
+	return _units_out().size() if player else 0
+
+
+func get_count_text(count: int) -> String:
+	return "%d unit%s out" % [count, "" if count == 1 else "s"]
 
 
 func fill() -> void:
@@ -59,7 +62,13 @@ func _make_row(unit: Unit) -> HBoxContainer:
 	status.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(status)
 	var u := unit
-	if unit.can_cancel_mission():
+	if unit.battle_group_id != 0:
+		# Its group's star is recalled (or called off) instead.
+		var show_member := UiStyle.make_button("Show", func() -> void: hud.focus_requested.emit(u))
+		show_member.tooltip_text = "Centre the camera on this unit. It's in a battle group: recall the group's star to bring the whole group home."
+		show_member.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		row.add_child(show_member)
+	elif unit.can_cancel_mission():
 		var cancel := UiStyle.make_button("Cancel", func() -> void: hud.cancel_mission_requested.emit(u))
 		if unit.state == Unit.State.DEPLOYING:
 			cancel.tooltip_text = "Withdraw the order (refunds any cost)"

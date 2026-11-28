@@ -663,6 +663,29 @@ func is_popup_open() -> bool:
 	return _popup != null
 
 
+## What to show in the info box (bottom right) while the mouse is over the
+## HUD instead of the map: a bottom-bar button's name, shortcut and count, or
+## "" (over any other part of the HUD, or none of it). Sets `over_hud` in
+## the result: whether the mouse is over the HUD at all (so not the map).
+func get_hover_info() -> Dictionary:
+	var hovered := get_viewport().gui_get_hovered_control()
+	if hovered == null:
+		return {"over_hud": false, "text": ""}
+	if hovered == _events_button:
+		return {"over_hud": true, "text": "Events (%s)\nShow or hide the event log. Events still come in while it's hidden." % OS.get_keycode_string(EVENTS_KEY)}
+	for section in _section_buttons:
+		if hovered == _section_buttons[section]:
+			var panel: HudPanel = _panels[section]
+			var text := "%s (%s)" % [panel.title, OS.get_keycode_string(panel.shortcut)]
+			if panel.tooltip != "":
+				text += "\n" + panel.tooltip
+			var count := panel.get_count()
+			if count > 0:
+				text += "\n" + panel.get_count_text(count)
+			return {"over_hud": true, "text": text}
+	return {"over_hud": true, "text": ""}
+
+
 func set_tile_info(text: String) -> void:
 	_tile_label.text = text
 	_tile_panel.visible = text != ""
@@ -752,7 +775,10 @@ func _update_section_buttons() -> void:
 		var panel: HudPanel = _panels[section]
 		panel.player = _player
 		var b: Button = _section_buttons[section]
-		b.text = panel.get_button_text()
+		var count := panel.get_count()
+		var badge: Label = b.get_node("Count")
+		badge.text = str(count)
+		badge.visible = count > 0
 		b.set_pressed_no_signal(section == _section)
 
 
@@ -889,6 +915,7 @@ func _build() -> void:
 	root.add_child(right)
 	var log_panel := PanelContainer.new()
 	_log_panel = log_panel
+	log_panel.visible = false  # Starts minimised (see _events_button).
 	log_panel.custom_minimum_size = Vector2(300, 0)
 	log_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	log_panel.add_theme_stylebox_override("panel", UiStyle.box_style(Color(0.1, 0.07, 0.07, 0.8), Color(1, 1, 1, 0.1), 1, 6))
@@ -1030,38 +1057,50 @@ func _build_bottom_bar(root: Control) -> void:
 		if not _panels[section].on_bottom_bar:
 			continue
 		_section_buttons[section] = _make_section_button(row, section)
-	# Icon only (the panel buttons already fill the bar); lit while shown.
+	# Lit while the log is shown.
 	_events_button = _make_bar_button(row)
-	_events_button.custom_minimum_size.x = BOTTOM_BAR_HEIGHT - 14
-	_events_button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_events_button.tooltip_text = "Events: show or hide the event log (%s). Events still come in while it's hidden." % OS.get_keycode_string(EVENTS_KEY)
 	_events_button.icon = UiStyle.svg_texture("""<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32">
 <rect x="5" y="4" width="22" height="24" rx="3" fill="#9fb4d6"/>
 <rect x="9" y="9" width="14" height="2.5" rx="1" fill="#2a2220"/><rect x="9" y="15" width="14" height="2.5" rx="1" fill="#2a2220"/>
 <rect x="9" y="21" width="9" height="2.5" rx="1" fill="#2a2220"/>
 </svg>""")
-	_events_button.set_pressed_no_signal(true)  # The log starts shown.
+	# The log starts hidden (minimised); the button or E shows it.
 	_events_button.toggled.connect(func(shown: bool) -> void: _log_panel.visible = shown)
 
 
 func _make_section_button(parent: Control, section: Section) -> Button:
 	var panel: HudPanel = _panels[section]
 	var b := _make_bar_button(parent)
-	b.text = panel.button_text
-	b.tooltip_text = panel.tooltip
 	b.icon = UiStyle.svg_texture(panel.icon_svg)
 	b.pressed.connect(func() -> void: toggle_section(section))
+	# The count (panel.get_count()) in a badge on the top-right corner.
+	var badge := Label.new()
+	badge.name = "Count"
+	badge.visible = false
+	badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	badge.add_theme_font_size_override("font_size", 14)
+	badge.add_theme_color_override("font_color", Color(0.1, 0.08, 0.08))
+	badge.add_theme_stylebox_override("normal", UiStyle.box_style(Color(0.4, 0.85, 1.0), Color(0, 0, 0, 0), 0, 9))
+	badge.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	badge.custom_minimum_size = Vector2(20, 0)
+	badge.anchor_left = 1.0
+	badge.anchor_right = 1.0
+	badge.offset_left = -26
+	badge.offset_right = -4
+	badge.offset_top = 3
+	badge.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	b.add_child(badge)
 	return b
 
 
-## A toggle button in the bottom bar's style, added to `parent`.
+## A toggle button in the bottom bar's style, added to `parent`: just an
+## icon (its name shows in the info box while hovered - see get_hover_info()).
 func _make_bar_button(parent: Control) -> Button:
 	var b := Button.new()
 	b.toggle_mode = true
 	b.focus_mode = Control.FOCUS_NONE
-	b.custom_minimum_size = Vector2(140, BOTTOM_BAR_HEIGHT - 14)
-	b.add_theme_font_size_override("font_size", 16)
-	b.add_theme_constant_override("h_separation", 10)
+	b.custom_minimum_size = Vector2(BOTTOM_BAR_HEIGHT + 6, BOTTOM_BAR_HEIGHT - 14)
+	b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var accent := Color(0.4, 0.85, 1.0)
 	b.add_theme_stylebox_override("normal", UiStyle.box_style(Color(0.2, 0.15, 0.14, 0.95), Color(1, 1, 1, 0.08)))
 	b.add_theme_stylebox_override("hover", UiStyle.box_style(Color(0.28, 0.21, 0.19, 0.95), Color(1, 1, 1, 0.25)))

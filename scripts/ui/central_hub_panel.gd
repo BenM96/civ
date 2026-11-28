@@ -52,21 +52,31 @@ func _init(p_hud: Hud) -> void:
 	super(p_hud)
 	title = "Central Hub"
 	button_text = "Central Hub"
-	tooltip = "The rooms of your central hub: drag units between them (H)"
+	tooltip = "The rooms of your hub: drag units between them."
 	shortcut = KEY_H
 	panel_width = COLUMNS * ROOM_WIDTH + (COLUMNS - 1) * GAP + 16
-	## A habitat dome with rooms (windows) and a door.
+	## The hub as drawn on the map (Player._draw()): its landing pad with three
+	## linked geodesic domes on a base, the big one with the antenna and door.
 	icon_svg = """<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32">
-<rect x="1" y="26" width="30" height="4" rx="1" fill="#9fb4d6"/>
-<path d="M3 26a13 13 0 0 1 26 0z" fill="#bfe6ff" fill-opacity="0.35" stroke="#eef4ff" stroke-width="2"/>
-<rect x="8" y="17" width="5" height="4" fill="#ffb44a"/><rect x="19" y="17" width="5" height="4" fill="#ffb44a"/>
-<rect x="13.5" y="9" width="5" height="4" fill="#ffb44a"/><rect x="14" y="20" width="4" height="6" fill="#2a1a14"/>
+<path d="M28.9 8.5L28.9 23.5L16 30.9L3.1 23.5L3.1 8.5L16 1.1z" fill="#52575f" stroke="#66d9ff" stroke-width="1.8" stroke-linejoin="round"/>
+<path d="M13.8 14.5V11.6" stroke="#ccd1d9" stroke-width="1.2"/><circle cx="13.8" cy="11.6" r="1.3" fill="#ff4d40"/>
+<path d="M6.2 22.2A7.6 7.6 0 0 1 21.4 22.2z" fill="#b8e0fa" stroke="#3f6a8c" stroke-width="1"/>
+<path d="M21.4 22.2L20.4 18.4M20.4 22.2L20.4 18.4M20.4 22.2L19.2 18.4M17.6 22.2L19.2 18.4M17.6 22.2L15.8 18.4M13.8 22.2L15.8 18.4M13.8 22.2L11.8 18.4M10 22.2L11.8 18.4M10 22.2L8.4 18.4M7.2 22.2L8.4 18.4M7.2 22.2L7.2 18.4M6.2 22.2L7.2 18.4M20.4 18.4L19.2 18.4L15.8 18.4L11.8 18.4L8.4 18.4L7.2 18.4M20.4 18.4L17.6 15.6M19.2 18.4L17.6 15.6M19.2 18.4L16.5 15.6M15.8 18.4L16.5 15.6M15.8 18.4L13.8 15.6M11.8 18.4L13.8 15.6M11.8 18.4L11.1 15.6M8.4 18.4L11.1 15.6M8.4 18.4L10 15.6M7.2 18.4L10 15.6M17.6 15.6L16.5 15.6L13.8 15.6L11.1 15.6L10 15.6M17.6 15.6L13.8 14.6M16.5 15.6L13.8 14.6M13.8 15.6L13.8 14.6M11.1 15.6L13.8 14.6M10 15.6L13.8 14.6" fill="none" stroke="#5a7f99" stroke-width="0.6"/>
+<path d="M18 22.2A4.9 4.9 0 0 1 27.8 22.2z" fill="#b8e0fa" stroke="#3f6a8c" stroke-width="1"/>
+<path d="M27.8 22.2L27.2 19.7M27.2 22.2L27.2 19.7M27.2 22.2L26.3 19.7M25.4 22.2L26.3 19.7M25.4 22.2L24.2 19.7M22.9 22.2L24.2 19.7M22.9 22.2L21.6 19.7M20.4 22.2L21.6 19.7M20.4 22.2L19.5 19.7M18.6 22.2L19.5 19.7M18.6 22.2L18.6 19.7M18 22.2L18.6 19.7M27.2 19.7L26.3 19.7L24.2 19.7L21.6 19.7L19.5 19.7L18.6 19.7M27.2 19.7L25.4 17.9M26.3 19.7L25.4 17.9M26.3 19.7L24.6 17.9M24.2 19.7L24.6 17.9M24.2 19.7L22.9 17.9M21.6 19.7L22.9 17.9M21.6 19.7L21.2 17.9M19.5 19.7L21.2 17.9M19.5 19.7L20.4 17.9M18.6 19.7L20.4 17.9M25.4 17.9L24.6 17.9L22.9 17.9L21.2 17.9L20.4 17.9M25.4 17.9L22.9 17.3M24.6 17.9L22.9 17.3M22.9 17.9L22.9 17.3M21.2 17.9L22.9 17.3M20.4 17.9L22.9 17.3" fill="none" stroke="#5a7f99" stroke-width="0.45"/>
+<path d="M3.4 22.2A3.1 3.1 0 0 1 9.6 22.2z" fill="#b8e0fa" stroke="#3f6a8c" stroke-width="1"/>
+<path d="M9.6 22.2L9.2 20.7M9.2 22.2L9.2 20.7M9.2 22.2L8.7 20.7M8 22.2L8.7 20.7M8 22.2L7.3 20.7M6.5 22.2L7.3 20.7M6.5 22.2L5.7 20.7M5 22.2L5.7 20.7M5 22.2L4.3 20.7M3.8 22.2L4.3 20.7M3.8 22.2L3.8 20.7M3.4 22.2L3.8 20.7M9.2 20.7L8.7 20.7L7.3 20.7L5.7 20.7L4.3 20.7L3.8 20.7M9.2 20.7L8 19.5M8.7 20.7L8 19.5M8.7 20.7L7.6 19.5M7.3 20.7L7.6 19.5M7.3 20.7L6.5 19.5M5.7 20.7L6.5 19.5M5.7 20.7L5.4 19.5M4.3 20.7L5.4 19.5M4.3 20.7L5 19.5M3.8 20.7L5 19.5M8 19.5L7.6 19.5L6.5 19.5L5.4 19.5L5 19.5M8 19.5L6.5 19.1M7.6 19.5L6.5 19.1M6.5 19.5L6.5 19.1M5.4 19.5L6.5 19.1M5 19.5L6.5 19.1" fill="none" stroke="#5a7f99" stroke-width="0.45"/>
+<rect x="4" y="22.2" width="24" height="1.8" fill="#9ea2a8" stroke="#40506a" stroke-width="0.8"/>
+<rect x="12.5" y="19.3" width="2.5" height="2.9" fill="#33404f"/>
 </svg>"""
 
 
-func get_button_text() -> String:
-	var home := player.get_garrison().size() if player else 0
-	return "%s  (%d)" % [button_text, home] if home > 0 else button_text
+func get_count() -> int:
+	return player.get_garrison().size() if player else 0
+
+
+func get_count_text(count: int) -> String:
+	return "%d unit%s at home" % [count, "" if count == 1 else "s"]
 
 
 func fill() -> void:
@@ -422,7 +432,7 @@ func _can_drop(_at: Vector2, data: Variant, room: Room, onto: Unit) -> bool:
 		return false
 	var note := " (calls off its mission)" if unit.mission else ""
 	if room is QrfRoom:
-		_set_drag_hint("Put on QRF duty for %d turns%s" % [QrfMission.DRAG_TURNS, note], true)
+		_set_drag_hint("Put on QRF duty%s" % note, true)
 		return true
 	_set_drag_hint("Move to the %s%s" % [room.display_name, note], true)
 	return true

@@ -12,7 +12,7 @@ func _init(p_hud: Hud) -> void:
 	panel_width = 640.0
 	title = "Training"
 	button_text = "Training"
-	tooltip = "Training (T)"
+	tooltip = "Train new units."
 	shortcut = KEY_T
 	icon_svg = """<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32">
 <circle cx="11" cy="11" r="5.5" fill="#eef4ff"/><path d="M1 29c0-7 4-11 10-11s10 4 10 11z" fill="#eef4ff"/>
@@ -20,9 +20,12 @@ func _init(p_hud: Hud) -> void:
 </svg>"""
 
 
-func get_button_text() -> String:
-	var queued := player.training_queue.size() if player else 0
-	return "Training  (%d)" % queued if queued > 0 else button_text
+func get_count() -> int:
+	return player.training_queue.size() if player else 0
+
+
+func get_count_text(count: int) -> String:
+	return "%d in training" % count
 
 
 func fill() -> void:

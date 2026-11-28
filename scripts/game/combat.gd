@@ -18,10 +18,16 @@ extends RefCounted
 ##      lists are taken highest initiative first (Player.get_initiative() -
 ##      from command points and Initiative techs); colonies with the same
 ##      initiative go in a random order.
-##   2. Working through the lists side by side - the first unit of each list
-##      in turn, then the second of each, and so on (a list that runs out is
-##      skipped) - every unit fires once, at an enemy unit still in the
-##      fight, taking that much HP off it: the attacker's damage against
+##   2. The sides take turns, in that order: each turn, a side's next unit
+##      still in the fight fires. A unit killed or broken before its turn
+##      came is skipped, and the next one on its side fires instead, so a
+##      side never loses its turn while it has units left. A side with no
+##      units left to fire is passed over (so the other side's remaining
+##      units fire one after another). A side whose initiative is 2 or more
+##      above every other side's takes that many turns in a row at the
+##      start (2 above: 2 turns, 3 above: 3...; see opening_turns()), then
+##      the sides alternate as usual. Every unit fires once, at an enemy
+##      unit still in the fight, taking that much HP off it: the attacker's damage against
 ##      the target's unit type (Unit.damage, Unit.unit_type) - never at an
 ##      ally (a colony on the same team, Player.team). Armour takes
 ##      two shots one after the other when its turn comes (each picking a
@@ -50,6 +56,8 @@ extends RefCounted
 ##                        "color", "hex", "home",
 ##                        "hp", "max_hp"}},   # As they were before the battle.
 ##    "initiative": {faction: int} (each side's, before the battle),
+##    "opening": int (turns in a row the side that fires first takes at the
+##               start - see opening_turns()),
 ##    "events": [{"type": "shot", "from": id, "to": id, "damage": int,
 ##                 "hp": int (target's HP after), "result": "hit",
 ##                 "broken" or "dead"}]}
@@ -71,6 +79,7 @@ static func resolve(map: HexMap, battles: Array, turn: int) -> Array[Dictionary]
 		var sides := _sides_on(map, hexes, core)
 		var report := {"core": core, "hexes": hexes, "units": _describe_units(sides), "events": []}
 		report["initiative"] = _describe_initiative(sides)
+		report["opening"] = opening_turns(report["initiative"])
 		var fled := _fight(sides, rng, report["events"])
 		var dead: Array[Unit] = []
 		for side in sides:
@@ -184,24 +193,56 @@ static func _describe_units(sides: Dictionary) -> Dictionary:
 static func _fight(sides: Dictionary, rng: RandomNumberGenerator, events: Array) -> Array[Unit]:
 	var fled: Array[Unit] = []
 	var order := _side_order(sides, rng)
-	var longest := 0
+	# Side -> index in its list of the next unit to fire.
+	var next := {}
 	for side in order:
 		_shuffle(sides[side], rng)
 		_air_first(sides[side])
-		longest = maxi(longest, sides[side].size())
-	for i in longest:
+		next[side] = 0
+	# A big enough initiative lead takes extra turns at the start (the side
+	# that fires first already has one in the first round).
+	for k in opening_turns(_describe_initiative(sides)) - 1:
+		_take_turn(order[0], sides, order, next, rng, fled, events)
+	var fired := true
+	while fired:
+		fired = false
 		for side in order:
-			var list: Array = sides[side]
-			if i >= list.size():
-				continue
-			var attacker: Unit = list[i]
-			if attacker.health <= 0 or attacker in fled:
-				continue  # Killed or fled before its turn came.
-			# Armour fires twice in a row (Unit.shots_per_turn).
-			for shot in attacker.shots_per_turn:
-				if not _fire(attacker, sides, order, side, rng, fled, events):
-					break
+			if _take_turn(side, sides, order, next, rng, fled, events):
+				fired = true
 	return fled
+
+
+## One turn for `side`: its next unit still in the fight fires (`next`:
+## side -> index of its next unit). Units killed or broken before their
+## turn came are skipped - the next one on the side fires in their place.
+## Returns false if the side has nobody left to fire.
+static func _take_turn(side: Variant, sides: Dictionary, order: Array, next: Dictionary,
+		rng: RandomNumberGenerator, fled: Array[Unit], events: Array) -> bool:
+	var list: Array = sides[side]
+	var i: int = next[side]
+	while i < list.size() and ((list[i] as Unit).health <= 0 or list[i] in fled):
+		i += 1
+	next[side] = i + 1
+	if i >= list.size():
+		return false
+	var attacker: Unit = list[i]
+	# Armour fires twice in a row (Unit.shots_per_turn).
+	for shot in attacker.shots_per_turn:
+		if not _fire(attacker, sides, order, side, rng, fled, events):
+			break
+	return true
+
+
+## How many turns in a row the side with the most initiative takes at the
+## start of a battle: its lead over the next highest side, at least 1 (a
+## lead of 0 or 1 just means firing first). `initiative`: side -> int.
+static func opening_turns(initiative: Dictionary) -> int:
+	if initiative.size() < 2:
+		return 1
+	var values := initiative.values()
+	values.sort()
+	values.reverse()
+	return maxi(1, int(values[0]) - int(values[1]))
 
 
 ## `attacker` fires one shot at a random enemy still in the fight, of the

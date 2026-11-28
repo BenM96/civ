@@ -29,7 +29,9 @@ const AIR_HEIGHT := 1.05
 ## shots' worth of time.
 const MAX_SHOTS_AT_FULL_TIME := 12
 ## Space kept clear for the title and the buttons.
-const MARGIN_TOP := 92.0
+const MARGIN_TOP := 178.0
+## Size of the initiative icon on each side's badge at the top.
+const INITIATIVE_ICON_SIZE := 56.0
 const MARGIN_BOTTOM := 90.0
 const MARGIN_SIDE := 40.0
 
@@ -79,14 +81,7 @@ func _ready() -> void:
 	title.offset_top = 12
 	add_child(title)
 
-	var sides := Label.new()
-	sides.text = "  vs  ".join(_side_names()) + "
-(highest initiative fires first; ties at random)"
-	sides.modulate = Color(1, 1, 1, 0.75)
-	sides.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	sides.set_anchors_preset(Control.PRESET_TOP_WIDE)
-	sides.offset_top = 48
-	add_child(sides)
+	add_child(_make_sides_row())
 
 	var bottom := VBoxContainer.new()
 	bottom.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
@@ -474,10 +469,11 @@ func _hexes_text() -> String:
 	return ", ".join(parts)
 
 
-## Each colony in the battle with its unit count and initiative, in firing
-## order (highest initiative first), e.g. ["Your colony (2) - initiative 3",
-## "Pink colony (1) - initiative 1"].
-func _side_names() -> PackedStringArray:
+## The row of badges under the title: one per colony in the battle, in
+## firing order (highest initiative first), each with a big initiative icon
+## and number in the colony's colour, its name and unit count - and which
+## fires first (or that it's a tie, settled at random).
+func _make_sides_row() -> HBoxContainer:
 	var counts := {}
 	for id in _report["units"]:
 		var f: int = _report["units"][id]["faction"]
@@ -486,13 +482,72 @@ func _side_names() -> PackedStringArray:
 	var factions := counts.keys()
 	factions.sort()
 	factions.sort_custom(func(a: int, b: int) -> bool: return initiative.get(a, 0) > initiative.get(b, 0))
-	var names: PackedStringArray = []
-	for f in factions:
-		var text := "%s (%d)" % [Faction.get_display_name(f), counts[f]]
-		if initiative.has(f):
-			text += " - initiative %d" % initiative[f]
-		names.append(text)
-	return names
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 16)
+	row.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	row.offset_top = 54
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var tie: bool = factions.size() > 1 and initiative.get(factions[0], 0) == initiative.get(factions[1], 0)
+	for i in factions.size():
+		if i > 0:
+			var vs := Label.new()
+			vs.text = "vs"
+			vs.add_theme_font_size_override("font_size", 22)
+			vs.modulate = Color(1, 1, 1, 0.6)
+			row.add_child(vs)
+		var f: int = factions[i]
+		var note := ""
+		if i == 0 and factions.size() > 1:
+			var opening := Combat.opening_turns(initiative)
+			if tie:
+				note = "Tie - random order"
+			elif opening > 1:
+				note = "Fires first - %d turns in a row" % opening
+			else:
+				note = "Fires first"
+		row.add_child(_make_side_badge(f, counts[f], initiative.get(f, 0), note))
+	return row
+
+
+## One colony's badge for _make_sides_row().
+func _make_side_badge(faction: int, unit_count: int, initiative: int, note: String) -> PanelContainer:
+	var color := Faction.get_color(faction)
+	var badge := PanelContainer.new()
+	badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var style := UiStyle.box_style(Color(0.12, 0.08, 0.08, 0.95), color, 3, 10)
+	style.content_margin_left = 12
+	style.content_margin_right = 16
+	style.content_margin_top = 6
+	style.content_margin_bottom = 6
+	badge.add_theme_stylebox_override("panel", style)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	badge.add_child(row)
+	var icon := TopBarIcon.new(TopBarIcon.Kind.INITIATIVE)
+	icon.custom_minimum_size = Vector2(INITIATIVE_ICON_SIZE, INITIATIVE_ICON_SIZE)
+	icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(icon)
+	var number := Label.new()
+	number.text = str(initiative)
+	number.add_theme_font_size_override("font_size", 44)
+	number.add_theme_color_override("font_color", color)
+	row.add_child(number)
+	var lines := VBoxContainer.new()
+	lines.alignment = BoxContainer.ALIGNMENT_CENTER
+	lines.add_theme_constant_override("separation", 0)
+	row.add_child(lines)
+	var name_label := Label.new()
+	name_label.text = Faction.get_display_name(faction)
+	name_label.add_theme_font_size_override("font_size", 18)
+	lines.add_child(name_label)
+	var detail := Label.new()
+	detail.text = "Initiative - %d unit%s%s" % [unit_count, "" if unit_count == 1 else "s", ("
+" + note) if note != "" else ""]
+	detail.add_theme_font_size_override("font_size", 13)
+	detail.modulate = Color(1, 1, 1, 0.7)
+	lines.add_child(detail)
+	return badge
 
 
 func _make_button(text: String, on_pressed: Callable) -> Button:

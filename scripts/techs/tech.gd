@@ -19,10 +19,13 @@ var tier := 1
 var requires := ""
 
 # --- Effects ------------------------------------------------------------------
-## A hub building (Building id) this lets the colony build.
-var unlocks_building := ""
+## Hub buildings (Building ids) this lets the colony build.
+var unlocks_buildings: Array[String] = []
 ## A unit (UnitBlueprint.unit_name) this lets the colony train.
 var unlocks_unit := ""
+## A mission (its kind, e.g. "research") this lets units do. The mission
+## checks for the tech itself (see ResearchMission).
+var unlocks_mission := ""
 ## A map structure (Buildable id) this lets Builders build, e.g. command points.
 var unlocks_buildable := ""
 ## Building id -> how much this raises the most the hub may have.
@@ -62,10 +65,18 @@ func _init(p_id := "", p_name := "", p_requires := "") -> void:
 ## Research panel.
 func get_effect_text() -> String:
 	var parts: PackedStringArray = []
-	if unlocks_building != "":
-		parts.append("Lets you build a %s." % Building.get_name_for(unlocks_building))
+	if not unlocks_buildings.is_empty():
+		var names: PackedStringArray = []
+		for building_id in unlocks_buildings:
+			names.append(Building.get_name_for(building_id))
+		var listed := names[0] if names.size() == 1 else "%s and %s" % [", ".join(names.slice(0, -1)), names[-1]]
+		parts.append("Lets you build %s %s." % ["a" if names.size() == 1 else "the", listed])
 	if unlocks_unit != "":
 		parts.append("Lets you train %s." % unlocks_unit)
+	if unlocks_mission != "":
+		var script := MissionRegistry.find(unlocks_mission)
+		var text: String = script.unlock_text() if script else ""
+		parts.append(text if text != "" else "Unlocks the %s mission." % unlocks_mission)
 	if unlocks_buildable != "":
 		parts.append("Lets Builders build %ss." % Structure.get_name_for_id(unlocks_buildable))
 	for building_id in building_limit_bonus:
@@ -92,6 +103,6 @@ func get_effect_text() -> String:
 	if fob_heal_rate > 0:
 		parts.append("Each FOB heals one injured infantry unit on QRF duty inside it %d HP a turn." % fob_heal_rate)
 	if vision_bonus > 0:
-		parts.append("Your hub, FOBs and belts see %d tile%s further through the fog of war." % [
+		parts.append("Your hub, FOBs, extractors and belts see %d tile%s further through the fog of war." % [
 			vision_bonus, "" if vision_bonus == 1 else "s"])
 	return " ".join(parts)

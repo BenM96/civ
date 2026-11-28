@@ -9,7 +9,7 @@ extends HudPanel
 ## turns in the repeat dropdown) and, for an injured unit, Heal (to the Med
 ## Bay or Garage). Units in other rooms are in the Central Hub panel.
 ## A battle group's star (BattleGroupUnit) gets its group's orders here, and
-## its Wait stands the group by in the Battle Groups room.
+## its Wait sends the star off duty in the Barracks (or Garage).
 
 ## Unit id -> the mission kind picked in its dropdown this session. Takes
 ## priority over the unit's last mission (once sent, they're the same).
@@ -25,17 +25,23 @@ func _init(p_hud: Hud) -> void:
 	super(p_hud)
 	title = "Mission Briefing"
 	button_text = "Mission Briefing"
-	tooltip = "Mission Briefing: give orders to the units waiting for them (M)"
+	tooltip = "Give orders to the units waiting for them."
 	shortcut = KEY_M
 	icon_svg = """<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32">
-<circle cx="22" cy="10" r="4.5" fill="#9fb4d6"/><path d="M14 27c1-6 4-9 8-9s7 3 8 9z" fill="#9fb4d6"/>
-<circle cx="11" cy="11" r="5.5" fill="#eef4ff"/><path d="M1 29c0-7 4-11 10-11s10 4 10 11z" fill="#eef4ff"/>
+<rect x="5" y="5" width="22" height="25" rx="2.5" fill="#9fb4d6"/>
+<rect x="11" y="2" width="10" height="6" rx="1.5" fill="#eef4ff"/>
+<path d="M9 13.5l2 2 3.5-3.5M9 20.5l2 2 3.5-3.5" fill="none" stroke="#2a2220" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="9" y="25" width="4.5" height="3" rx="0.8" fill="none" stroke="#2a2220" stroke-width="1.4"/>
+<rect x="17" y="13" width="7" height="2.4" rx="1" fill="#2a2220"/><rect x="17" y="20" width="7" height="2.4" rx="1" fill="#2a2220"/><rect x="17" y="25.3" width="7" height="2.4" rx="1" fill="#2a2220"/>
 </svg>"""
 
 
-func get_button_text() -> String:
-	var idle := player.get_units_needing_orders().size() if player else 0
-	return "%s  (%d ready)" % [button_text, idle] if idle > 0 else button_text
+func get_count() -> int:
+	return player.get_units_needing_orders().size() if player else 0
+
+
+func get_count_text(count: int) -> String:
+	return "%d ready for orders" % count
 
 
 func fill() -> void:
@@ -81,7 +87,7 @@ func _make_ready_row(unit: Unit) -> HBoxContainer:
 		var kind: String = picker.get_item_metadata(picker.selected)
 		var times: int = repeat.get_item_metadata(repeat.selected) if repeat.visible else 1
 		if kind == WAIT:
-			var wait_room := BattleGroupRoom.ID if u is BattleGroupUnit else player.get_quarters_for(u).id
+			var wait_room := player.get_quarters_for(u).id
 			hud.room_move_requested.emit(u, wait_room, maxi(times, 0))  # INF: until moved.
 		elif kind == HEAL:
 			hud.room_move_requested.emit(u, _healing_room(u).id, 0)
@@ -114,11 +120,14 @@ func _healing_room(unit: Unit) -> Room:
 
 ## Whether the repeat dropdown is shown for `kind`: always for civilians;
 ## military units never repeat orders, so for them it only shows for orders
-## that last a number of turns (Wait, QRF, Intercept).
+## that last a number of turns (Wait, Intercept). Never for QRF, which has
+## no time limit.
 func _shows_repeats(unit: Unit, kind: String) -> bool:
+	if kind == "qrf" or kind == "research":
+		return false  # Standing duties with no time limit.
 	if unit.unit_type == Unit.UnitType.CIVILIAN:
 		return true
-	return kind in [WAIT, "qrf", "intercept"]
+	return kind in [WAIT, "intercept"]
 
 
 ## How many times to do the order: 1, 5, 10, 20 or forever (INF). Always
@@ -185,12 +194,12 @@ func _mission_choices(unit: Unit) -> Array:
 			"Go to the %s to be healed (%d/%d HP). Comes back to Mission Briefing once fully healed." % [
 				healer.display_name, unit.health, unit.max_health],
 			refusal == "", "Can't yet: %s." % refusal])
-	if unit is BattleGroupUnit:
-		choices.append([WAIT, "Wait (stand by)",
-			"Stand the group by in the Battle Groups room for the number of turns picked in the next dropdown, then come back to Mission Briefing (INF: stay until you drag its star out). Groups standing by don't need orders, so idle turns can be skipped.",
-			true])
 	var quarters := player.get_quarters_for(unit)
-	if quarters:
+	if quarters and unit is BattleGroupUnit:
+		choices.append([WAIT, "Wait (off duty)",
+			"The group waits, its star off duty in the %s, for the number of turns picked in the next dropdown, then comes back to Mission Briefing (INF: stay until you drag its star out). Groups off duty don't need orders, so idle turns can be skipped." % quarters.display_name,
+			true])
+	elif quarters:
 		choices.append([WAIT, "Wait (off duty)",
 			"Go off duty in the %s for the number of turns picked in the next dropdown, then come back to Mission Briefing (INF: stay until you drag it out). Units off duty don't need orders, so idle turns can be skipped." % quarters.display_name,
 			true])

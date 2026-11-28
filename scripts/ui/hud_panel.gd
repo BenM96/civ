@@ -10,7 +10,7 @@ extends RefCounted
 ## (e.g. hud.train_requested), which the game turns into orders.
 ##
 ## To add a section: make a script extending HudPanel that sets the fields
-## below in _init() and overrides fill() (and get_button_text() for a count
+## below in _init() and overrides fill() (and get_count() for a number
 ## on its button), then add it to Hud.Section and Hud._make_panels().
 
 var hud: Hud
@@ -18,7 +18,8 @@ var hud: Hud
 var title := ""
 ## The bottom-bar button's text when there's nothing to count, e.g. "Field".
 var button_text := ""
-## Tooltip for the bottom-bar button, e.g. "Units in the field (F)".
+## What the panel is for, shown under its name and key in the info box while
+## the mouse is over its bottom-bar button, e.g. "Your units out on the map."
 var tooltip := ""
 ## Key that opens/closes the panel.
 var shortcut := KEY_NONE
@@ -50,10 +51,16 @@ func fill_header(_header: HBoxContainer) -> void:
 	pass
 
 
-## The bottom-bar button's text, e.g. "Units  (2 ready)". Override to add a
-## count; `player` may be null before the game has started.
-func get_button_text() -> String:
-	return button_text
+## A number shown next to the icon on the bottom-bar button (which has no
+## name, just the icon), e.g. how many units are ready; 0 shows none.
+## Override to add one; `player` may be null before the game has started.
+func get_count() -> int:
+	return 0
+
+
+## What the count means, for the info box, e.g. "3 ready for orders".
+func get_count_text(count: int) -> String:
+	return str(count)
 
 
 # --- Helpers for filling the list ------------------------------------------

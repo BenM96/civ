@@ -112,7 +112,7 @@ static func _load_all() -> Array[Tech]:
 ## it needs none.
 static func unlocking_building(building_id: String) -> Tech:
 	for t in all():
-		if t.unlocks_building == building_id:
+		if building_id in t.unlocks_buildings:
 			return t
 	return null
 

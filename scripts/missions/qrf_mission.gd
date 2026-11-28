@@ -12,12 +12,11 @@ extends Mission
 ## enemies are left on our structures it walks back to the hub and stands by
 ## in the QRF room again.
 ##
-## It's on duty for a set number of turns (turns_left - the number picked in
-## Mission Briefing, DRAG_TURNS when dragged into the QRF room, or no limit),
-## counted down every turn. When they run out the unit goes to Mission
-## Briefing - straight away if it's standing by, otherwise once it's back
-## (it doesn't break off a chase early). The player can also drag it out of
-## the QRF room (or cancel it while it's at the hub).
+## QRF duty has no time limit: it lasts until the player drags the unit out
+## of the QRF room (or cancels it while it's at the hub, or recalls it).
+## (turns_left still counts down a set number of turns if one is given -
+## Regroup and Intercept build on this class - ending the duty when they run
+## out: straight away if it's standing by, otherwise once it's back.)
 ## Hurt: standing by at the hub, a hurt unit goes off to be healed (Med Bay
 ## or Garage) and comes back on duty once healed, with the turns it had left
 ## (Unit.rejoin_kind; the count pauses meanwhile). One that breaks in battle
@@ -34,8 +33,8 @@ extends Mission
 ## inside the FOB (one at a time, see Player.get_fob_healing_queue()), still
 ## setting off after intruders meanwhile. Broken ones always go home.
 
-## Turns of duty when a unit is dragged into the QRF room.
-const DRAG_TURNS := 20
+## Turns of duty when a unit is dragged into the QRF room: no limit.
+const DRAG_TURNS := Unit.REPEAT_FOREVER
 
 ## Turns of duty left, or Unit.REPEAT_FOREVER for no limit.
 var turns_left := Unit.REPEAT_FOREVER
@@ -64,7 +63,7 @@ static func create(player: Player, _kind: String, p_target: Vector2i) -> Mission
 
 static func menu_choices(_player: Player, _unit: Unit) -> Array:
 	return [["qrf", "QRF (quick reaction force)",
-		"Stand by in the QRF room - or, if you have an FOB linked to the hub, pick the hub or an FOB on the map to be based at - for the number of turns picked in the next dropdown (INF: until you drag it out or recall it). After everyone else has moved each turn, head for the nearest enemy on one of our extractors or belts; come back when they've gone. Hurt, it goes to be healed and then back on duty. When the time is up it comes to Mission Briefing (once it's home, if it's out chasing).", true]]
+		"Stand by in the QRF room - or, if you have an FOB linked to the hub, pick the hub or an FOB on the map to be based at - until you drag it out or recall it. After everyone else has moved each turn, head for the nearest enemy on one of our extractors or belts; come back when they've gone. Hurt, it goes to be healed and then back on duty.", true]]
 
 
 ## Only with an FOB linked to the hub, to pick the hub or an FOB as its base.

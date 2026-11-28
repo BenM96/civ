@@ -16,7 +16,7 @@ extends RefCounted
 ## unit's own mission is never offered - no unit lists it as allowed.)
 static func all() -> Array[GDScript]:
 	return [MoveMission, EscortMission, SortieMission, InterceptMission, CarpetBombMission,
-		QrfMission, RegroupMission, CaptureMission, HarvestMission, BuildMission,
+		QrfMission, RegroupMission, CaptureMission, HarvestMission, ResearchMission, BuildMission,
 		RepairMission, DemolishMission, BattleGroupMission]
 
 

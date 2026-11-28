@@ -5,4 +5,4 @@ extends Tech
 
 func _init() -> void:
 	super("garage", "Garage")
-	unlocks_building = GarageBuilding.ID
+	unlocks_buildings = [GarageBuilding.ID]
