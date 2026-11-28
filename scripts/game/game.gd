@@ -821,7 +821,7 @@ func _on_left_click() -> void:
 # --- Targeting -------------------------------------------------------------
 
 func _begin_targeting(unit: Unit, kind: String, repeats := 1) -> void:
-	if not Orders.needs_target(kind, local_player):
+	if not MissionRegistry.needs_target(local_player, kind):
 		# Nothing to pick on the map: order it straight away.
 		_cancel_targeting()
 		var reason := _submit(Orders.mission(unit, kind, local_player.hex, repeats, true))
@@ -830,31 +830,7 @@ func _begin_targeting(unit: Unit, kind: String, repeats := 1) -> void:
 	_targeting_unit = unit
 	_targeting_kind = kind
 	_targeting_repeats = repeats
-	var what := "a destination"
-	if kind == "demolish":
-		what = "something man-made, or an enemy hub, to demolish"
-	elif kind == "carpet_bomb":
-		what = "something man-made, or an enemy hub, to bomb"
-	elif kind == "sortie":
-		what = "any tile but a hub to fly a sortie to"
-	elif kind == "harvest":
-		what = "a deposit to harvest"
-	elif kind == "guard":
-		what = "a tile to guard"
-	elif kind == "qrf":
-		what = "a base for the QRF: your hub, or one of your FOBs"
-	elif kind == "repair":
-		what = "one of your damaged FOBs to repair"
-	elif kind == "capture":
-		what = "another colony's structure to capture"
-	elif kind.begins_with("build:"):
-		var b := local_player.get_buildable(kind.trim_prefix("build:"))
-		if b.line_of == b.id:
-			what = "where to build %ss to (every tile from the hub gets one)" % b.display_name
-		elif b.line_of != "":
-			what = "a deposit for the %s (it gets connected to the hub)" % b.display_name
-		else:
-			what = "where to build a %s" % b.display_name
+	var what := MissionRegistry.target_hint(local_player, kind)
 	hud.set_hint("Choose %s for %s (right-click/Esc to cancel)" % [what, unit.display_name])
 	_update_hover_info()
 
@@ -896,7 +872,7 @@ func _update_hover_info() -> void:
 	if _targeting_unit:
 		# Preview: the same checks the order will get, without sending it.
 		var unit := _targeting_unit
-		var mission := Orders.make_mission(local_player, _targeting_kind, _hover_hex)
+		var mission := MissionRegistry.create(local_player, _targeting_kind, _hover_hex)
 		var reason := Orders.get_invalid_reason(local_player, unit, mission) if mission else "unknown mission"
 		var valid := reason == ""
 		var preview: Array[Vector2i] = []

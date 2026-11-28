@@ -55,6 +55,8 @@ func get_invalid_reason(u: Unit) -> String:
 		return "impassable"
 	if u.map.get_player_at(target) != null:
 		return "not on a hub"
+	if u.map.is_closed_to(target, u.player.id):
+		return "can't stand on another colony's FOB"
 	if u.map.find_path(u.hex, target, u.player.id).is_empty():
 		return "unreachable"
 	return ""

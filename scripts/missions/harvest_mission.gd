@@ -18,6 +18,26 @@ func _init(p_target: Vector2i) -> void:
 	target = p_target
 
 
+static func kind_name() -> String:
+	return "harvest"
+
+
+static func create(_player: Player, _kind: String, p_target: Vector2i) -> Mission:
+	return HarvestMission.new(p_target)
+
+
+static func menu_choices(_player: Player, _unit: Unit) -> Array:
+	return [["harvest", "Harvest", "Bring back 1 resource from a deposit.", true]]
+
+
+static func needs_target(_player: Player, _kind: String) -> bool:
+	return true
+
+
+static func target_hint(_player: Player, _kind: String) -> String:
+	return "a deposit to harvest"
+
+
 func get_display_name() -> String:
 	return "Harvest"
 

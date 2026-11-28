@@ -78,8 +78,9 @@ const SPECIALIST_COST := {ResourceDeposit.Type.ELECTRUM: 1}
 @export var refit_turns := 0
 @export var body_color := Color.WHITE
 ## The kinds of mission this unit may be given: "move", "harvest", "build"
-## (any structure), "repair" (an FOB) and/or "demolish" - the same names orders use (see
-## Orders.make_mission). The HUD only offers these, and Orders refuses others.
+## (any structure), "repair" (an FOB), "demolish"... - each mission's
+## kind_name() (see MissionRegistry). The HUD only offers these, and Orders
+## refuses others.
 @export var allowed_missions: Array[String] = ["move"]
 ## Seconds the move animation spends on each tile.
 @export var move_anim_time := 0.18
@@ -409,7 +410,7 @@ func load_dict(data: Dictionary) -> void:
 		_path.append(SaveGame.hex_from_data(h))
 	if data["mission"] != null:
 		var m_data: Dictionary = data["mission"]
-		mission = Orders.make_mission(player, m_data["kind"], SaveGame.hex_from_data(m_data["target"]))
+		mission = MissionRegistry.create(player, m_data["kind"], SaveGame.hex_from_data(m_data["target"]))
 		mission.unit = self
 		mission.load_dict(m_data)
 	global_position = map.hex_to_world(hex)

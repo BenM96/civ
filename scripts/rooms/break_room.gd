@@ -1,6 +1,6 @@
 class_name BreakRoom
 extends QuartersRoom
-## Where off-duty civilian units (Miner, Builders, Guards) wait, and are
+## Where off-duty civilian units (Miner and Builders) wait, and are
 ## held while training.
 
 const ID := "break_room"

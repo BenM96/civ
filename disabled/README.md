@@ -13,3 +13,9 @@ this whole folder (`.gdignore`), so nothing here is loaded.
   blueprint list in `Player._init()`.
 - `units/worker.gd` - the old shared base class of the Builder and Miner.
   They now extend `Unit` directly, each with its own stats.
+- `missions/guard_mission.gd` - the Guard mission (hold a tile for a few
+  turns), which no unit could do any more. To restore it, move it back to
+  `scripts/missions/`, give it the static mission info (`kind_name()`,
+  `create()`, `menu_choices()`, `needs_target()`, `target_hint()` - see
+  `Mission`), add it to `MissionRegistry.all()`, and add `"guard"` to a
+  unit's `allowed_missions`.

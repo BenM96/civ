@@ -30,6 +30,36 @@ func _init(p_escortee_id: int) -> void:
 	escortee_id = p_escortee_id
 
 
+static func kind_name() -> String:
+	return "escort"
+
+
+static func create(_player: Player, kind: String, _target: Vector2i) -> Mission:
+	return EscortMission.new(int(kind.trim_prefix("escort:")))
+
+
+## One entry for each unit `unit` could escort right now.
+static func menu_choices(player: Player, unit: Unit) -> Array:
+	var choices := []
+	for other in player.units:
+		var m := EscortMission.new(other.id)
+		if m.get_invalid_reason(unit) == "":
+			var plans := "" if other.mission == null else " (%s)" % other.mission.get_description()
+			choices.append(["escort:%d" % other.id, "Escort %s%s" % [other.display_name, plans],
+				"Follow %s wherever it goes and fight beside it, then come home with it. Sets off as soon as %s does - no target to pick." % [
+					other.display_name, other.display_name], true])
+	return choices
+
+
+## Escorts follow their escortee: there's no tile to pick.
+static func needs_target(_player: Player, _kind: String) -> bool:
+	return false
+
+
+static func target_hint(_player: Player, _kind: String) -> String:
+	return ""
+
+
 func get_display_name() -> String:
 	return "Escort"
 

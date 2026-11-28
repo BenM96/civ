@@ -11,6 +11,28 @@ func _init(p_target: Vector2i) -> void:
 	super(p_target, FobRepairBuildable.new())
 
 
+static func kind_name() -> String:
+	return "repair"
+
+
+static func create(_player: Player, _kind: String, p_target: Vector2i) -> Mission:
+	return RepairMission.new(p_target)
+
+
+static func menu_choices(player: Player, _unit: Unit) -> Array:
+	return [["repair", "Repair FOB (%s)" % ResourceDeposit.format_cost(FobRepairBuildable.COST),
+		"Pick one of your damaged FOBs: takes the materials there, works a turn and restores 1 of its %d health, then comes home. Repeat it to restore more." % Player.FOB_MAX_HEALTH,
+		player.can_afford(FobRepairBuildable.COST)]]
+
+
+static func needs_target(_player: Player, _kind: String) -> bool:
+	return true
+
+
+static func target_hint(_player: Player, _kind: String) -> String:
+	return "one of your damaged FOBs to repair"
+
+
 func get_display_name() -> String:
 	return "Repair FOB"
 

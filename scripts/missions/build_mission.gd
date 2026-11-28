@@ -20,6 +20,61 @@ func _init(p_target: Vector2i, p_buildable: Buildable) -> void:
 	buildable = p_buildable
 
 
+## "build:<buildable id>" - for every buildable, including the line jobs
+## (LineBuildMission), which this makes too.
+static func kind_name() -> String:
+	return "build"
+
+
+static func create(player: Player, kind: String, p_target: Vector2i) -> Mission:
+	var b := player.get_buildable(kind.trim_prefix("build:"))
+	if b == null:
+		return null
+	if b.line_of != "":
+		return LineBuildMission.new(p_target, b)
+	return BuildMission.new(p_target, b)
+
+
+## One entry per buildable (the Builder's whole build menu).
+static func menu_choices(player: Player, _unit: Unit) -> Array:
+	var choices := []
+	for b in player.buildables:
+		# Line jobs pay as they go, so they're always offered; the order
+		# itself says if you can't afford to start.
+		if b.line_of == b.id:
+			var extra := "" if b.requires.is_empty() else " (and %ss where missing)" % " / ".join(
+				b.requires.map(func(r: String) -> String: return player.get_buildable(r).display_name))
+			choices.append(["build:" + b.id, "Build %ss (%s each)" % [b.display_name, b.get_cost_text()],
+				"Pick a tile: builds a %s%s on every tile from the hub to there, paying as it goes. Stops and comes home if you run out." % [
+					b.display_name, extra], true])
+		elif b.line_of != "":
+			var line_name := player.get_buildable(b.line_of).display_name
+			var locked := player.get_buildable_refusal(b)
+			var label := "Build %s (%s, + %ss to hub)" % [b.display_name, b.get_cost_text(), line_name]
+			choices.append(["build:" + b.id, label + ("  - %s" % locked if locked != "" else ""),
+				"Pick %s: lays foundations and %ss from the hub to it where missing, then builds the %s. Pays as it goes." % [b.site_name,
+					line_name, b.display_name], locked == "", "Can't yet: %s." % locked])
+		else:
+			choices.append(["build:" + b.id, "Build %s (%s)" % [b.display_name, b.get_cost_text()],
+				"Costs %s." % b.get_cost_text(), player.can_afford(b.cost)])
+	return choices
+
+
+static func needs_target(_player: Player, _kind: String) -> bool:
+	return true
+
+
+static func target_hint(player: Player, kind: String) -> String:
+	var b := player.get_buildable(kind.trim_prefix("build:"))
+	if b == null:
+		return "where to build"
+	if b.line_of == b.id:
+		return "where to build %ss to (every tile from the hub gets one)" % b.display_name
+	if b.line_of != "":
+		return "a deposit for the %s (it gets connected to the hub)" % b.display_name
+	return "where to build a %s" % b.display_name
+
+
 func get_display_name() -> String:
 	return "Build %s" % buildable.display_name
 

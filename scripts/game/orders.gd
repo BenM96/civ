@@ -14,13 +14,13 @@ extends RefCounted
 ##       repeats: how many times to do it (default 1; REPEAT_FOREVER = forever;
 ##       only civilians repeat - military units must use 1). For QRF and
 ##       Intercept it's the turns of duty instead.
-##   {"order": "start_regroup"}   Regroup button (see Player.start_regroup())
 ##       It's given again each time the unit is back in Mission Briefing
 ##       (see Player.repeat_orders()).
 ##       group: true (from the HUD) - a Builder's line job becomes the job all
 ##       Builders join (see Player.start_builder_group()).
-##       kind: "move", "harvest", "guard", "capture", "demolish", "repair", "qrf", "regroup", "sortie", "intercept", "carpet_bomb",
-##       "escort:<unit id>" or "build:<buildable id>" (see make_mission())
+##       kind: "move", "harvest", "capture", "demolish", "repair", "qrf", "regroup", "sortie", "intercept", "carpet_bomb",
+##       "escort:<unit id>" or "build:<buildable id>" (see MissionRegistry)
+##   {"order": "start_regroup"}   Regroup button (see Player.start_regroup())
 ##   {"order": "cancel_mission", "unit": id}
 ##   {"order": "move_room", "unit": id, "room": room id, "turns": n}   (see Room)
 ##       turns: off duty in its quarters for that many turns, then back to
@@ -87,16 +87,6 @@ static func start_regroup() -> Dictionary:
 	return {"order": "start_regroup"}
 
 
-## Whether a mission kind needs a tile picked on the map. Escorts, Regroup
-## and Intercept don't: the order is given straight away (with the hub as its
-## target). Nor does QRF - unless `player` has an FOB linked to its hub, when
-## the hub or an FOB is picked as the unit's base (see QrfMission).
-static func needs_target(kind: String, player: Player = null) -> bool:
-	if kind == "qrf":
-		return player != null and not player.get_fob_bases().is_empty()
-	return not (kind.begins_with("escort:") or kind == "regroup" or kind == "intercept")
-
-
 static func train(unit_type: String) -> Dictionary:
 	return {"order": "train", "unit_type": unit_type}
 
@@ -158,7 +148,7 @@ func submit(faction: int, order: Dictionary) -> String:
 			var unit := _own_unit(player, order)
 			if unit == null:
 				return "no such unit"
-			var m := make_mission(player, str(order.get("kind", "")), _to_hex(order.get("target")))
+			var m := MissionRegistry.create(player, str(order.get("kind", "")), _to_hex(order.get("target")))
 			if m == null:
 				return "unknown mission"
 			var reason := get_invalid_reason(player, unit, m)
@@ -266,49 +256,6 @@ static func get_invalid_reason(player: Player, unit: Unit, m: Mission) -> String
 	if not player.can_afford(m.get_cost()):
 		return "need %s" % ResourceDeposit.format_cost(m.get_cost())
 	return ""
-
-
-## Builds the mission for a mission kind: "move", "harvest", "guard",
-## "capture", "demolish", "repair", "escort:<unit id>" or "build:<buildable id>".
-## (An escort's target hex is ignored.) Returns null for an
-## unknown kind. Add new mission kinds here (and give the mission a matching
-## get_kind()).
-static func make_mission(player: Player, kind: String, target: Vector2i) -> Mission:
-	if kind == "build:road":
-		kind = "build:foundation"  # Renamed; older saves may still say road.
-	if kind.begins_with("escort:"):
-		return EscortMission.new(int(kind.trim_prefix("escort:")))
-	if kind.begins_with("build:"):
-		var buildable := player.get_buildable(kind.trim_prefix("build:"))
-		if buildable == null:
-			return null
-		if buildable.line_of != "":
-			return LineBuildMission.new(target, buildable)
-		return BuildMission.new(target, buildable)
-	match kind:
-		"move":
-			return MoveMission.new(target)
-		"harvest":
-			return HarvestMission.new(target)
-		"guard":
-			return GuardMission.new(target)
-		"capture":
-			return CaptureMission.new(target)
-		"demolish":
-			return DemolishMission.new(target)
-		"repair":
-			return RepairMission.new(target)
-		"qrf":
-			return QrfMission.new(Unit.REPEAT_FOREVER, target if target != player.hex else null)
-		"regroup":
-			return RegroupMission.new()
-		"sortie":
-			return SortieMission.new(target)
-		"intercept":
-			return InterceptMission.new()
-		"carpet_bomb":
-			return CarpetBombMission.new(target)
-	return null
 
 
 ## The order's unit, if it exists and belongs to `hub` (so nobody can order

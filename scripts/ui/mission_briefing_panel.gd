@@ -78,7 +78,7 @@ func _make_ready_row(unit: Unit) -> HBoxContainer:
 	# straight away.
 	var label_for := func(i: int) -> void:
 		var kind := str(picker.get_item_metadata(i)) if i >= 0 else ""
-		var no_tile := i >= 0 and (kind == WAIT or kind == HEAL or not Orders.needs_target(kind, player))
+		var no_tile := i >= 0 and (kind == WAIT or kind == HEAL or not MissionRegistry.needs_target(player, kind))
 		repeat.visible = _shows_repeats(u, kind)
 		target.text = "Give Order" if no_tile else "Select Target"
 		target.tooltip_text = "Sends the order now (no tile to pick)." if no_tile \
@@ -156,72 +156,13 @@ func _make_mission_picker(unit: Unit) -> OptionButton:
 	return picker
 
 
-## Every mission `unit` may be given, as [kind, label, tooltip, affordable],
-## in the order the dropdown lists them. Driven by the unit's
-## allowed_missions, so a new unit type needs no HUD changes.
+## Every order `unit` may be given, as [kind, label, tooltip, enabled] (plus
+## why not, if disabled for a reason other than cost), in the order the
+## dropdown lists them: its missions (MissionRegistry - driven by the unit's
+## allowed_missions, so a new unit type needs no HUD changes), then the hub
+## orders Heal and Wait.
 func _mission_choices(unit: Unit) -> Array:
-	var choices := []
-	if unit.can_take("move"):
-		choices.append(["move", "Move", "Walk to a tile, then come home.", true])
-	if unit.can_take("guard"):
-		choices.append(["guard", "Guard (%d turns)" % GuardMission.GUARD_TURNS,
-			"Hold a tile for %d turns, fighting any enemy that comes onto it, then come home." % GuardMission.GUARD_TURNS, true])
-	if unit.can_take("escort"):
-		for other in player.units:
-			var m := EscortMission.new(other.id)
-			if m.get_invalid_reason(unit) == "":
-				var plans := "" if other.mission == null else " (%s)" % other.mission.get_description()
-				choices.append(["escort:%d" % other.id, "Escort %s%s" % [other.display_name, plans],
-					"Follow %s wherever it goes and fight beside it, then come home with it. Sets off as soon as %s does - no target to pick." % [
-						other.display_name, other.display_name], true])
-	var refit := player.get_refit_turns(unit)
-	if unit.can_take("sortie"):
-		choices.append(["sortie", "Sortie",
-			"Pick any tile but a hub. Before anyone on the ground moves, flies straight there and fights whoever is on it (and anyone who walks onto it); flies home at the end of the same turn, then refits in the Hangar for %d turns (fully repairing it)." % refit, true])
-	if unit.can_take("intercept"):
-		choices.append(["intercept", "Intercept",
-			"Stand by in the Hangar for the number of turns picked in the next dropdown (INF: until you drag it out). When enemy aircraft come onto our structures or onto or next to our hub, flies straight at them that same turn (nearest the hub first, 2 of ours for each of theirs), fights, and flies home at the end of the turn. Then it refits for %d turns and goes back on standby." % refit, true])
-	if unit.can_take("carpet_bomb"):
-		choices.append(["carpet_bomb", "Carpet Bomb",
-			"Pick a tile with something man-made on it, or an enemy hub. Before anyone on the ground moves, flies straight there; if it comes through the battle, it flattens everything man-made on the tile (leaving rubble) or knocks 1 off the hub's or FOB's health, then flies home that turn and refits for %d turns." % refit, true])
-	if unit.can_take("qrf"):
-		choices.append(["qrf", "QRF (quick reaction force)",
-			"Stand by in the QRF room - or, if you have an FOB linked to the hub, pick the hub or an FOB on the map to be based at - for the number of turns picked in the next dropdown (INF: until you drag it out or recall it). After everyone else has moved each turn, head for the nearest enemy on one of our extractors or belts; come back when they've gone. Hurt, it goes to be healed and then back on duty. When the time is up it comes to Mission Briefing (once it's home, if it's out chasing).", true])
-	if unit.can_take("regroup"):
-		choices.append(["regroup", "Regroup",
-			"Regroup the whole ground army: every military unit comes home (dropping its mission - QRF units carry on with theirs) and stands by in the QRF room (defending like the QRF, healing when hurt) until all of them are home and at full health. Then they all come to Mission Briefing together. Aircraft aren't part of it.", true])
-	if unit.can_take("capture"):
-		choices.append(["capture", "Capture",
-			"Take over another colony's extractor, conveyor belt or command point. Takes %d turns on the spot." % CaptureMission.CAPTURE_TURNS, true])
-	if unit.can_take("harvest"):
-		choices.append(["harvest", "Harvest", "Bring back 1 resource from a deposit.", true])
-	if unit.can_take("build"):
-		for b in player.buildables:
-			# Line jobs pay as they go, so they're always offered; the order
-			# itself says if you can't afford to start.
-			if b.line_of == b.id:
-				var extra := "" if b.requires.is_empty() else " (and %ss where missing)" % " / ".join(
-					b.requires.map(func(r: String) -> String: return player.get_buildable(r).display_name))
-				choices.append(["build:" + b.id, "Build %ss (%s each)" % [b.display_name, b.get_cost_text()],
-					"Pick a tile: builds a %s%s on every tile from the hub to there, paying as it goes. Stops and comes home if you run out." % [
-						b.display_name, extra], true])
-			elif b.line_of != "":
-				var line_name := player.get_buildable(b.line_of).display_name
-				var locked := player.get_buildable_refusal(b)
-				var label := "Build %s (%s, + %ss to hub)" % [b.display_name, b.get_cost_text(), line_name]
-				choices.append(["build:" + b.id, label + ("  - %s" % locked if locked != "" else ""),
-					"Pick %s: lays foundations and %ss from the hub to it where missing, then builds the %s. Pays as it goes." % [b.site_name,
-						line_name, b.display_name], locked == "", "Can't yet: %s." % locked])
-			else:
-				choices.append(["build:" + b.id, "Build %s (%s)" % [b.display_name, b.get_cost_text()],
-					"Costs %s." % b.get_cost_text(), player.can_afford(b.cost)])
-	if unit.can_take("repair"):
-		choices.append(["repair", "Repair FOB (%s)" % ResourceDeposit.format_cost(FobRepairBuildable.COST),
-			"Pick one of your damaged FOBs: takes the materials there, works a turn and restores 1 of its %d health, then comes home. Repeat it to restore more." % Player.FOB_MAX_HEALTH,
-			player.can_afford(FobRepairBuildable.COST)])
-	if unit.can_take("demolish"):
-		choices.append(["demolish", "Demolish",
-			"Tear down foundations, bridges, extractors, conveyors or command points on a tile, leaving rubble - or, from next to an enemy hub or FOB, knock 1 off its health (at 0 that colony is out, or the FOB destroyed). Takes %d turns on the spot." % DemolitionBuildable.new().build_turns, true])
+	var choices := MissionRegistry.menu_choices(player, unit)
 	# Hub orders: move to another room.
 	var healer := _healing_room(unit)
 	if healer and unit.is_injured():

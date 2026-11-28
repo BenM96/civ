@@ -52,6 +52,30 @@ func _init(p_turns := Unit.REPEAT_FOREVER, p_base: Variant = null) -> void:
 	base = p_base
 
 
+static func kind_name() -> String:
+	return "qrf"
+
+
+## The target is its base: the hub (no base) or an FOB. Turns of duty are
+## set by Orders from the order's repeat number.
+static func create(player: Player, _kind: String, p_target: Vector2i) -> Mission:
+	return QrfMission.new(Unit.REPEAT_FOREVER, p_target if p_target != player.hex else null)
+
+
+static func menu_choices(_player: Player, _unit: Unit) -> Array:
+	return [["qrf", "QRF (quick reaction force)",
+		"Stand by in the QRF room - or, if you have an FOB linked to the hub, pick the hub or an FOB on the map to be based at - for the number of turns picked in the next dropdown (INF: until you drag it out or recall it). After everyone else has moved each turn, head for the nearest enemy on one of our extractors or belts; come back when they've gone. Hurt, it goes to be healed and then back on duty. When the time is up it comes to Mission Briefing (once it's home, if it's out chasing).", true]]
+
+
+## Only with an FOB linked to the hub, to pick the hub or an FOB as its base.
+static func needs_target(player: Player, _kind: String) -> bool:
+	return player != null and not player.get_fob_bases().is_empty()
+
+
+static func target_hint(_player: Player, _kind: String) -> String:
+	return "a base for the QRF: your hub, or one of your FOBs"
+
+
 ## Where it stands by: its FOB, or the hub.
 func base_hex() -> Vector2i:
 	return base if base != null else unit.player.hex

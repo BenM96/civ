@@ -349,7 +349,7 @@ func _aim_extractor() -> void:
 		return
 	var target: Vector2i = project
 	var order_kind := "build:" + project_kind
-	var plan: LineBuildMission = Orders.make_mission(player, order_kind, target)
+	var plan: LineBuildMission = MissionRegistry.create(player, order_kind, target)
 	var idle: Array[Unit] = []
 	for u in player.get_units_needing_orders():
 		if u.can_take("build"):
@@ -392,7 +392,7 @@ func _pick_site(wanted: Callable) -> Variant:
 		if u.mission is LineBuildMission and u.mission.target in sites:
 			return u.mission.target
 	for h in sites:
-		var m: LineBuildMission = Orders.make_mission(player, "build:extractor", h)
+		var m: LineBuildMission = MissionRegistry.create(player, "build:extractor", h)
 		if m.plan_route(player, map, player.hex, h).is_empty():
 			continue
 		# Electrum lines run far out, where foundations are dear: only start
@@ -465,7 +465,7 @@ func _pick_command_point_site() -> Variant:
 		if u.mission is LineBuildMission and u.mission.target in sites:
 			return u.mission.target
 	for h: Vector2i in sites:
-		var m: LineBuildMission = Orders.make_mission(player, "build:" + CommandPointBuildable.ID, h)
+		var m: LineBuildMission = MissionRegistry.create(player, "build:" + CommandPointBuildable.ID, h)
 		if not m.plan_route(player, map, player.hex, h).is_empty():
 			return h
 	return null
@@ -879,7 +879,7 @@ func _nearest_structure_of(rival: Player, u: Unit, taken: Dictionary, kind := "d
 	candidates.sort_custom(func(a: Vector2i, b: Vector2i) -> bool:
 		return Hex.distance(player.hex, a) < Hex.distance(player.hex, b))
 	for h in candidates:
-		var m := Orders.make_mission(player, kind, h)
+		var m := MissionRegistry.create(player, kind, h)
 		if Orders.get_invalid_reason(player, u, m) == "":
 			return h
 	return null

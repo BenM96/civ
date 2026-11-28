@@ -19,6 +19,27 @@ func _init(p_target: Vector2i) -> void:
 	target = p_target
 
 
+static func kind_name() -> String:
+	return "capture"
+
+
+static func create(_player: Player, _kind: String, p_target: Vector2i) -> Mission:
+	return CaptureMission.new(p_target)
+
+
+static func menu_choices(_player: Player, _unit: Unit) -> Array:
+	return [["capture", "Capture",
+		"Take over another colony's extractor, conveyor belt or command point. Takes %d turns on the spot." % CAPTURE_TURNS, true]]
+
+
+static func needs_target(_player: Player, _kind: String) -> bool:
+	return true
+
+
+static func target_hint(_player: Player, _kind: String) -> String:
+	return "another colony's structure to capture"
+
+
 func get_display_name() -> String:
 	return "Capture"
 

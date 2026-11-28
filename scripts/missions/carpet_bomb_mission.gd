@@ -20,6 +20,27 @@ func _init(p_target: Vector2i) -> void:
 	target = p_target
 
 
+static func kind_name() -> String:
+	return "carpet_bomb"
+
+
+static func create(_player: Player, _kind: String, p_target: Vector2i) -> Mission:
+	return CarpetBombMission.new(p_target)
+
+
+static func menu_choices(player: Player, unit: Unit) -> Array:
+	return [["carpet_bomb", "Carpet Bomb",
+		"Pick a tile with something man-made on it, or an enemy hub. Before anyone on the ground moves, flies straight there; if it comes through the battle, it flattens everything man-made on the tile (leaving rubble) or knocks 1 off the hub's or FOB's health, then flies home that turn and refits for %d turns." % player.get_refit_turns(unit), true]]
+
+
+static func needs_target(_player: Player, _kind: String) -> bool:
+	return true
+
+
+static func target_hint(_player: Player, _kind: String) -> String:
+	return "something man-made, or an enemy hub, to bomb"
+
+
 func get_display_name() -> String:
 	return "Carpet Bomb"
 

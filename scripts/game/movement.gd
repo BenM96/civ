@@ -12,7 +12,7 @@ extends RefCounted
 ## A battle breaks out when units of opposing colonies (Miners, Builders and Infantry
 ## alike) either:
 ##   - start the turn on the same tile (e.g. survivors of last turn's
-##     battle, or a guard and the enemy it caught): that tile is a battle
+##     battle, or a QRF and the enemy it caught): that tile is a battle
 ##     hex before anyone moves, so they fight again rather than walk away, or
 ##   - end up on the same tile (one walks onto the other, or both arrive at
 ##     once): that tile becomes a battle hex, or

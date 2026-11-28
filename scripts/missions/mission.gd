@@ -1,7 +1,7 @@
 class_name Mission
 extends RefCounted
 ## Base class for a job a unit goes out and does. A mission is given with a
-## "mission" order (see Orders); its kind ("move", "guard"...) names it in
+## "mission" order (see Orders); its kind ("move", "qrf"...) names it in
 ## orders, saves and Unit.allowed_missions.
 ##
 ## Missions never move their unit themselves - all movement happens at once
@@ -16,8 +16,10 @@ extends RefCounted
 ##      runs, until complete() or fail() is called.
 ##   5. The unit then walks home on its own.
 ##
-## To add a new kind of mission, extend this class, override the virtuals,
-## and add it to Orders.make_mission().
+## To add a new kind of mission, extend this class, override the virtuals
+## and the mission info (kind_name(), create(), menu_choices()... - see
+## below), add it to MissionRegistry.all(), and add its kind_name() to the
+## allowed_missions of each unit that can do it.
 ##
 ## Wording - every mission's text follows the same pattern, e.g. Harvest:
 ##   get_description()     command       "Harvest Titanium at (5, 7)"
@@ -36,6 +38,47 @@ var unit: Unit
 var result := Result.IN_PROGRESS
 var fail_reason := ""
 var phase := Phase.TRAVELLING
+
+
+# --- Mission info ----------------------------------------------------------
+# What MissionRegistry needs to know about a kind of mission before there is
+# one: its name in orders, how to make it, how Mission Briefing offers it and
+# what the player picks on the map. Static, so they're called on the script
+# (MoveMission.menu_choices(...)). Every mission in MissionRegistry.all()
+# overrides each of them - a mission that extends another (Regroup extends
+# QRF) would otherwise answer with its parent's.
+
+## The kind's first word, as in orders, saves and Unit.allowed_missions:
+## "move", "qrf"... For kinds with a part after it ("build:<buildable id>",
+## "escort:<unit id>") just the first word.
+static func kind_name() -> String:
+	return ""
+
+
+## Makes this mission for the order kind `kind` aimed at `target` (missions
+## with no target tile ignore it), or null if it can't (e.g. no such
+## buildable).
+static func create(_player: Player, _kind: String, _target: Vector2i) -> Mission:
+	return null
+
+
+## Mission Briefing's dropdown entries for `unit` (which may do this kind):
+## each [kind, label, tooltip, enabled] plus, if it's disabled for a reason
+## other than cost, a 5th entry saying why. Usually one; Escort has one per
+## unit it could escort, Build one per buildable.
+static func menu_choices(_player: Player, _unit: Unit) -> Array:
+	return []
+
+
+## Whether the order needs a tile picked on the map. If not, Mission
+## Briefing gives it straight away (with the hub as its target).
+static func needs_target(_player: Player, _kind: String) -> bool:
+	return true
+
+
+## What the player picks on the map, as in "Choose <this> for Infantry 1".
+static func target_hint(_player: Player, _kind: String) -> String:
+	return "a destination"
 
 
 # --- Virtuals --------------------------------------------------------------
@@ -171,7 +214,7 @@ func get_completion_text() -> String:
 	return "completed %s" % get_description()
 
 
-## The order kind that creates this mission (see Orders.make_mission), e.g.
+## The order kind that creates this mission (see MissionRegistry.create()), e.g.
 ## "move" or "build:foundation".
 func get_kind() -> String:
 	return ""

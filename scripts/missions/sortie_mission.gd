@@ -18,6 +18,27 @@ func _init(p_target: Vector2i) -> void:
 	target = p_target
 
 
+static func kind_name() -> String:
+	return "sortie"
+
+
+static func create(_player: Player, _kind: String, p_target: Vector2i) -> Mission:
+	return SortieMission.new(p_target)
+
+
+static func menu_choices(player: Player, unit: Unit) -> Array:
+	return [["sortie", "Sortie",
+		"Pick any tile but a hub. Before anyone on the ground moves, flies straight there and fights whoever is on it (and anyone who walks onto it); flies home at the end of the same turn, then refits in the Hangar for %d turns (fully repairing it)." % player.get_refit_turns(unit), true]]
+
+
+static func needs_target(_player: Player, _kind: String) -> bool:
+	return true
+
+
+static func target_hint(_player: Player, _kind: String) -> String:
+	return "any tile but a hub to fly a sortie to"
+
+
 func get_display_name() -> String:
 	return "Sortie"
 

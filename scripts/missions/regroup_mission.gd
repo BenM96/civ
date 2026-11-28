@@ -14,6 +14,27 @@ extends QrfMission
 ## (Player.regroup_active). It has no turn limit; it ends with the regroup.
 
 
+static func kind_name() -> String:
+	return "regroup"
+
+
+static func create(_player: Player, _kind: String, _target: Vector2i) -> Mission:
+	return RegroupMission.new()
+
+
+static func menu_choices(_player: Player, _unit: Unit) -> Array:
+	return [["regroup", "Regroup",
+		"Regroup the whole ground army: every military unit comes home (dropping its mission - QRF units carry on with theirs) and stands by in the QRF room (defending like the QRF, healing when hurt) until all of them are home and at full health. Then they all come to Mission Briefing together. Aircraft aren't part of it.", true]]
+
+
+static func needs_target(_player: Player, _kind: String) -> bool:
+	return false
+
+
+static func target_hint(_player: Player, _kind: String) -> String:
+	return ""
+
+
 func get_display_name() -> String:
 	return "Regroup"
 

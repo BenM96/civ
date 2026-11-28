@@ -1228,7 +1228,7 @@ func _join_builder_group() -> void:
 		return
 	var kind: String = builder_group_order["kind"]
 	var target := Vector2i(int(builder_group_order["target"][0]), int(builder_group_order["target"][1]))
-	var plan := Orders.make_mission(self, kind, target)
+	var plan := MissionRegistry.create(self, kind, target)
 	if not plan is LineBuildMission or plan.get_next_jobs(self, map, hex).is_empty():
 		builder_group_order = {}  # Done (or nothing to share).
 		return
@@ -1241,7 +1241,7 @@ func _join_builder_group() -> void:
 			continue
 		if room_for <= 0:
 			return  # Enough Builders on it already.
-		var m := Orders.make_mission(self, kind, target)
+		var m := MissionRegistry.create(self, kind, target)
 		var reason := Orders.get_invalid_reason(self, u, m)
 		if reason == "" and assign_mission(u, m):
 			u.set_repeats(target, int(builder_group_order["repeats"]))
@@ -1451,7 +1451,7 @@ func repeat_orders() -> void:
 	for u in units:
 		if u.repeats_left == 0 or not u.needs_orders():
 			continue
-		var m := Orders.make_mission(self, u.last_mission_kind, u.repeat_target)
+		var m := MissionRegistry.create(self, u.last_mission_kind, u.repeat_target)
 		if m != null and m.is_valid_for(u) and not can_afford(m.get_cost()):
 			continue  # Waits until it can afford it.
 		var reason := "it isn't a mission any more" if m == null else Orders.get_invalid_reason(self, u, m)

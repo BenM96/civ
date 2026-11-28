@@ -22,6 +22,27 @@ extends QrfMission
 var _launched := false
 
 
+static func kind_name() -> String:
+	return "intercept"
+
+
+static func create(_player: Player, _kind: String, _target: Vector2i) -> Mission:
+	return InterceptMission.new()
+
+
+static func menu_choices(player: Player, unit: Unit) -> Array:
+	return [["intercept", "Intercept",
+		"Stand by in the Hangar for the number of turns picked in the next dropdown (INF: until you drag it out). When enemy aircraft come onto our structures or onto or next to our hub, flies straight at them that same turn (nearest the hub first, 2 of ours for each of theirs), fights, and flies home at the end of the turn. Then it refits for %d turns and goes back on standby." % player.get_refit_turns(unit), true]]
+
+
+static func needs_target(_player: Player, _kind: String) -> bool:
+	return false
+
+
+static func target_hint(_player: Player, _kind: String) -> String:
+	return ""
+
+
 func get_display_name() -> String:
 	return "Intercept"
 
