@@ -81,3 +81,74 @@ func apply(map: HexMap, h: Vector2i, owner_faction: int) -> void:
 	var owner: Player = map.players.get(owner_faction)
 	if owner:
 		owner.fobs_built += 1
+
+
+## The FOB is drawn this much bigger than a tile (see draw()).
+const FOB_SCALE := 1.4
+
+
+## An FOB: a pressurised habitat dome on a metal base, with an airlock door
+## and an antenna topped by a beacon in its owner's colour. The beacon glows
+## while it's linked to the hub and goes dark while it's cut off.
+func draw(canvas: CanvasItem, map: HexMap, h: Vector2i) -> void:
+	var s := map.hex_size
+	var c := Hex.to_pixel(h, s)
+	var tile := map.get_tile(h)
+	var colour := map.owner_color(h, tile.structure_owner)
+	var shell := Color(0.84, 0.82, 0.78)
+	var metal := Color(0.55, 0.57, 0.6)
+	var dark := Color(0.2, 0.2, 0.22)
+	# Drawn 1.4x size about the tile centre (the shapes below are in hex sizes).
+	canvas.draw_set_transform(c * (1.0 - FOB_SCALE), 0.0, Vector2(FOB_SCALE, FOB_SCALE))
+	var base_y := 0.14
+	var radius := 0.36
+	# Dome: the top half of a circle, outlined.
+	var dome := PackedVector2Array()
+	for i in 17:
+		var a := PI + PI * i / 16.0
+		dome.append(c + Vector2(cos(a) * radius, base_y + sin(a) * radius) * s)
+	canvas.draw_colored_polygon(dome, shell)
+	# Ribs: meridians from the top of the dome down to its rim, and a band.
+	for k in [-0.55, 0.55]:
+		var rib := PackedVector2Array()
+		for i in 9:
+			var t := PI / 2.0 * i / 8.0
+			rib.append(c + Vector2(k * radius * sin(t), base_y - radius * cos(t)) * s)
+		canvas.draw_polyline(rib, shell.darkened(0.3), 1.0)
+	var band := PackedVector2Array()
+	for i in 13:
+		var a := PI + PI * i / 12.0
+		band.append(c + Vector2(cos(a) * radius * 0.94, base_y - 0.12 + sin(a) * radius * 0.25) * s)
+	canvas.draw_polyline(band, shell.darkened(0.3), 1.0)
+	canvas.draw_polyline(dome, dark, 1.5)
+	# Metal base with the owner's trim.
+	var base := Rect2(c + Vector2(-0.42, base_y) * s, Vector2(0.84, 0.14) * s)
+	canvas.draw_rect(base.grow(1.5), dark)
+	canvas.draw_rect(base, metal)
+	canvas.draw_rect(Rect2(base.position + Vector2(0, 0.05) * s, Vector2(base.size.x, 0.04 * s)), colour)
+	# Airlock door, with a small window.
+	var door := Rect2(c + Vector2(-0.08, base_y - 0.16) * s, Vector2(0.16, 0.16) * s)
+	canvas.draw_rect(door, metal.darkened(0.2))
+	canvas.draw_rect(door, dark, false, 1.0)
+	canvas.draw_rect(Rect2(c + Vector2(-0.04, base_y - 0.13) * s, Vector2(0.08, 0.05) * s), Color(0.55, 0.8, 0.95))
+	# Antenna and beacon.
+	var top := c + Vector2(0, base_y - radius) * s
+	var tip := top + Vector2(0, -0.22) * s
+	canvas.draw_line(top, tip, dark, 2.0)
+	var lit := map.is_supply_connected(h, tile.structure_owner)
+	if lit:
+		canvas.draw_circle(tip, 0.09 * s, Color(colour, 0.35))
+	canvas.draw_circle(tip, 0.05 * s, colour if lit else colour.darkened(0.6))
+	canvas.draw_set_transform(Vector2.ZERO)
+	# Health bar under it once it's been damaged (like the hub's).
+	var owner: Player = map.players.get(tile.structure_owner)
+	var health := owner.get_fob_health(h) if owner else Player.FOB_MAX_HEALTH
+	if health < Player.FOB_MAX_HEALTH:
+		var bar := Rect2(c + Vector2(-0.5, 0.52) * s, Vector2(1.0, 0.12) * s)
+		canvas.draw_rect(bar.grow(1.5), Color(0.05, 0.05, 0.05))
+		var share := float(health) / Player.FOB_MAX_HEALTH
+		var fill := Color(0.35, 0.85, 0.35) if share > 0.6 else (Color(1.0, 0.75, 0.2) if share > 0.3 else Color(1.0, 0.3, 0.25))
+		canvas.draw_rect(Rect2(bar.position, Vector2(bar.size.x * share, bar.size.y)), fill)
+		for i in range(1, Player.FOB_MAX_HEALTH):
+			var x := bar.position.x + bar.size.x * i / Player.FOB_MAX_HEALTH
+			canvas.draw_line(Vector2(x, bar.position.y), Vector2(x, bar.end.y), Color(0, 0, 0, 0.6), 1.0)

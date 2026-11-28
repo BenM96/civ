@@ -85,3 +85,11 @@ func get_cost_text() -> String:
 ## `h` (e.g. the tile is, or will become, impassable).
 func works_from_adjacent(_map: HexMap, _h: Vector2i) -> bool:
 	return build_from_adjacent
+
+
+## Draws what this puts on tile `h` of `map` onto `canvas` (the map's
+## features layer - see HexMapRenderer, which calls it). Owner colours go
+## through map.owner_color(), which greys them out in the fog of war.
+## Default: nothing.
+func draw(_canvas: CanvasItem, _map: HexMap, _h: Vector2i) -> void:
+	pass

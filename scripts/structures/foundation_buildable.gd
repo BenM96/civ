@@ -52,3 +52,24 @@ func is_built_at(map: HexMap, h: Vector2i, _faction: int) -> bool:
 
 func apply(map: HexMap, h: Vector2i, _owner_faction: int) -> void:
 	map.set_terrain(h, Terrain.Type.FOUNDATION)
+
+
+## Paved strips from the tile centre towards every connected neighbour.
+func draw(canvas: CanvasItem, map: HexMap, h: Vector2i) -> void:
+	var s := map.hex_size
+	var c := Hex.to_pixel(h, s)
+	var edge := Color(0.3, 0.24, 0.22)
+	var surface := Color(0.52, 0.47, 0.44)
+	var stripe := Color(0.95, 0.85, 0.5, 0.8)
+	var ends: Array[Vector2] = []
+	for n in Hex.neighbors(h):
+		if map.connects_foundation(n):
+			ends.append(c + (Hex.to_pixel(n, s) - c) * 0.5)
+	canvas.draw_circle(c, 0.17 * s, edge)
+	for e in ends:
+		canvas.draw_line(c, e, edge, 0.34 * s)
+	canvas.draw_circle(c, 0.13 * s, surface)
+	for e in ends:
+		canvas.draw_line(c, e, surface, 0.24 * s)
+	for e in ends:
+		canvas.draw_dashed_line(c, e, stripe, 1.5, 0.12 * s)

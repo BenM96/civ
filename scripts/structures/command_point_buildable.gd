@@ -59,3 +59,55 @@ func is_built_at(map: HexMap, h: Vector2i, faction: int) -> bool:
 
 func apply(map: HexMap, h: Vector2i, owner_faction: int) -> void:
 	map.set_structure(h, Structure.Type.COMMAND_POINT, owner_faction)
+
+
+## A command point: a squat bunker with an antenna and a flag in its
+## owner's colour, plus a status light - green when linked to its hub by
+## belts (it counts towards victory), red when it isn't.
+func draw(canvas: CanvasItem, map: HexMap, h: Vector2i) -> void:
+	var s := map.hex_size
+	var c := Hex.to_pixel(h, s)
+	var tile := map.get_tile(h)
+	var colour := map.owner_color(h, tile.structure_owner)
+	var dark := Color(0.2, 0.21, 0.25)
+	var ring := Hex.corners(c, s * 0.8)
+	ring.append(ring[0])
+	canvas.draw_polyline(ring, Color(0.15, 0.1, 0.05, 0.6), 5.0, true)
+	canvas.draw_polyline(ring, colour, 2.5, true)
+	# Bunker.
+	var bunker := PackedVector2Array([
+		c + Vector2(-0.36, 0.3) * s, c + Vector2(-0.26, 0.02) * s,
+		c + Vector2(0.26, 0.02) * s, c + Vector2(0.36, 0.3) * s])
+	canvas.draw_colored_polygon(bunker, Color(0.62, 0.64, 0.68))
+	bunker.append(bunker[0])
+	canvas.draw_polyline(bunker, dark, 2.0, true)
+	canvas.draw_rect(Rect2(c + Vector2(-0.16, 0.1) * s, Vector2(0.32, 0.07) * s), dark)
+	draw_flag(canvas, c, s, colour, Color(0.85, 0.85, 0.88))
+	var light := Color(0.35, 1.0, 0.4) if map.is_supply_connected(h, tile.structure_owner) else Color(1.0, 0.3, 0.25)
+	canvas.draw_circle(c + Vector2(-0.22, -0.05) * s, 0.08 * s, dark)
+	canvas.draw_circle(c + Vector2(-0.22, -0.05) * s, 0.055 * s, light)
+
+
+## An unclaimed control point: a gold ring round the tile and a white
+## marker flag.
+static func draw_control_point(canvas: CanvasItem, map: HexMap, h: Vector2i) -> void:
+	var s := map.hex_size
+	var c := Hex.to_pixel(h, s)
+	var gold := Color(1.0, 0.82, 0.3)
+	var ring := Hex.corners(c, s * 0.8)
+	ring.append(ring[0])
+	canvas.draw_polyline(ring, Color(0.15, 0.1, 0.05, 0.6), 5.0, true)
+	canvas.draw_polyline(ring, gold, 2.5, true)
+	draw_flag(canvas, c, s, Color(0.95, 0.95, 0.9), gold)
+
+
+## A flagpole rising from the middle of the tile with a pennant.
+static func draw_flag(canvas: CanvasItem, c: Vector2, s: float, flag_color: Color, pole_color: Color) -> void:
+	var foot := c + Vector2(0.06, 0.05) * s
+	var top := c + Vector2(0.06, -0.55) * s
+	canvas.draw_line(foot, top, Color(0.1, 0.08, 0.06), 3.5)
+	canvas.draw_line(foot, top, pole_color, 1.8)
+	var pennant := PackedVector2Array([top, top + Vector2(0.34, 0.1) * s, top + Vector2(0, 0.22) * s])
+	canvas.draw_colored_polygon(pennant, flag_color)
+	pennant.append(pennant[0])
+	canvas.draw_polyline(pennant, Color(0.1, 0.08, 0.06), 1.5, true)

@@ -22,13 +22,13 @@ var spawn_chance := 0.05
 var terrains: Array = []
 ## If above 0, deposits aren't scattered at random: they're placed only on
 ## tiles MORE than this many tiles from every hub, and more than
-## min_spacing from each other (see HexMap.place_remote_deposits()). Nor
+## min_spacing from each other (see MapGenerator.place_remote_deposits()). Nor
 ## does every hub get one nearby.
 var min_distance_from_hubs := 0
 var min_spacing := 0
 ## If above 0 (remote resources only), every hub must have a deposit within
 ## this many tiles; a map that can't manage it is thrown away (see
-## Game._new_world()).
+## MapGenerator.create_world()).
 var max_distance_from_hubs := 0
 
 # --- What it yields ---------------------------------------------------------

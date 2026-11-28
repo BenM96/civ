@@ -26,3 +26,36 @@ func get_invalid_reason(map: HexMap, h: Vector2i) -> String:
 
 func apply(map: HexMap, h: Vector2i, _owner_faction: int) -> void:
 	map.set_terrain(h, Terrain.Type.BRIDGE)
+
+
+## Wooden-decked span from the centre towards every passable neighbour, with
+## a girder underneath and rails along each side.
+func draw(canvas: CanvasItem, map: HexMap, h: Vector2i) -> void:
+	var s := map.hex_size
+	var c := Hex.to_pixel(h, s)
+	var ends: Array[Vector2] = []
+	for n in Hex.neighbors(h):
+		if map.is_passable(n):
+			ends.append(c + (Hex.to_pixel(n, s) - c) * 0.5)
+	var girder := Color(0.22, 0.22, 0.26)
+	var deck := Color(0.62, 0.45, 0.28)
+	var plank := Color(0.42, 0.29, 0.17)
+	var rail := Color(0.8, 0.82, 0.86)
+	canvas.draw_circle(c, 0.22 * s, girder)
+	for e in ends:
+		canvas.draw_line(c, e, girder, 0.42 * s)
+	canvas.draw_circle(c, 0.17 * s, deck)
+	for e in ends:
+		canvas.draw_line(c, e, deck, 0.32 * s)
+	for e in ends:
+		var dir := (e - c).normalized()
+		var side := dir.orthogonal() * 0.16 * s
+		var length := c.distance_to(e)
+		var step := 0.1 * s
+		var d := step
+		while d < length:
+			var p := c + dir * d
+			canvas.draw_line(p - side, p + side, plank, 1.0)
+			d += step
+		canvas.draw_line(c + side, e + side, rail, 2.0)
+		canvas.draw_line(c - side, e - side, rail, 2.0)

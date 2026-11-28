@@ -28,10 +28,6 @@ static var pending_load: Dictionary = {}
 ## Hubs are at least this many tiles in from the edge of the map (a hub in
 ## column 5 has 5 tiles between it and the edge).
 @export var min_edge_distance := 5
-## How many random layouts to try on each map before generating another.
-const HUB_LAYOUT_TRIES := 300
-## How many maps _new_world() tries before settling for one that breaks a rule.
-const WORLD_TRIES := 20
 ## Most seconds the battle replays wait for this turn's moves to play first.
 const MAX_MOVE_WAIT := 5.0
 
@@ -254,53 +250,17 @@ func _load_world(data: Dictionary) -> int:
 
 # --- World -----------------------------------------------------------------
 
-## Where each colony's hub goes, indexed by faction (player first).
-var _hub_spots: Array[Vector2i] = []
-
-
-## A fresh game: a new map with a hub for every colony, each with every kind
-## of resource nearby but none right next to it, and a control point. If a
-## hub is left without Electrum in reach (see
-## ResourceType.max_distance_from_hubs), starts again on a new random map -
-## up to WORLD_TRIES times; the last try (or a fixed seed) bends the rules
-## so every hub still gets one (see HexMap.place_remote_deposits()).
+## A fresh game: a new world (see MapGenerator.create_world()) with a
+## colony on each of its hub spots.
 func _new_world() -> void:
-	for attempt in WORLD_TRIES:
-		_generate_world()
-		map.clear_deposits_around(_hub_spots)
-		map.guarantee_deposits_near(_hub_spots, starting_deposit_radius)
-		var last_try := attempt == WORLD_TRIES - 1 or map.map_seed != 0
-		if map.place_remote_deposits(_hub_spots, last_try):  # Electrum, far from everyone.
-			break
-		if map.map_seed != 0:
-			break  # A fixed seed would only give the same map again.
-		push_warning("Map %d left a hub without Electrum in reach - trying another." % map.last_seed)
-	map.place_control_points(_hub_spots)
-	for faction in _hub_spots.size():
-		players.append(_create_player(faction, _hub_spots[faction]))
-
-
-## Generates maps until one has room for the player and every rival. If none
-## does, keeps the attempt that fitted the most.
-func _generate_world() -> void:
-	var best_seed := -1
-	var best_spots: Array[Vector2i] = []
-	for attempt in 20:
-		map.generate()
-		var spots := _pick_hub_spots(rival_count + 1)
-		if spots.size() == rival_count + 1:
-			_hub_spots = spots
-			return
-		if spots.size() > best_spots.size():
-			best_spots = spots
-			best_seed = map.last_seed
-	if best_seed == -1:
-		push_error("Couldn't find anywhere to put the player's hub.")
-		_hub_spots = [Hex.offset_to_axial(map.width >> 1, map.height >> 1)]
-		return
-	push_warning("Only found room for %d of %d rivals." % [best_spots.size() - 1, rival_count])
-	map.generate(best_seed)
-	_hub_spots = best_spots
+	var generator := MapGenerator.new(map)
+	generator.colony_count = rival_count + 1
+	generator.min_player_distance = min_player_distance
+	generator.min_edge_distance = min_edge_distance
+	generator.starting_deposit_radius = starting_deposit_radius
+	var spots := generator.create_world()
+	for faction in spots.size():
+		players.append(_create_player(faction, spots[faction]))
 
 
 ## A new player with id `faction` and its hub at `spot`, with the starting
@@ -322,84 +282,6 @@ func _create_player(faction: int, spot: Vector2i) -> Player:
 		new_player.add_unit(guard)
 		new_player.assign_mission(guard, QrfMission.new())
 	return new_player
-
-
-## Random hub spots for `count` players, indexed by faction, following the
-## rules: every hub is at least min_player_distance from every other and
-## min_edge_distance in from the map's edge, on open ground, and all on the
-## same landmass so everyone can walk to everyone else. Nobody gets a
-## special spot - the local player's is as random as the rest.
-##
-## Tries HUB_LAYOUT_TRIES random orders, each time placing hubs one by one on
-## the first spot far enough from those already placed. Returns fewer than
-## `count` spots if no layout fitted them all (the best one found). Random
-## but repeatable: the same map seed gives the same spots.
-func _pick_hub_spots(count: int) -> Array[Vector2i]:
-	var candidates := _hub_candidates()
-	var rng := RandomNumberGenerator.new()
-	rng.seed = map.last_seed + 7
-	var best: Array[Vector2i] = []
-	for attempt in HUB_LAYOUT_TRIES:
-		SeededRandom.shuffle(candidates, rng)
-		var placed: Array[Vector2i] = []
-		for h in candidates:
-			if placed.all(func(other: Vector2i) -> bool: return Hex.distance(h, other) >= min_player_distance):
-				placed.append(h)
-				if placed.size() == count:
-					return placed
-		if placed.size() > best.size():
-			best = placed
-	return best
-
-
-## Every tile a hub may stand on: passable, with at least 5 passable
-## neighbours (room to build out from), at least min_edge_distance from the
-## map's edge, and on the biggest landmass - which must cover at least a
-## quarter of the map. Empty if there's no such landmass.
-func _hub_candidates() -> Array[Vector2i]:
-	# Split the passable tiles into landmasses (tiles you can walk between).
-	var landmass := {}  # hex -> landmass number
-	var sizes: Array[int] = []
-	for start in map.tiles:
-		if landmass.has(start) or not map.is_passable(start):
-			continue
-		var number := sizes.size()
-		landmass[start] = number
-		var frontier: Array[Vector2i] = [start]
-		var size := 0
-		while not frontier.is_empty():
-			var h: Vector2i = frontier.pop_back()
-			size += 1
-			for n in Hex.neighbors(h):
-				if not landmass.has(n) and map.is_passable(n):
-					landmass[n] = number
-					frontier.append(n)
-		sizes.append(size)
-	var biggest := -1
-	for number in sizes.size():
-		if sizes[number] >= map.tiles.size() / 4 and (biggest < 0 or sizes[number] > sizes[biggest]):
-			biggest = number
-	var result: Array[Vector2i] = []
-	if biggest < 0:
-		return result
-	for h in map.tiles:
-		if landmass.get(h, -1) != biggest or _distance_from_edge(h) < min_edge_distance:
-			continue
-		var open := 0
-		for n in Hex.neighbors(h):
-			if map.is_passable(n):
-				open += 1
-		if open >= 5:
-			result.append(h)
-	result.sort()  # map.tiles order isn't guaranteed; keep picks repeatable.
-	return result
-
-
-## How many tiles lie between `h` and the nearest edge of the map (0 for a
-## tile on the edge).
-func _distance_from_edge(h: Vector2i) -> int:
-	var o := Hex.axial_to_offset(h)
-	return mini(mini(o.x, map.width - 1 - o.x), mini(o.y, map.height - 1 - o.y))
 
 
 # --- Turns -----------------------------------------------------------------
