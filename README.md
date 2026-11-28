@@ -67,8 +67,9 @@ rival's.
 - Infantry can **capture** another colony's command point (it then needs
   your belts to count) or **demolish** it, freeing the control point.
 - Nobody can walk through another colony's command point, FOB or hub
-  (allies' included): units route round them, though they can still stop on
-  one to capture or demolish it.
+  (allies' included): units route round them. They can stop on a command
+  point to capture or demolish it, but never on another colony's hub or FOB -
+  those are demolished from a tile next to them.
 
 ### Forward Operating Bases (FOBs)
 
@@ -104,8 +105,9 @@ demolish it from next to it (each demolish, 3 turns, takes 1 health) and each
 Bomber run takes 1; at 0 it's flattened to Rubble and any QRF units inside
 come out. A damaged FOB shows a health bar. Give a Builder **Repair FOB**
 (5 Titanium + 5 Sediment) to restore 1 health a trip; repeat it for more.
-Your own Infantry demolish your own FOB in one go. An enemy that walks onto
-the FOB itself fights the QRF units inside. **Recall** (Field) brings an
+Your own Infantry demolish your own FOB in one go. Enemy ground units can't
+stand on it (they go round); a Bomber that flies onto it fights the QRF
+units inside. **Recall** (Field) brings an
 FOB's QRF unit home.
 - Each linked command point also gives you **+1 initiative**. Initiative
   isn't stored - like biomass, it's worked out each turn from your linked

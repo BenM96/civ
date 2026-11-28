@@ -517,11 +517,23 @@ func get_world_rect() -> Rect2:
 	return rect.grow(hex_size)
 
 
+## Whether `faction`'s ground units may never stand on `h`: another colony's
+## hub or FOB (they go round, and work on it from next door).
+func is_closed_to(h: Vector2i, faction: int) -> bool:
+	var hub := get_player_at(h)
+	if hub != null:
+		return hub.id != faction
+	var tile := get_tile(h)
+	return tile != null and tile.structure == Structure.Type.FOB and tile.structure_owner != faction
+
+
 ## Returns the path from `from` to `to`, NOT including `from`.
 ## Empty if unreachable (or if from == to).
 ## `faction`: whose unit is moving. Other colonies' command points, FOBs and
-## hubs block it - it has to go round them - though it can still end its
-## move on one (`to`, e.g. to capture or demolish it) or set off from one.
+## hubs block it - it has to go round them. It can still end its move on a
+## command point (`to`, to capture it), but never on another colony's hub or
+## FOB (those are demolished from next door - see is_closed_to()). It can
+## always set off from where it is.
 func find_path(from: Vector2i, to: Vector2i, faction := Faction.NONE) -> Array[Vector2i]:
 	var result: Array[Vector2i] = []
 	if from == to or not _point_ids.has(from) or not _point_ids.has(to):
@@ -536,8 +548,10 @@ func find_path(from: Vector2i, to: Vector2i, faction := Faction.NONE) -> Array[V
 			if other != faction:
 				closed[players[other].hex] = true
 		for h: Vector2i in closed:
-			if h == from or h == to or not _point_ids.has(h):
+			if h == from or not _point_ids.has(h):
 				continue
+			if h == to and not is_closed_to(h, faction):
+				continue  # A command point, to capture.
 			var id: int = _point_ids[h]
 			if not _astar.is_point_disabled(id):
 				_astar.set_point_disabled(id, true)

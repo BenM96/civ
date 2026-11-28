@@ -686,8 +686,11 @@ func get_next_step_tick() -> int:
 	if engaged or _path.is_empty() or not is_in_world():
 		return -1
 	var tile := map.get_tile(_path[0])
-	if tile == null or not tile.is_passable():
-		_path.clear()  # Blocked; the mission re-plans next turn.
+	# Blocked - e.g. a bridge gone, or another colony's FOB built across the
+	# route since it was planned (we never walk through one): the mission
+	# re-plans next turn.
+	if tile == null or not tile.is_passable() or (player and map.is_closed_to(_path[0], player.id)):
+		_path.clear()
 		return -1
 	var cost := tile.get_move_cost()
 	if not _can_enter(cost, movement_left):
