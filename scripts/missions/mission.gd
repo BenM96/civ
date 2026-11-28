@@ -162,11 +162,12 @@ func work() -> void:
 	complete()
 
 
-## Whether the unit sets out (begin() / prepare()) after the rest of its
-## colony's units each turn - for missions that follow another unit's plans
-## (e.g. Escort).
-func sets_out_last() -> bool:
-	return false
+## When the unit sets out (begin() / prepare()) each turn, among its colony's
+## units: lowest first. Missions that follow another unit's plans go after
+## it: a Battle Group unit (1) follows its units, and escorts (2) follow
+## whoever they escort - which may be a Battle Group unit.
+func get_set_out_order() -> int:
+	return 0
 
 
 ## Which part of the movement phase the unit moves in (see Movement):

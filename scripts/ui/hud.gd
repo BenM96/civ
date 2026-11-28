@@ -4,7 +4,8 @@ extends CanvasLayer
 ##
 ## Layout:
 ##   - Top bar: turn, resources, hint/help, auto-end toggle, End Turn.
-##   - Bottom bar: a button per section (Central Hub, Mission Briefing, Field,
+##   - Bottom bar: a button per section (Central Hub, Mission Briefing,
+##     Battle Groups, Field,
 ##     Training, Buildings, Research).
 ##     Clicking one opens that section in a panel just above the bar;
 ##     clicking it again closes it.
@@ -33,6 +34,10 @@ signal recall_all_requested
 signal recall_requested(unit: Unit)
 ## The Central Hub panel's Regroup button (see Player.start_regroup()).
 signal regroup_requested
+## Asks to put a unit in the hub into battle group `number` (see BattleGroups).
+signal battle_group_join_requested(unit: Unit, number: int)
+## Asks to take a unit in the hub out of its battle group.
+signal battle_group_leave_requested(unit: Unit)
 ## A blockers-list entry (see set_blockers()) with a map location was clicked.
 signal location_requested(h: Vector2i)
 ## An event banner (see Notices) has just come on screen.
@@ -62,7 +67,7 @@ signal debug_resources_requested
 signal popup_closed
 
 ## The bottom-bar sections, in the order their buttons appear.
-enum Section { NONE, HUB, BRIEFING, FIELD, TRAINING, BUILDINGS, RESEARCH, FOB }
+enum Section { NONE, HUB, BRIEFING, FIELD, TRAINING, BUILDINGS, RESEARCH, FOB, GROUPS }
 
 const END_TURN_TEXT := "End Turn (Space)"
 const NEXT_TEXT := "Next (Space)"
@@ -160,6 +165,7 @@ func _ready() -> void:
 func _make_panels() -> void:
 	_panels[Section.HUB] = CentralHubPanel.new(self)
 	_panels[Section.BRIEFING] = MissionBriefingPanel.new(self)
+	_panels[Section.GROUPS] = BattleGroupsPanel.new(self)
 	_panels[Section.FIELD] = FieldPanel.new(self)
 	_panels[Section.TRAINING] = TrainingPanel.new(self)
 	_panels[Section.BUILDINGS] = BuildingsPanel.new(self)
@@ -657,7 +663,7 @@ func set_hint(text: String) -> void:
 ## A drag in the Central Hub (or an FOB) lights up rooms; redraw the panel
 ## when it ends to clear them (whether or not the unit was dropped anywhere).
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_DRAG_END and (_section == Section.HUB or _section == Section.FOB):
+	if what == NOTIFICATION_DRAG_END and (_section == Section.HUB or _section == Section.FOB or _section == Section.GROUPS):
 		refresh.call_deferred()
 
 

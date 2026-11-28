@@ -12,11 +12,12 @@ extends RefCounted
 ## each unit's allowed_missions.
 
 
-## Every mission, in the order Mission Briefing lists them.
+## Every mission, in the order Mission Briefing lists them. (A Battle Group
+## unit's own mission is never offered - no unit lists it as allowed.)
 static func all() -> Array[GDScript]:
 	return [MoveMission, EscortMission, SortieMission, InterceptMission, CarpetBombMission,
 		QrfMission, RegroupMission, CaptureMission, HarvestMission, BuildMission,
-		RepairMission, DemolishMission]
+		RepairMission, DemolishMission, BattleGroupMission]
 
 
 ## The mission script for order kind `kind`, or null if there's none.

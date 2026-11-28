@@ -144,7 +144,7 @@ static func _hex_less(a: Vector2i, b: Vector2i) -> bool:
 static func _sides_on(map: HexMap, hexes: Array[Vector2i], core: Array[Vector2i]) -> Dictionary:
 	var sides := {}
 	for u in map.get_units_in_world():
-		if not u.hex in hexes:
+		if not u.fights or not u.hex in hexes:
 			continue
 		if u.is_inside_fob() and not u.hex in core:
 			continue

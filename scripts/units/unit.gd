@@ -84,6 +84,10 @@ const SPECIALIST_COST := {ResourceDeposit.Type.ELECTRUM: 1}
 @export var allowed_missions: Array[String] = ["move"]
 ## Seconds the move animation spends on each tile.
 @export var move_anim_time := 0.18
+## Takes part in battles: starts them, can be shot, shoots back. False only
+## for the Battle Group unit (see BattleGroupUnit), which moves with its
+## units but never fights.
+var fights := true
 
 ## Permanent number identifying this unit in orders and saves; the same on
 ## every computer. Given out by the map when the unit joins (0 = not yet).
@@ -133,6 +137,11 @@ var cargo: Dictionary = {}
 ## builds. Anything left - the job was cancelled, failed or done by someone
 ## else - goes back into the hub when the unit gets home. Lost if it dies.
 var materials: Dictionary = {}
+## The id of the battle group this unit belongs to (its BattleGroupUnit), or
+## 0 for none. A unit in a group gets its orders from the group (see
+## BattleGroups): it never goes to Mission Briefing, and waits in the Battle
+## Groups room instead.
+var battle_group_id := 0
 ## Ran into enemy fighters this turn: can't move again until next turn.
 var engaged := false
 ## Took at least one step this turn (so it can't also work this turn).
@@ -320,7 +329,8 @@ func is_inside_fob() -> bool:
 
 
 ## At home in Mission Briefing - the player should give it something to do.
-## (Only units in Mission Briefing can be given orders.)
+## (Only units in Mission Briefing can be given orders. Units in a battle
+## group never are: the group's unit is, for all of them.)
 func needs_orders() -> bool:
 	return state == State.IN_HUB and room_id == MissionBriefingRoom.ID
 
@@ -381,6 +391,7 @@ func to_dict() -> Dictionary:
 		"rejoin_kind": rejoin_kind,
 		"rejoin_turns": rejoin_turns,
 		"rejoin_base": SaveGame.hex_to_data(rejoin_base) if rejoin_base != null else null,
+		"battle_group": battle_group_id,
 		"health": health,
 		"cargo": SaveGame.resources_to_data(cargo),
 		"materials": SaveGame.resources_to_data(materials),
@@ -402,6 +413,7 @@ func load_dict(data: Dictionary) -> void:
 	rejoin_kind = str(data["rejoin_kind"])
 	rejoin_turns = int(data["rejoin_turns"])
 	rejoin_base = SaveGame.hex_from_data(data["rejoin_base"]) if data.get("rejoin_base") != null else null
+	battle_group_id = int(data["battle_group"])
 	health = int(data["health"])
 	cargo = SaveGame.resources_from_data(data["cargo"])
 	materials = SaveGame.resources_from_data(data.get("materials", {}))  # Older saves lack it.
@@ -667,6 +679,18 @@ func set_destination(target: Vector2i) -> bool:
 	return true
 
 
+## Follows `other`'s planned route exactly, if they're on the same tile:
+## the same steps, so with the same movement they stay together (two routes
+## of the same length to the same place may differ). Otherwise plans its
+## own way to where `other` is going. Returns false if that's unreachable.
+func follow_route_of(other: Unit) -> bool:
+	var path := other.get_remaining_path()
+	if other.hex == hex:
+		_path = path
+		return true
+	return set_destination(path.back() if not path.is_empty() else other.hex)
+
+
 func has_destination() -> bool:
 	return not _path.is_empty()
 
@@ -742,6 +766,8 @@ func break_off() -> void:
 		abandoned.on_broken()  # e.g. QRF: back on duty once healed.
 		mission_failed.emit(self, abandoned, abandoned.fail_reason)
 		mission = null
+		if battle_group_id != 0:
+			player.battle_groups.on_member_dropped(self)  # The whole group may break.
 	if hex == player.hex:
 		_arrive_home()
 		return

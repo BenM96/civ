@@ -20,7 +20,11 @@ extends RefCounted
 ##       Builders join (see Player.start_builder_group()).
 ##       kind: "move", "harvest", "capture", "demolish", "repair", "qrf", "regroup", "sortie", "intercept", "carpet_bomb",
 ##       "escort:<unit id>" or "build:<buildable id>" (see MissionRegistry)
+##       Given to a Battle Group unit, it's the group's order (see
+##       BattleGroups.give_mission()); groups may repeat any order.
 ##   {"order": "start_regroup"}   Regroup button (see Player.start_regroup())
+##   {"order": "join_battle_group", "unit": id, "group": n}   (1-9, see BattleGroups)
+##   {"order": "leave_battle_group", "unit": id}
 ##   {"order": "cancel_mission", "unit": id}
 ##   {"order": "move_room", "unit": id, "room": room id, "turns": n}   (see Room)
 ##       turns: off duty in its quarters for that many turns, then back to
@@ -85,6 +89,16 @@ static func recall(unit: Unit) -> Dictionary:
 ## The Central Hub panel's Regroup button (see Player.start_regroup()).
 static func start_regroup() -> Dictionary:
 	return {"order": "start_regroup"}
+
+
+## Puts a unit in the hub into battle group `number` (1-9).
+static func join_battle_group(unit: Unit, number: int) -> Dictionary:
+	return {"order": "join_battle_group", "unit": unit.id, "group": number}
+
+
+## Takes a unit in the hub out of its battle group.
+static func leave_battle_group(unit: Unit) -> Dictionary:
+	return {"order": "leave_battle_group", "unit": unit.id}
 
 
 static func train(unit_type: String) -> Dictionary:
@@ -154,6 +168,9 @@ func submit(faction: int, order: Dictionary) -> String:
 			var reason := get_invalid_reason(player, unit, m)
 			if reason != "":
 				return reason
+			if unit is BattleGroupUnit:
+				return player.battle_groups.give_mission(unit as BattleGroupUnit, m.get_kind(),
+					_to_hex(order.get("target")), int(order.get("repeats", 1)))
 			if unit.unit_type != Unit.UnitType.CIVILIAN and not m is QrfMission and int(order.get("repeats", 1)) != 1:
 				return "military units can't repeat orders"
 			# QRF and Regroup are standing duties, never repeated: for QRF the
@@ -178,6 +195,9 @@ func submit(faction: int, order: Dictionary) -> String:
 			var unit := _own_unit(player, order)
 			if unit == null:
 				return "no such unit"
+			if unit.battle_group_id != 0:
+				return "%s goes with %s - call off the group's orders instead" % [
+					unit.display_name, player.battle_groups.get_group_of(unit).display_name]
 			return "" if player.cancel_mission(unit) else "it's out on its mission and can't be called back now"
 		"move_room":
 			var unit := _own_unit(player, order)
@@ -194,6 +214,16 @@ func submit(faction: int, order: Dictionary) -> String:
 			return player.recall_unit(unit)
 		"start_regroup":
 			return player.start_regroup()
+		"join_battle_group":
+			var unit := _own_unit(player, order)
+			if unit == null:
+				return "no such unit"
+			return player.battle_groups.join(unit, int(order.get("group", 0)))
+		"leave_battle_group":
+			var unit := _own_unit(player, order)
+			if unit == null:
+				return "no such unit"
+			return player.battle_groups.leave(unit)
 		"heal_order":
 			var unit := _own_unit(player, order)
 			if unit == null:
@@ -245,6 +275,12 @@ static func get_invalid_reason(player: Player, unit: Unit, m: Mission) -> String
 		return "%s must be in Mission Briefing to get orders" % unit.display_name
 	if not unit.can_take(m.get_kind()):
 		return "%s can't %s" % [unit.display_name, m.get_kind().get_slice(":", 0)]
+	if unit is BattleGroupUnit:
+		# Checked for each of its units that would do it.
+		m.unit = unit
+		var target: Variant = m.get_target_hex()
+		return player.battle_groups.get_mission_refusal(unit as BattleGroupUnit, m.get_kind(),
+			target if target != null else player.hex)
 	if m.get_kind().begins_with("build:"):
 		var locked := player.get_buildable_refusal(player.get_buildable(m.get_kind().trim_prefix("build:")))
 		if locked != "":

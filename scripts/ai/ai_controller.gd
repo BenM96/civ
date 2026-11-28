@@ -942,7 +942,7 @@ func _plan_sorties() -> void:
 		return
 	var targets: Array[Vector2i] = []
 	for u in map.get_units_in_world():
-		if u.player == null or player.is_ally(u.player) or map.get_player_at(u.hex) != null or u.is_inside_fob():
+		if u.player == null or not u.fights or player.is_ally(u.player) or map.get_player_at(u.hex) != null or u.is_inside_fob():
 			continue
 		if not u.hex in targets:
 			targets.append(u.hex)

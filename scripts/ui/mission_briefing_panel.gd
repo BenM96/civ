@@ -8,6 +8,8 @@ extends HudPanel
 ## duty in its Break Room, Barracks, Hangar or Garage, for the number of
 ## turns in the repeat dropdown) and, for an injured unit, Heal (to the Med
 ## Bay or Garage). Units in other rooms are in the Central Hub panel.
+## A battle group's star (BattleGroupUnit) gets its group's orders here, and
+## its Wait stands the group by in the Battle Groups room.
 
 ## Unit id -> the mission kind picked in its dropdown this session. Takes
 ## priority over the unit's last mission (once sent, they're the same).
@@ -43,10 +45,21 @@ func fill() -> void:
 		add_note("Nobody is waiting for orders.")
 	for unit in ready:
 		add(_make_ready_row(unit))
-	var elsewhere := player.get_garrison().size() - ready.size()
+	var grouped := 0
+	var elsewhere := 0
+	for u in player.get_garrison():
+		if u.needs_orders() or u is BattleGroupUnit:
+			continue
+		if u.battle_group_id != 0:
+			grouped += 1
+		else:
+			elsewhere += 1
 	if elsewhere > 0:
 		add_separator()
 		add_note("%d more unit(s) in other rooms of the hub.\nOpen Central Hub (H) and drag them here to give them orders." % elsewhere)
+	if grouped > 0:
+		add_separator()
+		add_note("%d unit(s) waiting for their battle group. A group's star comes here for orders once all of its units are home and healed (Battle Groups, G)." % grouped)
 
 
 ## Name, mission dropdown, repeat dropdown (civilians, or turns for Wait,
@@ -68,7 +81,8 @@ func _make_ready_row(unit: Unit) -> HBoxContainer:
 		var kind: String = picker.get_item_metadata(picker.selected)
 		var times: int = repeat.get_item_metadata(repeat.selected) if repeat.visible else 1
 		if kind == WAIT:
-			hud.room_move_requested.emit(u, player.get_quarters_for(u).id, maxi(times, 0))  # INF: until moved.
+			var wait_room := BattleGroupRoom.ID if u is BattleGroupUnit else player.get_quarters_for(u).id
+			hud.room_move_requested.emit(u, wait_room, maxi(times, 0))  # INF: until moved.
 		elif kind == HEAL:
 			hud.room_move_requested.emit(u, _healing_room(u).id, 0)
 		else:
@@ -171,6 +185,10 @@ func _mission_choices(unit: Unit) -> Array:
 			"Go to the %s to be healed (%d/%d HP). Comes back to Mission Briefing once fully healed." % [
 				healer.display_name, unit.health, unit.max_health],
 			refusal == "", "Can't yet: %s." % refusal])
+	if unit is BattleGroupUnit:
+		choices.append([WAIT, "Wait (stand by)",
+			"Stand the group by in the Battle Groups room for the number of turns picked in the next dropdown, then come back to Mission Briefing (INF: stay until you drag its star out). Groups standing by don't need orders, so idle turns can be skipped.",
+			true])
 	var quarters := player.get_quarters_for(unit)
 	if quarters:
 		choices.append([WAIT, "Wait (off duty)",

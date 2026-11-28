@@ -246,6 +246,7 @@ the start. The others show a padlock until you build their building.
 | Airlock | Units given a mission wait here to leave at the end of the turn. Drag one out to call its mission off. |
 | Med Bay | Heals injured infantry and civilians (see Healing). Only injured infantry and civilians are allowed in. |
 | Quick Reaction Force | Units on QRF duty (or Regroup) stand by here (see Missions). Drag a unit in to put it on QRF duty for 20 turns; drag one out to take it off. |
+| Battle Groups | Units in a battle group wait here for their group's orders, and each group's star waits here until all of its units are home and healed (see Battle groups). Drag a star here to keep its group standing by. |
 | Break Room | Off-duty civilian units (Miner, Builders). Civilians in training are shown here. |
 | Barracks | The same, for infantry. |
 | Hangar | The same, for air units. Aircraft back from any flight refit here for 10 turns (1 less per Flight Crew Quarters) and can't leave until they're done; refitting repairs them fully. Interceptors stand by here too (drag one out to take it off duty). |
@@ -260,6 +261,40 @@ in the next dropdown (1, 5, 10 or 20), after which it comes back to Mission
 Briefing by itself; INF keeps it there until you drag it out. An injured
 unit also gets a **Heal** order, which sends it to the Med Bay (or, for
 armour, the Garage) - greyed out, saying why, if that isn't built yet.
+
+### Battle groups
+
+The **Battle Groups** panel (G) puts ground military units (infantry and
+armour) into up to 9 groups that get their orders together. Drag a unit from
+the list of units in the hub onto a group, or back onto the list to take it
+out. Units can only change group while they're in the hub and their group
+is at home with no orders. Joining calls off whatever the unit was about to
+do (refunded).
+
+Each group is shown on the map by a gold **star** with its number. The star
+is a unit of its own: it can't be trained, eats nothing, and appears with
+the group's first unit and goes with its last.
+
+- **Orders.** Units in a group never go to Mission Briefing: they wait in
+  the Battle Groups room. Once every unit in the group is home and fully
+  healed, the star goes to Mission Briefing and gets the group's order. It
+  can take any mission one of its units can do. Every unit that can do it
+  gets that mission, and the rest escort the star. The order can repeat,
+  like a civilian's. **Wait (stand by)** keeps the group in the Battle
+  Groups room for the chosen number of turns (INF: until you drag the star
+  back to Mission Briefing).
+- **Out on the map**, the star moves in step with its units and never
+  fights. It's never in a battle and can't be shot. On **QRF** duty the
+  star picks which intruder to go after and the whole group goes together.
+- **Breaking.** If every unit doing the group's mission breaks or dies,
+  the group breaks too: the star goes straight home, its escorts follow, and
+  the group regroups. If every unit in the group dies, the star goes.
+- **Coming home**, the group regroups: the star waits until all of its units
+  are home and healed before it comes back to Mission Briefing (or takes up
+  its repeat order). On QRF duty, a unit that's healed rejoins the group's
+  QRF straight away.
+- **Regroup** and **RTB** treat a group as one unit. Drag a star from the
+  Airlock (or the QRF room) to Mission Briefing to call off its group's order.
 
 ### Healing
 
@@ -536,7 +571,7 @@ chasms.
 | Mouse wheel | Zoom |
 | Left click | Select a target; click your hub to open it |
 | Right click / Esc | Cancel targeting |
-| H / M / F / T / B / R | Central Hub, Mission Briefing, In the Field, Training, Buildings, Research panels |
+| H / M / G / F / T / B / R | Central Hub, Mission Briefing, Battle Groups, In the Field, Training, Buildings, Research panels |
 | E | Show or hide the event log (also the log button at the right end of the bottom bar) |
 | Drag a unit card | Move a unit between the hub's rooms (Central Hub panel) |
 | Space | End turn (or Next) |

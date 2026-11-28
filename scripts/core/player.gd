@@ -109,6 +109,9 @@ var rooms: Array[Room] = Room.create_all()
 var units: Array[Unit] = []
 ## Stockpiled resources: ResourceDeposit.Type -> int.
 var inventory: Dictionary = {}
+## The colony's battle groups (see BattleGroups). Their stars and units are
+## in `units` like any other; this holds the rules.
+var battle_groups: BattleGroups
 ## Units this hub knows how to train.
 var blueprints: Array[UnitBlueprint] = []
 ## Only the first order progresses; the rest wait their turn.
@@ -148,6 +151,7 @@ var _units_ever_had: Dictionary = {}
 
 
 func _init() -> void:
+	battle_groups = BattleGroups.new(self)
 	# Units this hub can train. Their costs, training times and upkeep are
 	# set in each unit's own script (scripts/units/<type>/).
 	for unit_script in [
@@ -490,6 +494,8 @@ func remove_unit(unit: Unit) -> void:
 	unit.mission_failed.disconnect(_on_unit_mission_failed)
 	unit.returned_to_hub.disconnect(_on_unit_returned)
 	unit.die()
+	if unit.battle_group_id != 0:
+		battle_groups.on_member_dropped(unit)  # Its group may break, or go.
 	units_changed.emit()
 	queue_redraw()
 
@@ -534,6 +540,8 @@ func get_units_in_room(room_id: String) -> Array[Unit]:
 ## Where an off-duty `unit` waits: the Break Room, Barracks, Hangar or Garage
 ## for its type. Null if the hub has none for it (or it isn't built yet).
 func get_quarters_for(unit: Unit) -> Room:
+	if unit is BattleGroupUnit:
+		return null  # Stands by in the Battle Groups room instead.
 	for room in rooms:
 		if room is QuartersRoom and room.get_refusal(unit) == "" and is_room_open(room):
 			return room
@@ -594,6 +602,11 @@ func get_room_move_refusal(unit: Unit, room_id: String) -> String:
 		return "%s isn't in the hub" % unit.display_name
 	if unit.room_id == room_id:
 		return "%s is already in the %s" % [unit.display_name, room.display_name]
+	if unit.battle_group_id != 0:
+		return "%s is in %s - its group decides where it goes (take it out in the Battle Groups panel, G)" % [
+			unit.display_name, battle_groups.get_group_of(unit).display_name]
+	if unit is BattleGroupUnit and room_id != MissionBriefingRoom.ID and room_id != BattleGroupRoom.ID:
+		return "a battle group's star only goes to Mission Briefing or the Battle Groups room"
 	if unit.mission and not unit.can_cancel_mission():
 		return "%s can't be called off its mission right now" % unit.display_name
 	var current := get_room(unit.room_id)
@@ -623,6 +636,17 @@ func move_unit_to_room(unit: Unit, room_id: String, wait_turns := 0) -> String:
 		unit_event.emit("%s's mission was called off (%s)" % [unit.display_name, called_off])
 	if room_id == QrfRoom.ID:
 		return "" if assign_mission(unit, QrfMission.new(QrfMission.DRAG_TURNS)) else "%s can't join the QRF right now" % unit.display_name
+	if unit is BattleGroupUnit:
+		# Standing by in the Battle Groups room, or back to Mission Briefing
+		# (once its units are home and healed).
+		var group := unit as BattleGroupUnit
+		group.standing_by = room_id == BattleGroupRoom.ID
+		battle_groups.update_group(group)
+		group.wait_turns_left = wait_turns if group.standing_by else 0
+		if group.standing_by:
+			unit_event.emit("%s is standing by%s" % [group.display_name,
+				" for %d turn(s)" % wait_turns if wait_turns > 0 else ""])
+		return ""
 	unit.set_room(room_id)
 	if wait_turns > 0 and get_room(room_id) is QuartersRoom:
 		unit.wait_turns_left = wait_turns
@@ -633,13 +657,22 @@ func move_unit_to_room(unit: Unit, room_id: String, wait_turns := 0) -> String:
 
 
 ## The room a unit coming home goes to: the room that heals it (the Med Bay
-## or the Garage) if it's hurt and the hub has one, otherwise Mission
-## Briefing.
+## or the Garage) if it's hurt and the hub has one, otherwise where it waits
+## for orders (get_ready_room()).
 func _room_for_returning(unit: Unit) -> String:
 	if unit.is_injured():
 		var healer := get_healing_room_for(unit)
 		if healer:
 			return healer.id
+	return get_ready_room(unit)
+
+
+## Where `unit` waits for its next orders at home: Mission Briefing - or the
+## Battle Groups room for a unit in a battle group, and for a group's star
+## until its units are all home (see BattleGroups.update_group()).
+func get_ready_room(unit: Unit) -> String:
+	if unit.battle_group_id != 0 or unit is BattleGroupUnit:
+		return BattleGroupRoom.ID
 	return MissionBriefingRoom.ID
 
 
@@ -671,6 +704,7 @@ func assign_mission(unit: Unit, mission: Mission) -> bool:
 
 ## Withdraws an order from a unit that hasn't left yet (or is back at the hub
 ## waiting), putting the materials it was given back in the stockpile.
+## Calling off a battle group's star calls off its units' orders too.
 func cancel_mission(unit: Unit) -> bool:
 	if unit.player != self:
 		return false
@@ -678,6 +712,9 @@ func cancel_mission(unit: Unit) -> bool:
 		return false
 	_change_resources(unit.take_materials(), 1)
 	unit.set_room(_room_for_returning(unit))
+	if unit is BattleGroupUnit:
+		battle_groups.cancel(unit as BattleGroupUnit)
+		battle_groups.update_group(unit as BattleGroupUnit)
 	return true
 
 
@@ -1165,17 +1202,17 @@ func _process_extractors() -> void:
 
 ## "Set out" step: deployed units leave, units out in the world get ready.
 func start_units_turn() -> void:
-	# Units following others (escorts) go last, so they see this turn's plans.
-	var last: Array[Unit] = []
+	# Units following others (Battle Group units, then escorts) go after
+	# them, so they see this turn's plans (see Mission.get_set_out_order()).
+	var by_order: Array = [[], [], []]
 	for unit in units.duplicate():
 		if unit.state == Unit.State.IN_HUB:
 			continue
-		if unit.mission and unit.mission.sets_out_last():
-			last.append(unit)
-		else:
+		var order: int = unit.mission.get_set_out_order() if unit.mission else 0
+		by_order[clampi(order, 0, by_order.size() - 1)].append(unit)
+	for group: Array in by_order:
+		for unit: Unit in group:
 			unit.start_turn()
-	for unit in last:
-		unit.start_turn()
 
 
 ## "Work" step: units at their work sites build, harvest or demolish.
@@ -1204,6 +1241,7 @@ func run_hub() -> void:
 		room.process_turn(self)
 	_heal_at_fobs()
 	check_regroup()
+	battle_groups.update()
 	repeat_orders()
 
 
@@ -1259,6 +1297,10 @@ func _join_builder_group() -> void:
 func recall_unit(u: Unit) -> String:
 	if u.flies:
 		return "aircraft come home by themselves"
+	if u is BattleGroupUnit and u.state == Unit.State.ON_MISSION and not u.is_in_hub():
+		battle_groups.recall(u as BattleGroupUnit)
+		unit_event.emit("%s and its units were recalled to the hub" % u.display_name)
+		return ""
 	if u.state == Unit.State.RETURNING and not u.is_in_hub():
 		if not u.will_go_out_again():
 			return "it's already heading home"
@@ -1326,6 +1368,17 @@ func start_regroup() -> String:
 		elif u.state == Unit.State.ON_MISSION:
 			u.recall()
 			recalled += 1
+	# Battle groups come home as a whole (a group on QRF carries on, like
+	# its units).
+	for group in battle_groups.get_all():
+		group.standing_by = false
+		if group.mission == null or group.mission is QrfMission:
+			continue
+		group.repeats_left = 0
+		if group.can_cancel_mission():
+			cancel_mission(group)
+		elif group.state == Unit.State.ON_MISSION:
+			group.recall()
 	unit_event.emit("Regroup: the whole army is coming home to stand by until every unit is home and healed%s" % (
 		" (%d recalled)" % recalled if recalled > 0 else ""))
 	_join_regroup()
@@ -1394,9 +1447,16 @@ func check_regroup() -> void:
 				continue
 			cancel_mission(u)
 		u.repeats_left = 0
-		u.set_room(MissionBriefingRoom.ID)
+		u.set_room(get_ready_room(u))
 		ready += 1
-	unit_event.emit("Regroup complete: %d unit(s) home, healed and ready in Mission Briefing" % ready)
+	# Groups on QRF standby are stood down too; their stars go to Mission
+	# Briefing for the group's orders (see BattleGroups.update_group()).
+	for group in battle_groups.get_all():
+		if group.mission and group.can_cancel_mission():
+			cancel_mission(group)
+		group.repeats_left = 0
+		battle_groups.update_group(group)
+	unit_event.emit("Regroup complete: %d unit(s) home, healed and ready for orders" % ready)
 
 
 ## While the Regroup button is on, puts every military unit waiting in
@@ -1451,6 +1511,9 @@ func repeat_orders() -> void:
 	for u in units:
 		if u.repeats_left == 0 or not u.needs_orders():
 			continue
+		if u is BattleGroupUnit:
+			_repeat_group_order(u as BattleGroupUnit)
+			continue
 		var m := MissionRegistry.create(self, u.last_mission_kind, u.repeat_target)
 		if m != null and m.is_valid_for(u) and not can_afford(m.get_cost()):
 			continue  # Waits until it can afford it.
@@ -1464,6 +1527,23 @@ func repeat_orders() -> void:
 			continue
 		u.repeats_left = more - 1 if more > 0 else more
 	_join_builder_group()
+
+
+## A battle group back in Mission Briefing with repeats left takes its last
+## order again (see repeat_orders()).
+func _repeat_group_order(group: BattleGroupUnit) -> void:
+	var kind := group.last_mission_kind.trim_prefix("battle_group:")
+	var reason := battle_groups.get_mission_refusal(group, kind, group.repeat_target)
+	if reason.begins_with("need "):
+		return  # Waits until it can afford it.
+	var more := group.repeats_left
+	if reason == "":
+		reason = battle_groups.give_mission(group, kind, group.repeat_target, 1)
+	if reason != "":
+		group.repeats_left = 0
+		unit_event.emit("%s stopped repeating its order: %s" % [group.display_name, reason])
+		return
+	group.repeats_left = more - 1 if more > 0 else more
 
 
 ## "Starvation" step: if biomass production is below zero, one unit starves
@@ -1480,6 +1560,8 @@ func starve(rng: RandomNumberGenerator) -> Dictionary:
 	var others: Array[Unit] = []
 	var civilians: Array[Unit] = []
 	for u in units:
+		if u is BattleGroupUnit:
+			continue  # Eats nothing.
 		if u is Builder or u is Miner:
 			civilians.append(u)
 		else:
@@ -1620,7 +1702,9 @@ func load_dict(data: Dictionary) -> void:
 		order.turns_left = int(entry[1])
 		training_queue.append(order)
 	for unit_data: Dictionary in data["units"]:
-		var unit := get_blueprint(unit_data["type"]).create_unit()
+		# Battle Group units are never trained, so have no blueprint.
+		var unit: Unit = BattleGroupUnit.new() if unit_data["type"] == BattleGroupUnit.NAME \
+			else get_blueprint(unit_data["type"]).create_unit()
 		unit.id = int(unit_data["id"])
 		unit.display_name = unit_data["name"]
 		add_unit(unit)

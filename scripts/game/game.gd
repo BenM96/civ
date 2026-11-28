@@ -144,6 +144,16 @@ func _ready() -> void:
 		if reason != "":
 			hud.log_event("Can't regroup: %s" % reason)
 		hud.refresh())
+	hud.battle_group_join_requested.connect(func(unit: Unit, number: int) -> void:
+		var reason := _submit(Orders.join_battle_group(unit, number))
+		if reason != "":
+			hud.log_event("Can't put %s in Battle Group %d: %s" % [unit.display_name, number, reason])
+		hud.refresh())
+	hud.battle_group_leave_requested.connect(func(unit: Unit) -> void:
+		var reason := _submit(Orders.leave_battle_group(unit))
+		if reason != "":
+			hud.log_event("Can't take %s out of its battle group: %s" % [unit.display_name, reason])
+		hud.refresh())
 	hud.auto_end_toggled.connect(turns.set_auto_skip)
 	hud.train_requested.connect(func(bp: UnitBlueprint) -> void:
 		_submit(Orders.train(bp.unit_name)))

@@ -6,7 +6,7 @@ extends Mission
 ##
 ## Each turn the escort heads for wherever the escortee is going this turn
 ## (the end of its path, or where it stands). Escorts set out after every
-## other unit (see sets_out_last()), so they see the escortee's fresh route;
+## other unit (see get_set_out_order()), so they see the escortee's fresh route;
 ## with the same speed and the same start they walk in step, tile by tile,
 ## and fight alongside it. While the escortee is still at home the escort
 ## waits at the hub (and can be called off).
@@ -110,6 +110,8 @@ func get_invalid_reason(u: Unit) -> String:
 		return "%s has already left the hub" % e.display_name
 	if e.mission is EscortMission:
 		return "can't escort an escort"
+	if e.battle_group_id != 0:
+		return "%s moves with its battle group" % e.display_name
 	if e.flies:
 		return "can't escort an aircraft"
 	if e.mission and e.mission.get_move_phase() != MovePhase.NORMAL:
@@ -117,10 +119,10 @@ func get_invalid_reason(u: Unit) -> String:
 	return ""
 
 
-## Sets out after the colony's other units, so the escortee has planned its
-## route this turn before we copy it.
-func sets_out_last() -> bool:
-	return true
+## Sets out after the colony's other units (Battle Group units included), so
+## the escortee has planned its route this turn before we copy it.
+func get_set_out_order() -> int:
+	return 2
 
 
 ## Whenever the escort is back at the hub (waiting for the escortee to set
@@ -157,7 +159,7 @@ func _follow() -> void:
 		phase = Phase.WORKING
 	else:
 		phase = Phase.TRAVELLING
-		unit.set_destination(_destination)  # If unreachable, try again next turn.
+		unit.follow_route_of(e)  # If unreachable, try again next turn.
 
 
 func on_arrived() -> void:

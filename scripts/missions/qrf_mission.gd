@@ -203,14 +203,25 @@ func on_arrived() -> void:
 ## Called by Movement once every other unit has finished moving: heads for
 ## the nearest enemy on one of our structures, or back to its base (the hub
 ## or its FOB) if there are none.
+## In a battle group on QRF duty, its units go wherever the group's star
+## chose (it reacts first - see Movement), so the group moves as one.
 func react() -> void:
 	if unit.engaged:
 		return  # Already fighting: stays put this turn.
-	_chasing = _nearest_intruder()
+	var group := unit.player.battle_groups.get_group_of(unit)
+	if group and group.mission is QrfMission:
+		_chasing = (group.mission as QrfMission).get_chasing()
+	else:
+		_chasing = _nearest_intruder()
 	if _chasing != null:
 		unit.set_destination(_chasing)
 	else:
 		unit.set_destination(base_hex())
+
+
+## The enemy-held tile it's heading for this turn, or null.
+func get_chasing() -> Variant:
+	return _chasing
 
 
 ## The tile of the nearest enemy unit (by walking cost) standing on one of
@@ -220,7 +231,7 @@ func _nearest_intruder() -> Variant:
 	var best: Variant = null
 	var best_cost := 1 << 30
 	for enemy in map.get_units_in_world():
-		if unit.player.is_ally(enemy.player):  # Ours, or an ally's.
+		if unit.player.is_ally(enemy.player) or not enemy.fights:  # Ours, an ally's, or a Battle Group unit.
 			continue
 		var tile := map.get_tile(enemy.hex)
 		var on_ours := tile != null and tile.structure != Structure.Type.NONE and tile.structure_owner == unit.player.id

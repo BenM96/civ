@@ -103,8 +103,13 @@ static func _move_units(map: HexMap) -> Array:
 	var normal_delay := _anim_end(interceptors, intercept_delay)
 	_run_ticks(map, normal, outbreaks, battle_hexes)
 	var late_delay := _anim_end(normal, normal_delay)
+	# Battle groups' stars pick first: their units go where they chose.
 	for u in late:
-		u.mission.react()
+		if u is BattleGroupUnit:
+			u.mission.react()
+	for u in late:
+		if not u is BattleGroupUnit:
+			u.mission.react()
 	_run_ticks(map, late, outbreaks, battle_hexes)
 	for u in air:
 		u.play_movement()  # Aircraft are shown first.
@@ -243,6 +248,8 @@ static func _find_crossings(map: HexMap, movers: Array[Unit]) -> Array:
 	# (from, to) -> {faction -> true} of the units stepping that way.
 	var crossing := {}
 	for u in movers:
+		if not u.fights:
+			continue
 		var key := _edge(u.hex, u.get_next_step_hex())
 		if not crossing.has(key):
 			crossing[key] = {}
@@ -276,6 +283,8 @@ static func _find_meetings(map: HexMap) -> Array[Vector2i]:
 	# hex -> {faction -> true}
 	var factions_at := {}
 	for u in map.get_units_in_world():
+		if not u.fights:
+			continue  # A Battle Group unit never starts a battle.
 		if not factions_at.has(u.hex):
 			factions_at[u.hex] = {}
 		factions_at[u.hex][u.player.id] = true
