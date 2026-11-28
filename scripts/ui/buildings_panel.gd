@@ -56,7 +56,7 @@ func fill() -> void:
 			row.add_child(label)
 			var index := i
 			var cancel := UiStyle.make_button("Cancel", func() -> void: hud.cancel_building_requested.emit(index))
-			cancel.tooltip_text = "Call it off and get back %s." % ResourceDeposit.format_cost(type.cost)
+			cancel.tooltip_text = "Call it off and get back %s." % Cost.format(type.cost)
 			row.add_child(cancel)
 			add(row)
 
@@ -119,7 +119,7 @@ func _make_build_row(type: Building) -> HBoxContainer:
 	text.add_child(about)
 
 	var reason := player.get_building_refusal(type.id)
-	var button := UiStyle.make_button("Build\n%s" % ResourceDeposit.format_cost(type.cost),
+	var button := UiStyle.make_button("Build\n%s" % Cost.format(type.cost),
 		func() -> void: hud.build_building_requested.emit(type.id))
 	button.custom_minimum_size.x = 160
 	button.add_theme_font_size_override("font_size", 13)

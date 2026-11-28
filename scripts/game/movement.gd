@@ -186,7 +186,7 @@ static func _intruder_hexes(map: HexMap, colony: Player, aircraft: Array[Unit]) 
 	hexes.sort_custom(func(a: Vector2i, b: Vector2i) -> bool:
 		var da := Hex.distance(a, colony.hex)
 		var db := Hex.distance(b, colony.hex)
-		return da < db or (da == db and _hex_less(a, b)))
+		return da < db or (da == db and Hex.less(a, b)))
 	return hexes
 
 
@@ -319,9 +319,9 @@ static func _merge(outbreaks: Array) -> Array:
 	var battles: Array = []
 	for r in groups:
 		var hexes: Array = groups[r]
-		hexes.sort_custom(_hex_less)
+		hexes.sort_custom(Hex.less)
 		battles.append(hexes)
-	battles.sort_custom(func(a: Array, b: Array) -> bool: return _hex_less(a[0], b[0]))
+	battles.sort_custom(func(a: Array, b: Array) -> bool: return Hex.less(a[0], b[0]))
 	var result := []
 	for hexes: Array in battles:
 		var data := []
@@ -335,10 +335,6 @@ static func _root(parent: Dictionary, h: Vector2i) -> Vector2i:
 	while parent[h] != h:
 		h = parent[h]
 	return h
-
-
-static func _hex_less(a: Vector2i, b: Vector2i) -> bool:
-	return a.x < b.x or (a.x == b.x and a.y < b.y)
 
 
 static func _edge(from: Vector2i, to: Vector2i) -> Vector4i:

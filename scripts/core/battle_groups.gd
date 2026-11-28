@@ -252,7 +252,7 @@ func get_mission_refusal(group: BattleGroupUnit, kind: String, target: Vector2i)
 	if main == 0:
 		return "none of %s's units can do that" % group.display_name
 	if not player.can_afford(total):
-		return "need %s" % ResourceDeposit.format_cost(total)
+		return "need %s" % Cost.format(total)
 	return ""
 
 

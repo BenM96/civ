@@ -32,7 +32,7 @@ func fill() -> void:
 		return
 	add(_make_fob_health_row())
 	if player.get_fob_health(fob) < Player.FOB_MAX_HEALTH:
-		add_note("Damaged: give a Builder Repair FOB (%s each) to restore 1 health." % ResourceDeposit.format_cost(FobRepairBuildable.COST))
+		add_note("Damaged: give a Builder Repair FOB (%s each) to restore 1 health." % Cost.format(FobRepairBuildable.COST))
 	if player.is_supply_connected(fob):
 		add_note("Linked to the hub by belts: QRF units can be based here.")
 	else:
@@ -173,7 +173,7 @@ func _can_drop_fob(_at: Vector2, data: Variant, onto: Unit) -> bool:
 	if index < 0:
 		_set_drag_hint("Drop on another injured unit here to reorder healing", false)
 		return false
-	_set_drag_hint("Move to %s in the healing queue (%s's place)" % [_ordinal(index + 1), onto.display_name], true)
+	_set_drag_hint("Move to %s in the healing queue (%s's place)" % [Words.ordinal(index + 1), onto.display_name], true)
 	return true
 
 

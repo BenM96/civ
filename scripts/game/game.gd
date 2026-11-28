@@ -110,7 +110,7 @@ func _ready() -> void:
 		if player.is_ai and not player.collapsed:
 			ais.append(AiController.new(player, map, orders))
 	_setup_turns(start_turn)
-	turns.win_goal_reached_already = bool(save.get("gold_goal_reached", false))
+	turns.win_goal_reached_already = bool(save.get("win_goal_reached", false))  # A new game has no save.
 	UnitStackLayout.arrange(map)
 
 	for player in players:
@@ -241,13 +241,10 @@ func load_game() -> void:
 ## Rebuilds a saved game. Returns the turn it was saved on.
 func _load_world(data: Dictionary) -> int:
 	map.load_dict(data["map"])
-	# Older saves listed the human players separately and called players
-	# "colonies".
-	var humans: Array = data.get("human_factions", [Faction.PLAYER])
-	for player_data: Dictionary in data.get("players", data.get("colonies", [])):
+	for player_data: Dictionary in data["players"]:
 		var player := Player.new()
-		player.id = int(player_data.get("id", player_data.get("faction")))
-		player.is_ai = bool(player_data.get("is_ai", not humans.any(func(f: Variant) -> bool: return int(f) == player.id)))
+		player.id = int(player_data["id"])
+		player.is_ai = bool(player_data["is_ai"])
 		players_root.add_child(player)
 		player.place(map, SaveGame.hex_from_data(player_data["hex"]))
 		player.load_dict(player_data)
@@ -343,12 +340,7 @@ func _pick_hub_spots(count: int) -> Array[Vector2i]:
 	rng.seed = map.last_seed + 7
 	var best: Array[Vector2i] = []
 	for attempt in HUB_LAYOUT_TRIES:
-		# Fisher-Yates with our own rng (Array.shuffle() would use the global one).
-		for i in range(candidates.size() - 1, 0, -1):
-			var j := rng.randi_range(0, i)
-			var swap := candidates[i]
-			candidates[i] = candidates[j]
-			candidates[j] = swap
+		SeededRandom.shuffle(candidates, rng)
 		var placed: Array[Vector2i] = []
 		for h in candidates:
 			if placed.all(func(other: Vector2i) -> bool: return Hex.distance(h, other) >= min_player_distance):
@@ -937,13 +929,13 @@ func _update_hover_info() -> void:
 			if line:
 				# Line jobs: everything to build and what it all costs.
 				var total := line.get_total_cost(local_player, map, local_player.hex)
-				label = ResourceDeposit.format_cost(total)
+				label = Cost.format(total)
 				info += "\nRoute: %d tiles. To build:" % path.size()
 				for job in line.get_job_counts(local_player, map, local_player.hex):
 					var b: Buildable = job[0]
 					var n: int = job[1]
 					info += "\n  %d %s%s - %s" % [n, b.display_name, "" if n == 1 else "s",
-						ResourceDeposit.format_cost(job[2])]
+						Cost.format(job[2])]
 				info += "\nTotal %s, paid job by job" % label
 			else:
 				var trip_turns := unit.estimate_turns(path)
@@ -953,7 +945,7 @@ func _update_hover_info() -> void:
 					label += " + %d working" % work
 				info += "\nRoute: %d tiles, ~%s (then returns home)" % [path.size(), label]
 			if not line and not mission.get_cost().is_empty():
-				info += "\nCost: %s" % ResourceDeposit.format_cost(mission.get_cost())
+				info += "\nCost: %s" % Cost.format(mission.get_cost())
 		else:
 			preview.append(_hover_hex)
 			label = reason.left(1).to_upper() + reason.substr(1)

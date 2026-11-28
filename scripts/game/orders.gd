@@ -247,7 +247,7 @@ func submit(faction: int, order: Dictionary) -> String:
 				return needs
 			var cost := player.get_training_cost(bp)
 			if not player.can_afford(cost):
-				return "need %s" % ResourceDeposit.format_cost(cost)
+				return "need %s" % Cost.format(cost)
 			return "" if player.queue_training(bp) else "can't train that"
 		"cancel_training":
 			return "" if player.cancel_training(int(order.get("index", -1))) else "nothing to cancel"
@@ -289,7 +289,7 @@ static func get_invalid_reason(player: Player, unit: Unit, m: Mission) -> String
 	if reason != "":
 		return reason
 	if not player.can_afford(m.get_cost()):
-		return "need %s" % ResourceDeposit.format_cost(m.get_cost())
+		return "need %s" % Cost.format(m.get_cost())
 	return ""
 
 

@@ -163,12 +163,7 @@ func _init() -> void:
 			Apc, TankDestroyer, Tank, AntiAircraftGun,
 			Chopper, Fighter, FighterBomber, Bomber]:
 		blueprints.append(UnitBlueprint.new(unit_script))
-	buildables.append(FoundationBuildable.new())
-	buildables.append(BridgeBuildable.new())
-	buildables.append(ExtractorBuildable.new())
-	buildables.append(ConveyorBuildable.new())
-	buildables.append(CommandPointBuildable.new())
-	buildables.append(FobBuildable.new())
+	buildables = Buildable.create_all()
 
 
 ## "Your colony" for the player at this computer, otherwise e.g. "Pink colony".
@@ -237,7 +232,7 @@ func get_building_refusal(building_id: String) -> String:
 	if type.requires != "" and count_buildings(type.requires) == 0:
 		return "needs a %s first" % Building.get_name_for(type.requires)
 	if not can_afford(type.cost):
-		return "need %s" % ResourceDeposit.format_cost(type.cost)
+		return "need %s" % Cost.format(type.cost)
 	return ""
 
 
@@ -250,7 +245,7 @@ func order_building(building_id: String) -> String:
 	var type := get_building_type(building_id)
 	_change_resources(type.cost, -1)
 	building_queue.append(building_id)
-	unit_event.emit("Started building a %s (%s) - ready at the end of the turn" % [type.display_name, ResourceDeposit.format_cost(type.cost)])
+	unit_event.emit("Started building a %s (%s) - ready at the end of the turn" % [type.display_name, Cost.format(type.cost)])
 	buildings_changed.emit()
 	return ""
 
@@ -262,7 +257,7 @@ func cancel_building(index: int) -> bool:
 	var type := get_building_type(building_queue[index])
 	building_queue.remove_at(index)
 	_change_resources(type.cost, 1)
-	unit_event.emit("Cancelled the %s (refunded %s)" % [type.display_name, ResourceDeposit.format_cost(type.cost)])
+	unit_event.emit("Cancelled the %s (refunded %s)" % [type.display_name, Cost.format(type.cost)])
 	buildings_changed.emit()
 	return true
 
@@ -409,7 +404,7 @@ func get_research_refusal(tech_id: String) -> String:
 		return "needs the %s tech" % TechList.get_tech(tech.requires).display_name
 	var cost := get_research_cost(tech_id)
 	if not can_afford(cost):
-		return "need %s" % ResourceDeposit.format_cost(cost)
+		return "need %s" % Cost.format(cost)
 	return ""
 
 
@@ -428,7 +423,7 @@ func research_tech(tech_id: String) -> String:
 	_change_resources(cost, -1)
 	research_queue.append(tech_id)
 	unit_event.emit("Started researching %s (%s) - done at the end of the turn" % [
-		TechList.get_tech(tech_id).display_name, ResourceDeposit.format_cost(cost)])
+		TechList.get_tech(tech_id).display_name, Cost.format(cost)])
 	research_changed.emit()
 	return ""
 
@@ -441,7 +436,7 @@ func cancel_research(tech_id: String) -> bool:
 	var cost := get_research_cost(tech_id)
 	_change_resources(cost, 1)
 	unit_event.emit("Cancelled researching %s (refunded %s)" % [
-		TechList.get_tech(tech_id).display_name, ResourceDeposit.format_cost(cost)])
+		TechList.get_tech(tech_id).display_name, Cost.format(cost)])
 	research_changed.emit()
 	return true
 
@@ -785,10 +780,7 @@ func pay(cost: Dictionary) -> bool:
 
 
 func can_afford(cost: Dictionary) -> bool:
-	for type in cost:
-		if get_resource(type) < cost[type]:
-			return false
-	return true
+	return Cost.fits(cost, inventory)
 
 
 func _change_resources(cost: Dictionary, direction: int) -> void:
@@ -869,7 +861,7 @@ func queue_training(blueprint: UnitBlueprint) -> bool:
 	training_queue.append(TrainingOrder.new(blueprint, cost))
 	if is_military(blueprint):
 		military_trained += 1
-	unit_event.emit("Started training a %s (%s)" % [blueprint.unit_name, ResourceDeposit.format_cost(cost)])
+	unit_event.emit("Started training a %s (%s)" % [blueprint.unit_name, Cost.format(cost)])
 	training_changed.emit()
 	return true
 
@@ -883,7 +875,7 @@ func cancel_training(index: int) -> bool:
 	_change_resources(order.paid, 1)
 	if is_military(order.blueprint):
 		military_trained = maxi(military_trained - 1, 0)
-	unit_event.emit("Cancelled %s training (refunded %s)" % [order.blueprint.unit_name, ResourceDeposit.format_cost(order.paid)])
+	unit_event.emit("Cancelled %s training (refunded %s)" % [order.blueprint.unit_name, Cost.format(order.paid)])
 	training_changed.emit()
 	return true
 
@@ -964,7 +956,8 @@ func update_network() -> void:
 	network_changed.emit()
 
 
-## Whether `h` is linked to the hub by conveyor belts.
+## The next tile from `h` towards the hub along the supply network (`h`
+## itself if it isn't on the network, or is the hub).
 func get_network_parent(h: Vector2i) -> Vector2i:
 	return _network.get(h, h)
 
@@ -1091,7 +1084,7 @@ func get_fob_healing_text(unit: Unit) -> String:
 		return ""
 	if position == 0:
 		return "Healing - HP %d/%d (+%d a turn)" % [unit.health, unit.max_health, get_fob_heal_rate()]
-	return "Waiting to heal - %s in line" % Room._ordinal(position)
+	return "Waiting to heal - %s in line" % Words.ordinal(position)
 
 
 ## "Hub" step: each FOB heals the first unit in its healing queue.
@@ -1241,7 +1234,8 @@ func _process_extractors() -> void:
 			_extractor_progress.erase(h)
 			unit_event.emit("Extractor at (%d, %d) has exhausted its %s deposit and was removed (the belt stays)"
 				% [h.x, h.y, deposit.get_display_name()])
-	# Older saves may still have extractors on deposits that ran dry.
+	# Any other extractor of ours whose deposit has run dry (e.g. harvested
+	# out by a Miner) is dismantled too.
 	for h in _network.keys():  # A copy: changing a tile rebuilds _network.
 		var tile := map.get_tile(h)
 		if tile.structure == Structure.Type.EXTRACTOR and tile.structure_owner == id and not tile.has_deposit():
@@ -1706,7 +1700,7 @@ func get_hub_repair_refusal() -> String:
 	if hub_repaired_this_turn:
 		return "already repaired this turn"
 	if not can_afford(HUB_REPAIR_COST):
-		return "need %s" % ResourceDeposit.format_cost(HUB_REPAIR_COST)
+		return "need %s" % Cost.format(HUB_REPAIR_COST)
 	return ""
 
 
@@ -1783,14 +1777,13 @@ func to_dict() -> Dictionary:
 func load_dict(data: Dictionary) -> void:
 	team = int(data["team"])
 	inventory = SaveGame.resources_from_data(data["inventory"])
-	_research_progress = int(data.get("research_progress", 0))
+	_research_progress = int(data["research_progress"])
 	_extractor_progress = {}
-	for entry in data.get("extractor_progress", []):  # Older saves lack it.
+	for entry in data["extractor_progress"]:
 		_extractor_progress[Vector2i(int(entry[0]), int(entry[1]))] = int(entry[2])
 	for entry in data["training"]:
 		var bp := get_blueprint(entry[0])
-		# Older saves didn't record what was paid; assume the base price.
-		var paid := SaveGame.resources_from_data(entry[2]) if entry.size() > 2 else bp.base_cost.duplicate()
+		var paid := SaveGame.resources_from_data(entry[2])
 		var order := TrainingOrder.new(bp, paid)
 		order.turns_left = int(entry[1])
 		training_queue.append(order)
@@ -1834,15 +1827,15 @@ func load_dict(data: Dictionary) -> void:
 	hub_health = int(data["hub_health"])
 	military_trained = int(data["military_trained"])
 	regroup_active = bool(data["regroup_active"])
-	fobs_built = int(data.get("fobs_built", 0))
+	fobs_built = int(data["fobs_built"])
 	fob_healing_order.clear()
-	for entry: Array in data.get("fob_healing_order", []):
+	for entry: Array in data["fob_healing_order"]:
 		var ids: Array[int] = []
 		for unit_id in entry[1]:
 			ids.append(int(unit_id))
 		fob_healing_order[SaveGame.hex_from_data(entry[0])] = ids
 	fob_health.clear()
-	for entry: Array in data.get("fob_health", []):
+	for entry: Array in data["fob_health"]:
 		fob_health[SaveGame.hex_from_data(entry[0])] = int(entry[1])
 	hub_repaired_this_turn = bool(data["hub_repaired_this_turn"])
 	buildings_changed.emit()
@@ -1868,13 +1861,13 @@ func get_info_text() -> String:
 		HUB_NAME, get_display_name(), get_garrison().size(), units.size()]
 	text += "\nHub health: %d/%d" % [hub_health, HUB_MAX_HEALTH]
 	if hub_health < HUB_MAX_HEALTH and id == Faction.local_faction:
-		text += " - repair it in Central Hub (%s per health, once a turn)" % ResourceDeposit.format_cost(HUB_REPAIR_COST)
+		text += " - repair it in Central Hub (%s per health, once a turn)" % Cost.format(HUB_REPAIR_COST)
 	if id != Faction.local_faction:
 		# Scouting report on a rival's stockpile.
-		text += "\nStockpile: %s" % (ResourceDeposit.format_cost(inventory) if not inventory.is_empty() else "empty")
+		text += "\nStockpile: %s" % (Cost.format(inventory) if not inventory.is_empty() else "empty")
 		var income := get_income()
 		if not income.is_empty():
-			text += "\nExtractors deliver %s per turn" % ResourceDeposit.format_cost(income)
+			text += "\nExtractors deliver %s per turn" % Cost.format(income)
 		text += "\nBiomass: %s per turn" % ResourceDeposit.format_change(get_net_income()[ResourceDeposit.Type.BIOMASS])
 	return text
 
@@ -1891,7 +1884,7 @@ func _on_unit_mission_completed(unit: Unit, mission: Mission) -> void:
 ## (Unused materials come back when the unit gets home - see _on_unit_returned.)
 func _on_unit_mission_failed(unit: Unit, _mission: Mission, reason: String) -> void:
 	var carrying := "" if unit.materials.is_empty() \
-		else " (bringing back %s)" % ResourceDeposit.format_cost(unit.materials)
+		else " (bringing back %s)" % Cost.format(unit.materials)
 	unit_event.emit("%s failed: %s%s" % [unit.display_name, reason, carrying])
 
 
@@ -1918,7 +1911,7 @@ func _on_unit_returned(unit: Unit) -> void:
 			add_resource(type, cargo[type])
 	var returned := take_back_materials(unit)
 	if not returned.is_empty():
-		parts.append("put back %s unused" % ResourceDeposit.format_cost(returned))
+		parts.append("put back %s unused" % Cost.format(returned))
 	if parts.is_empty():
 		unit_event.emit("%s returned to the hub" % unit.display_name)
 	else:

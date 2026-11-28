@@ -129,7 +129,6 @@ func _init(p_player: Player, p_map: HexMap, p_orders: Orders) -> void:
 	player = p_player
 	map = p_map
 	orders = p_orders
-	_rng.randomize()
 
 
 ## Sends an order for our colony. Returns true if it was carried out.
@@ -137,7 +136,11 @@ func _order(order: Dictionary) -> bool:
 	return orders.submit(player.id, order) == ""
 
 
-func take_turn() -> void:
+## Plans turn `turn`'s orders. Its dice are seeded from the map seed, the
+## turn and the colony, like the rest of the game (combat, starvation...),
+## so the same game always plays out the same way.
+func take_turn(turn: int) -> void:
+	_rng.seed = hash([map.last_seed, turn, player.id])
 	_budget = player.inventory.duplicate()
 	_wants = []
 	_needed_first = {}
@@ -167,7 +170,7 @@ func take_turn() -> void:
 # --- Budget ------------------------------------------------------------------
 
 func _affordable(cost: Dictionary) -> bool:
-	return _fits(cost, _budget)
+	return Cost.fits(cost, _budget)
 
 
 func _spend(cost: Dictionary) -> void:
@@ -186,13 +189,6 @@ func _save_for(cost: Dictionary) -> void:
 		_budget[type] = maxi(have - cost[type], 0)
 	if not short.is_empty() and _can_gather_all(short):
 		_wants.append(short)
-
-
-func _fits(cost: Dictionary, budget: Dictionary) -> bool:
-	for type in cost:
-		if budget.get(type, 0) < cost[type]:
-			return false
-	return true
 
 
 ## Trains `bp` if the queue is free and it fits the budget; otherwise saves
@@ -398,7 +394,7 @@ func _pick_site(wanted: Callable) -> Variant:
 		# Electrum lines run far out, where foundations are dear: only start
 		# one we can pay for in full.
 		if map.get_tile(h).deposit.type == ResourceDeposit.Type.ELECTRUM \
-				and not _fits(m.get_total_cost(player, map, player.hex), player.inventory):
+				and not Cost.fits(m.get_total_cost(player, map, player.hex), player.inventory):
 			continue
 		return h
 	return null
@@ -548,7 +544,7 @@ func _best_counter(choices: Array) -> UnitBlueprint:
 		var score := 0
 		for type in enemy_types:
 			score += enemy_types[type] * bp.get_damage(type)
-		var price := _total(player.get_training_cost(bp))
+		var price := Cost.total(player.get_training_cost(bp))
 		if score > best_score or (score == best_score and price < best_price):
 			best = bp
 			best_score = score
@@ -978,21 +974,6 @@ func _nearest_rival() -> Player:
 	return rivals[0] if not rivals.is_empty() else null
 
 
-## What we're missing to pay `cost` from the stockpile: Type -> amount.
-func _shortfall(cost: Dictionary) -> Dictionary:
-	var missing := {}
-	for type in cost:
-		var short: int = cost[type] - player.get_resource(type)
-		if short > 0:
-			missing[type] = short
-	return missing
-
-
-func _total(cost: Dictionary) -> int:
-	var total := 0
-	for type in cost:
-		total += cost[type]
-	return total
 
 
 ## Whether every one of these resource types has an unworked deposit within

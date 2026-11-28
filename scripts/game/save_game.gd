@@ -17,14 +17,14 @@ const VERSION := 1
 
 
 ## The whole game as plain data.
-static func capture(map: HexMap, players: Array[Player], turn: int, gold_goal_reached := false) -> Dictionary:
+static func capture(map: HexMap, players: Array[Player], turn: int, win_goal_reached := false) -> Dictionary:
 	var player_data := []
 	for player in players:
 		player_data.append(player.to_dict())
 	return {
 		"version": VERSION,
 		"turn": turn,
-		"gold_goal_reached": gold_goal_reached,
+		"win_goal_reached": win_goal_reached,
 		"map": map.to_dict(),
 		"players": player_data,
 	}

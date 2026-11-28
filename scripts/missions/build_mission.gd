@@ -185,6 +185,6 @@ func work() -> void:
 		return
 	_turns_worked += 1
 	if _turns_worked >= buildable.build_turns:
-		unit.use_materials(buildable.cost)  # Brought from the hub. (Older saves: already spent.)
+		unit.use_materials(buildable.cost)  # Brought from the hub.
 		buildable.apply(unit.map, target, unit.player.id)
 		complete()

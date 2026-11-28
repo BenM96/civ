@@ -42,15 +42,6 @@ static func can_spawn_on(type: Type, terrain: Terrain.Type) -> bool:
 	return get_info(type).can_spawn_on(terrain)
 
 
-## Formats a cost dictionary (Type -> amount) as e.g. "2 Biomass, 1 Titanium"
-## (amounts may be fractions, like income: "0.4 Titanium").
-static func format_cost(cost: Dictionary) -> String:
-	var parts: PackedStringArray = []
-	for type in cost:
-		parts.append("%s %s" % [format_amount(cost[type]), get_type_name(type)])
-	return ", ".join(parts)
-
-
 ## An amount as short text: 3 -> "3", 0.2 -> "0.2", 0.6000001 -> "0.6".
 static func format_amount(amount: float) -> String:
 	var rounded := snappedf(amount, 0.01)

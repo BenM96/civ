@@ -29,12 +29,7 @@ func _init(seed_value: int) -> void:
 		var ids: Array[String] = []
 		for t in TechList.in_tier(tier):
 			ids.append(t.id)
-		# Fisher-Yates with our own rng (Array.shuffle() would use the global one).
-		for i in range(ids.size() - 1, 0, -1):
-			var j := rng.randi_range(0, i)
-			var tmp := ids[i]
-			ids[i] = ids[j]
-			ids[j] = tmp
+		SeededRandom.shuffle(ids, rng)
 		for i in ids.size():
 			trees[(i / TECHS_PER_TREE_TIER) % TREE_COUNT].append(ids[i])
 

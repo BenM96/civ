@@ -93,7 +93,7 @@ func to_dict() -> Dictionary:
 func load_dict(data: Dictionary) -> void:
 	super(data)
 	set_group_number(int(data["group_number"]))
-	regrouping = bool(data.get("regrouping", false))
+	regrouping = bool(data["regrouping"])
 
 
 ## A five-pointed star around `c`, its points `r` out (and its inner

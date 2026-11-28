@@ -78,7 +78,7 @@ func fill() -> void:
 func _make_train_button(bp: UnitBlueprint) -> Button:
 	var cost := player.get_training_cost(bp)
 	var needs := player.get_training_refusal(bp)
-	var second_line := "%s - %d turns" % ["Free" if cost.is_empty() else ResourceDeposit.format_cost(cost), bp.train_turns] \
+	var second_line := "%s - %d turns" % ["Free" if cost.is_empty() else Cost.format(cost), bp.train_turns] \
 		if needs == "" else needs.left(1).to_upper() + needs.substr(1)
 	var button := UiStyle.make_button("%s\n%s" % [bp.unit_name, second_line],
 		func() -> void: hud.train_requested.emit(bp))

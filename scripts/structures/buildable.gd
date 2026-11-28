@@ -6,10 +6,16 @@ extends RefCounted
 ## where it can go, what it does when finished, and any gameplay numbers.
 ##
 ## To add a new structure: extend this class, set its data in _init(),
-## override get_invalid_reason() and apply(), then add it to
-## Player.buildables. If it stands on tiles as a Structure (rather than
-## changing the terrain, like foundations), also add a value to Structure.Type and
-## list it in Structure._create_all().
+## override get_invalid_reason() and apply(), then add it to create_all().
+## If it stands on tiles as a Structure (rather than changing the terrain,
+## like foundations), also add a value to Structure.Type.
+
+## One of every buildable, in the order the Builders' menu lists them - the
+## one list of them (Player.buildables and Structure both use it).
+static func create_all() -> Array[Buildable]:
+	return [FoundationBuildable.new(), BridgeBuildable.new(), ExtractorBuildable.new(),
+		ConveyorBuildable.new(), CommandPointBuildable.new(), FobBuildable.new()]
+
 
 ## Short unique id used by the UI, e.g. "foundation".
 var id := ""
@@ -72,7 +78,7 @@ func get_cost_at(_player: Player, _h: Vector2i) -> Dictionary:
 
 
 func get_cost_text() -> String:
-	return ResourceDeposit.format_cost(cost)
+	return Cost.format(cost)
 
 
 ## Whether the unit must work from a neighbouring tile rather than stand on

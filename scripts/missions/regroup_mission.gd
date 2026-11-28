@@ -76,7 +76,7 @@ func to_dict() -> Dictionary:
 
 func load_dict(data: Dictionary) -> void:
 	super(data)
-	group_id = int(data.get("group", 0))
+	group_id = int(data["group"])
 
 
 func get_deploying_text() -> String:

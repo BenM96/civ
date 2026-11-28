@@ -131,19 +131,15 @@ static func _battle_areas(map: HexMap, battles: Array) -> Array:
 	var result: Array = []
 	for entry: Array in areas:
 		result.append([_sorted_hexes(entry[0]), _sorted_hexes(entry[1])])
-	result.sort_custom(func(x: Array, y: Array) -> bool: return _hex_less(x[0][0], y[0][0]))
+	result.sort_custom(func(x: Array, y: Array) -> bool: return Hex.less(x[0][0], y[0][0]))
 	return result
 
 
 static func _sorted_hexes(hex_set: Dictionary) -> Array[Vector2i]:
 	var hexes: Array[Vector2i] = []
 	hexes.assign(hex_set.keys())
-	hexes.sort_custom(_hex_less)
+	hexes.sort_custom(Hex.less)
 	return hexes
-
-
-static func _hex_less(a: Vector2i, b: Vector2i) -> bool:
-	return a.x < b.x or (a.x == b.x and a.y < b.y)
 
 
 ## Everyone out on the map standing on any of `hexes`, as {faction: [Unit]},
@@ -196,7 +192,7 @@ static func _fight(sides: Dictionary, rng: RandomNumberGenerator, events: Array)
 	# Side -> index in its list of the next unit to fire.
 	var next := {}
 	for side in order:
-		_shuffle(sides[side], rng)
+		SeededRandom.shuffle(sides[side], rng)
 		_air_first(sides[side])
 		next[side] = 0
 	# A big enough initiative lead takes extra turns at the start (the side
@@ -294,7 +290,7 @@ static func _describe_initiative(sides: Dictionary) -> Dictionary:
 static func _side_order(sides: Dictionary, rng: RandomNumberGenerator) -> Array:
 	var order: Array = sides.keys()
 	order.sort()
-	_shuffle(order, rng)
+	SeededRandom.shuffle(order, rng)
 	var initiative := {}
 	for side in order:
 		var unit: Unit = sides[side][0]
@@ -315,15 +311,6 @@ static func _air_first(list: Array) -> void:
 	var air := list.filter(func(u: Unit) -> bool: return u.flies)
 	var ground := list.filter(func(u: Unit) -> bool: return not u.flies)
 	list.assign(air + ground)
-
-
-## Fisher-Yates with our own rng (Array.shuffle() would use the global one).
-static func _shuffle(list: Array, rng: RandomNumberGenerator) -> void:
-	for i in range(list.size() - 1, 0, -1):
-		var j := rng.randi_range(0, i)
-		var swap: Variant = list[i]
-		list[i] = list[j]
-		list[j] = swap
 
 
 ## e.g. "(3, 4), (4, 4)"

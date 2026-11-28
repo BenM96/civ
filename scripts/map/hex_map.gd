@@ -229,12 +229,7 @@ func place_remote_deposits(hub_spots: Array[Vector2i], force := false) -> bool:
 			if tile.is_passable() and tile.deposit == null and info.can_spawn_on(tile.terrain) \
 					and _farther_than(h, hub_spots, info.min_distance_from_hubs):
 				candidates.append(h)
-		# Fisher-Yates with our own rng (Array.shuffle() would use the global one).
-		for i in range(candidates.size() - 1, 0, -1):
-			var j := rng.randi_range(0, i)
-			var tmp := candidates[i]
-			candidates[i] = candidates[j]
-			candidates[j] = tmp
+		SeededRandom.shuffle(candidates, rng)
 		var mine: Array[Vector2i] = []
 		if info.max_distance_from_hubs > 0:
 			for spot in hub_spots:

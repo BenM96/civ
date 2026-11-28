@@ -112,7 +112,7 @@ func _plan_next_ai() -> void:
 		return
 	for ai in ais:
 		if not ai in _planned:
-			ai.take_turn()
+			ai.take_turn(turn)
 			_planned.append(ai)
 			return
 
@@ -139,7 +139,7 @@ func end_turn() -> void:
 	# 1. Orders (from any AI that hasn't planned yet).
 	for ai in ais:
 		if not ai in _planned:
-			ai.take_turn()
+			ai.take_turn(turn)
 	_planned.clear()
 
 	# 2. Set out

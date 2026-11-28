@@ -244,14 +244,10 @@ func _nearest_intruder() -> Variant:
 				continue
 			cost = map.get_path_cost(path)
 		# Ties go to the lowest hex, so every computer picks the same.
-		if cost < best_cost or (cost == best_cost and _hex_less(enemy.hex, best)):
+		if cost < best_cost or (cost == best_cost and Hex.less(enemy.hex, best)):
 			best = enemy.hex
 			best_cost = cost
 	return best
-
-
-static func _hex_less(a: Vector2i, b: Vector2i) -> bool:
-	return a.x < b.x or (a.x == b.x and a.y < b.y)
 
 
 func to_dict() -> Dictionary:
@@ -266,4 +262,4 @@ func load_dict(data: Dictionary) -> void:
 	super(data)
 	_chasing = SaveGame.hex_from_data(data["chasing"]) if data["chasing"] != null else null
 	turns_left = int(data["turns_left"])
-	base = SaveGame.hex_from_data(data["base"]) if data.get("base") != null else null
+	base = SaveGame.hex_from_data(data["base"]) if data["base"] != null else null

@@ -163,7 +163,7 @@ func get_healing_text(unit: Unit) -> String:
 	var slots := get_heal_slots(player)
 	if position < slots:
 		return "Healing - HP %d/%d (+%d a turn)" % [unit.health, unit.max_health, get_heal_rate(player)]
-	return "Waiting to heal - %s in line" % _ordinal(position - slots + 1)
+	return "Waiting to heal - %s in line" % Words.ordinal(position - slots + 1)
 
 
 ## The first get_heal_slots() units in the queue heal; fully healed ones go
@@ -178,13 +178,3 @@ func _heal_units(player: Player) -> void:
 		if not unit.is_injured():
 			unit.set_room(player.get_ready_room(unit))
 			player.unit_event.emit("%s has healed and is back in %s" % [unit.display_name, player.get_room(unit.room_id).display_name])
-
-
-static func _ordinal(n: int) -> String:
-	var suffix := "th"
-	if n % 100 < 11 or n % 100 > 13:
-		match n % 10:
-			1: suffix = "st"
-			2: suffix = "nd"
-			3: suffix = "rd"
-	return "%d%s" % [n, suffix]

@@ -99,11 +99,11 @@ func _make_current_card(tech_id: String) -> PanelContainer:
 		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(label)
 		var cancel := UiStyle.make_button("Cancel", func() -> void: hud.cancel_research_requested.emit(tech_id))
-		cancel.tooltip_text = "Call it off and get back %s." % ResourceDeposit.format_cost(cost)
+		cancel.tooltip_text = "Call it off and get back %s." % Cost.format(cost)
 		row.add_child(cancel)
 		lines.add_child(row)
 	else:
-		var button := UiStyle.make_button("Research - %s" % ResourceDeposit.format_cost(cost),
+		var button := UiStyle.make_button("Research - %s" % Cost.format(cost),
 			func() -> void: hud.research_requested.emit(tech_id))
 		button.disabled = reason != ""
 		button.tooltip_text = ("Can't research yet: %s." % reason) if reason != "" else "Pay now; researched at the end of the turn."
@@ -123,7 +123,7 @@ func _make_next_card(tech_id: String, ahead: int) -> PanelContainer:
 	card.modulate = Color(1, 1, 1, 0.6 if ahead == 1 else 0.45)
 	var lines: VBoxContainer = card.get_child(0)
 	var when := "Next on this tree" if ahead == 1 else "Then"
-	var top := _small("%s - %s" % [when, ResourceDeposit.format_cost(player.get_research_cost(tech_id))], 0.8)
+	var top := _small("%s - %s" % [when, Cost.format(player.get_research_cost(tech_id))], 0.8)
 	lines.add_child(top)
 	lines.add_child(_title_line(tech))
 	lines.add_child(_small(tech.get_effect_text(), 0.85))

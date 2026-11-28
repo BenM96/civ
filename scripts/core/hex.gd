@@ -27,6 +27,12 @@ static func neighbors(h: Vector2i) -> Array[Vector2i]:
 
 
 ## Number of steps between two hexes, ignoring terrain.
+## A fixed order on hexes (by x, then y), for breaking ties the same way on
+## every computer.
+static func less(a: Vector2i, b: Vector2i) -> bool:
+	return a.x < b.x or (a.x == b.x and a.y < b.y)
+
+
 static func distance(a: Vector2i, b: Vector2i) -> int:
 	var d := a - b
 	return (absi(d.x) + absi(d.y) + absi(d.x + d.y)) >> 1

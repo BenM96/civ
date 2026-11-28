@@ -42,7 +42,7 @@ func get_cost_at(player: Player, _h: Vector2i) -> Dictionary:
 
 
 func get_cost_text() -> String:
-	return "%s, doubling with every FOB built" % ResourceDeposit.format_cost(BASE_COST)
+	return "%s, doubling with every FOB built" % Cost.format(BASE_COST)
 
 
 func get_invalid_reason(map: HexMap, h: Vector2i) -> String:

@@ -15,9 +15,10 @@ enum Type {
 	FOB,  ## See fob_buildable.gd
 }
 
-## Every structure kind that can stand on a tile. Add new ones here.
+## Every structure kind that can stand on a tile: the buildables that place
+## one (see Buildable.create_all()).
 static func _create_all() -> Array[Buildable]:
-	return [ExtractorBuildable.new(), ConveyorBuildable.new(), CommandPointBuildable.new(), FobBuildable.new()]
+	return Buildable.create_all().filter(func(b: Buildable) -> bool: return b.structure_type != Type.NONE)
 
 
 ## Type -> Buildable, filled on first use.

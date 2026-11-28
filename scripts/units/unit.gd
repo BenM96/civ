@@ -406,17 +406,17 @@ func load_dict(data: Dictionary) -> void:
 	state = State[data["state"]]
 	room_id = data["room"]
 	refit_turns_left = int(data["refit_turns_left"])
-	last_mission_kind = data.get("last_mission_kind", "")  # Older saves lack it.
+	last_mission_kind = data["last_mission_kind"]
 	repeats_left = int(data["repeats_left"])
 	repeat_target = SaveGame.hex_from_data(data["repeat_target"])
 	wait_turns_left = int(data["wait_turns_left"])
 	rejoin_kind = str(data["rejoin_kind"])
 	rejoin_turns = int(data["rejoin_turns"])
-	rejoin_base = SaveGame.hex_from_data(data["rejoin_base"]) if data.get("rejoin_base") != null else null
+	rejoin_base = SaveGame.hex_from_data(data["rejoin_base"]) if data["rejoin_base"] != null else null
 	battle_group_id = int(data["battle_group"])
 	health = int(data["health"])
 	cargo = SaveGame.resources_from_data(data["cargo"])
-	materials = SaveGame.resources_from_data(data.get("materials", {}))  # Older saves lack it.
+	materials = SaveGame.resources_from_data(data["materials"])
 	_path.clear()
 	for h in data["path"]:
 		_path.append(SaveGame.hex_from_data(h))
@@ -857,12 +857,12 @@ func _get_activity_text() -> String:
 				return mission.get_deploying_text()
 		State.ON_MISSION:
 			if mission:
-				var carrying := " - carrying %s" % ResourceDeposit.format_cost(materials) if not materials.is_empty() else ""
+				var carrying := " - carrying %s" % Cost.format(materials) if not materials.is_empty() else ""
 				return mission.get_progress_text() + carrying
 		State.RETURNING:
 			var carrying := " with %s" % get_cargo_text() if has_cargo() else ""
 			if not materials.is_empty():
-				carrying += " (bringing back unused %s)" % ResourceDeposit.format_cost(materials)
+				carrying += " (bringing back unused %s)" % Cost.format(materials)
 			return "Returning to hub%s (%d turn(s) left)" % [carrying, estimate_turns(_path)]
 	return ""
 

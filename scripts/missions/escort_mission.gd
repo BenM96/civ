@@ -181,5 +181,5 @@ func to_dict() -> Dictionary:
 func load_dict(data: Dictionary) -> void:
 	super(data)
 	_destination = SaveGame.hex_from_data(data["target"])
-	_escortee_left = bool(data.get("escortee_left", false))
-	_escortee_name = str(data.get("escortee_name", ""))
+	_escortee_left = bool(data["escortee_left"])
+	_escortee_name = str(data["escortee_name"])

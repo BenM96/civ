@@ -120,12 +120,12 @@ func _make_health_row() -> HBoxContainer:
 	bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(bar)
-	var button := UiStyle.make_button("Repair (%s)" % ResourceDeposit.format_cost(Player.HUB_REPAIR_COST),
+	var button := UiStyle.make_button("Repair (%s)" % Cost.format(Player.HUB_REPAIR_COST),
 		func() -> void: hud.repair_hub_requested.emit())
 	var refusal := player.get_hub_repair_refusal()
 	button.disabled = refusal != ""
 	button.tooltip_text = "Restore 1 health for %s, once a turn.\nEnemy Infantry next to the hub demolish 1 health every %d turns; at 0 your colony is lost." % [
-		ResourceDeposit.format_cost(Player.HUB_REPAIR_COST), DemolitionBuildable.new().build_turns]
+		Cost.format(Player.HUB_REPAIR_COST), DemolitionBuildable.new().build_turns]
 	if refusal != "":
 		button.tooltip_text += "\nCan't right now: %s." % refusal
 	row.add_child(button)
@@ -421,7 +421,7 @@ func _can_drop(_at: Vector2, data: Variant, room: Room, onto: Unit) -> bool:
 	var queue_index := _healing_swap_index(unit, room, onto)
 	if queue_index >= 0:
 		_set_drag_hint("Move to %s in the healing queue (%s's place)" % [
-			_ordinal(queue_index + 1), onto.display_name], true)
+			Words.ordinal(queue_index + 1), onto.display_name], true)
 		return true
 	if unit.room_id == room.id:
 		_set_drag_hint("Already in the %s" % room.display_name, false)
@@ -468,5 +468,3 @@ func _set_drag_hint(text: String, ok: bool) -> void:
 	_drag_hint.add_theme_color_override("font_color", CAN_DROP_COLOR if ok else CANT_DROP_COLOR)
 
 
-static func _ordinal(n: int) -> String:
-	return Room._ordinal(n)

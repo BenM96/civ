@@ -4,17 +4,18 @@ extends CanvasLayer
 ##
 ## Layout:
 ##   - Top bar: turn, resources, hint/help, auto-end toggle, End Turn.
-##   - Bottom bar: a button per section (Central Hub, Mission Briefing,
-##     Battle Groups, Field,
-##     Training, Buildings, Research).
-##     Clicking one opens that section in a panel just above the bar;
-##     clicking it again closes it.
+##   - Bottom bar: an icon button per section (Central Hub, Mission
+##     Briefing, Battle Groups, Field, Training, Buildings, Research), then
+##     the event log's button. Clicking one opens that section in a panel
+##     just above the bar; clicking it again closes it. Hovering one shows
+##     its name in the info box.
 ##   - Event log (top right) and hovered-tile info (bottom right).
 ##
 ## This file is the frame: the bars, the section panel, popups, the log and
 ## the tile info. What each section shows lives in its own HudPanel script
-## (central_hub_panel.gd, mission_briefing_panel.gd, field_panel.gd,
-## training_panel.gd, buildings_panel.gd),
+## (central_hub_panel.gd, mission_briefing_panel.gd, battle_groups_panel.gd,
+## field_panel.gd, training_panel.gd, buildings_panel.gd, research_panel.gd,
+## and fob_panel.gd - opened by clicking one of your FOBs, not from the bar),
 ## and the shared look in UiStyle. Battle replays are BattleView.
 ##
 ## The HUD never changes the game itself: buttons emit the signals below,

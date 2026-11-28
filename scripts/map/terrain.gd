@@ -27,8 +27,6 @@ const DATA := {
 	Type.RUBBLE: {"name": "Rubble", "color": Color(0.5, 0.37, 0.3), "move_cost": 3, "passable": true},
 }
 
-## Terrain names from older saves -> today's name.
-const RENAMED := {"ROAD": "FOUNDATION"}
 
 
 static func get_display_name(type: Type) -> String:
@@ -53,6 +51,6 @@ static func is_foundation(type: Type) -> bool:
 	return type == Type.FOUNDATION or type == Type.BRIDGE
 
 
-## The terrain type saved under `type_name`, allowing for renamed types.
+## The terrain type saved under `type_name`.
 static func from_save_name(type_name: String) -> Type:
-	return Type[RENAMED.get(type_name, type_name)]
+	return Type[type_name]

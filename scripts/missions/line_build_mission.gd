@@ -97,7 +97,7 @@ func get_progress_text() -> String:
 	var left := _count_jobs(unit.player, unit.map, _route)
 	if _waiting_for_resources:
 		var job := _cheapest_blocked_job()
-		var needs := ResourceDeposit.format_cost(_shortfall(_job_cost(job))) if not job.is_empty() else "resources"
+		var needs := Cost.format(Cost.shortfall(_job_cost(job), unit.player.inventory)) if not job.is_empty() else "resources"
 		var where := "Waiting at the hub" if unit.hex == unit.player.hex else "Heading back to the hub to wait"
 		return "%s for resources (needs %s) to build %s" % [where, needs, _what()]
 	if _going_home:
@@ -386,17 +386,10 @@ func _pick_job(budget: Dictionary) -> Array:
 			continue
 		var layer: Buildable = pending[0]
 		var depth := _depth(layer)
-		if depth < best_depth and _covers(budget, layer.get_cost_at(unit.player, h)):
+		if depth < best_depth and Cost.fits(layer.get_cost_at(unit.player, h), budget):
 			best = [h, layer]
 			best_depth = depth
 	return best
-
-
-static func _covers(budget: Dictionary, cost: Dictionary) -> bool:
-	for type in cost:
-		if budget.get(type, 0) < cost[type]:
-			return false
-	return true
 
 
 ## Whether any tile on the line still needs a job no other Builder has claimed.
@@ -455,20 +448,10 @@ func _wait_for_resources() -> void:
 	if not _waiting_for_resources:
 		var job := _cheapest_blocked_job()
 		unit.player.unit_event.emit("%s is waiting at the hub for resources (needs %s)" % [
-			unit.display_name, ResourceDeposit.format_cost(_shortfall(_job_cost(job))) if not job.is_empty() else "resources"])
+			unit.display_name, Cost.format(Cost.shortfall(_job_cost(job), unit.player.inventory)) if not job.is_empty() else "resources"])
 	_waiting_for_resources = true
 	unit.set_destination(unit.player.hex)  # Just clears the path if already there.
 	phase = Phase.WORKING if unit.hex == unit.player.hex else Phase.TRAVELLING
-
-
-## What the colony is short of to pay `cost`.
-func _shortfall(cost: Dictionary) -> Dictionary:
-	var missing := {}
-	for type in cost:
-		var short: int = cost[type] - unit.player.get_resource(type)
-		if short > 0:
-			missing[type] = short
-	return missing
 
 
 # --- What each tile needs --------------------------------------------------
@@ -659,15 +642,12 @@ func load_dict(data: Dictionary) -> void:
 	for h in data["route"]:
 		_route.append(SaveGame.hex_from_data(h))
 	_job_tile = null
-	if data.get("job_tile") != null:
+	if data["job_tile"] != null:
 		_job_tile = SaveGame.hex_from_data(data["job_tile"])
-	elif data.has("next") and int(data["next"]) < _route.size():
-		_job_tile = _route[int(data["next"])]  # Saves from before job picking.
 	_turns_worked = int(data["turns_worked"])
-	_waiting_for_resources = bool(data.get("waiting_for_resources", false))
-	_going_home = bool(data.get("going_home", false))
+	_waiting_for_resources = bool(data["waiting_for_resources"])
+	_going_home = bool(data["going_home"])
 	_built = {}
-	var built: Variant = data.get("built", {})
-	if built is Dictionary:
-		for name in built:
-			_built[name] = int(built[name])
+	var built: Dictionary = data["built"]
+	for name in built:
+		_built[name] = int(built[name])
