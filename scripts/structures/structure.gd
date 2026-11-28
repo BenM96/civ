@@ -45,9 +45,10 @@ static func carries_resources(type: Type) -> bool:
 
 
 ## Whether other colonies' units have to go round a tile with this structure
-## (see HexMap.find_path()).
+## (see HexMap.find_path() and Buildable.blocks_movement).
 static func blocks_movement(type: Type) -> bool:
-	return type == Type.COMMAND_POINT or type == Type.FOB
+	var b := get_buildable(type)
+	return b != null and b.blocks_movement
 
 
 ## The display name of a structure from its buildable id, e.g.

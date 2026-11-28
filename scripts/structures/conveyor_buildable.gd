@@ -12,6 +12,7 @@ func _init() -> void:
 	cost = {ResourceDeposit.Type.TITANIUM: 1}
 	build_turns = 1
 	structure_type = Structure.Type.CONVEYOR
+	can_be_captured = true
 	carries_resources = true
 	requires = ["foundation"]
 	line_of = "conveyor"

@@ -24,6 +24,8 @@ func _init() -> void:
 	}
 	build_turns = 1
 	structure_type = Structure.Type.COMMAND_POINT
+	blocks_movement = true
+	can_be_captured = true
 	carries_resources = true
 	requires = ["conveyor"]
 	line_of = "conveyor"

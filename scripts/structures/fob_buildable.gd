@@ -8,13 +8,15 @@ extends Buildable
 ## replaces (and still carries resources like one). Ordering one also lays
 ## the foundations and belts from the hub to it. Each one costs double the
 ## last: BASE_COST times 2 for every FOB the colony has ever built
-## (Player.fobs_built). It has Player.FOB_MAX_HEALTH (5): enemies demolish it
+## (Player.fobs.built). It has MAX_HEALTH (5, kept on its tile): enemies demolish it
 ## (from next door) or bomb it 1 health at a time, but can't capture it;
 ## Builders repair it (RepairMission).
 
 const ID := "fob"
 ## What the first one costs.
 const BASE_COST := {ResourceDeposit.Type.SEDIMENT: 10, ResourceDeposit.Type.TITANIUM: 20}
+## Health a new FOB has (see Fobs.damage()).
+const MAX_HEALTH := 5
 
 
 func _init() -> void:
@@ -23,6 +25,8 @@ func _init() -> void:
 	cost = BASE_COST.duplicate()
 	build_turns = 1
 	structure_type = Structure.Type.FOB
+	blocks_movement = true
+	max_health = MAX_HEALTH
 	carries_resources = true
 	requires = ["conveyor"]
 	line_of = "conveyor"
@@ -141,14 +145,13 @@ func draw(canvas: CanvasItem, map: HexMap, h: Vector2i) -> void:
 	canvas.draw_circle(tip, 0.05 * s, colour if lit else colour.darkened(0.6))
 	canvas.draw_set_transform(Vector2.ZERO)
 	# Health bar under it once it's been damaged (like the hub's).
-	var owner: Player = map.players.get(tile.structure_owner)
-	var health := owner.get_fob_health(h) if owner else Player.FOB_MAX_HEALTH
-	if health < Player.FOB_MAX_HEALTH:
+	var health := tile.structure_health
+	if health < MAX_HEALTH:
 		var bar := Rect2(c + Vector2(-0.5, 0.52) * s, Vector2(1.0, 0.12) * s)
 		canvas.draw_rect(bar.grow(1.5), Color(0.05, 0.05, 0.05))
-		var share := float(health) / Player.FOB_MAX_HEALTH
+		var share := float(health) / MAX_HEALTH
 		var fill := Color(0.35, 0.85, 0.35) if share > 0.6 else (Color(1.0, 0.75, 0.2) if share > 0.3 else Color(1.0, 0.3, 0.25))
 		canvas.draw_rect(Rect2(bar.position, Vector2(bar.size.x * share, bar.size.y)), fill)
-		for i in range(1, Player.FOB_MAX_HEALTH):
-			var x := bar.position.x + bar.size.x * i / Player.FOB_MAX_HEALTH
+		for i in range(1, MAX_HEALTH):
+			var x := bar.position.x + bar.size.x * i / MAX_HEALTH
 			canvas.draw_line(Vector2(x, bar.position.y), Vector2(x, bar.end.y), Color(0, 0, 0, 0.6), 1.0)

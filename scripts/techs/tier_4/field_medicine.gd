@@ -1,7 +1,7 @@
 extends Tech
 ## FLEXIBLE: can be moved to another tier or used as filler without asking.
 ## FOBs heal: each one heals one injured infantry QRF unit standing by inside
-## it 1 HP a turn (see Player.get_fob_healing_queue()).
+## it 1 HP a turn (see Player.fobs.get_healing_queue()).
 
 
 func _init() -> void:

@@ -107,6 +107,7 @@ func to_dict() -> Dictionary:
 			tile.structure_owner,
 			ResourceDeposit.Type.keys()[tile.deposit.type] if tile.deposit else null,
 			tile.deposit.amount if tile.deposit else 0,
+			tile.structure_health,
 		])
 	return {
 		"control_points": control_points.map(func(h: Vector2i) -> Array: return [h.x, h.y]),
@@ -132,6 +133,7 @@ func load_dict(data: Dictionary) -> void:
 		tile.terrain = Terrain.from_save_name(entry[2])
 		tile.structure = Structure.Type[entry[3]]
 		tile.structure_owner = int(entry[4])
+		tile.structure_health = int(entry[7])
 		if Structure.blocks_movement(tile.structure):
 			_blocking_structures[h] = tile.structure_owner
 		tile.deposit = null
@@ -181,6 +183,9 @@ func set_structure(h: Vector2i, type: Structure.Type, owner_faction := Faction.N
 	var old_type := tile.structure
 	var old_owner := tile.structure_owner
 	var by := by_faction if by_faction != Faction.NONE else new_owner
+	if type != old_type:
+		var buildable := Structure.get_buildable(type)
+		tile.structure_health = buildable.max_health if buildable else 0
 	tile.structure = type
 	tile.structure_owner = new_owner
 	if Structure.blocks_movement(type):

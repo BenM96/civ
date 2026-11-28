@@ -10,6 +10,9 @@ var deposit: ResourceDeposit
 var structure: Structure.Type = Structure.Type.NONE
 ## Faction that built the structure (Faction.NONE if there is none).
 var structure_owner := Faction.NONE
+## The structure's health, if it has any (an FOB - see Buildable.max_health):
+## it goes with the structure. 0 for none.
+var structure_health := 0
 ## A control point: build a command point on every one of these to win (see
 ## HexMap.control_points and CommandPointBuildable).
 var control_point := false

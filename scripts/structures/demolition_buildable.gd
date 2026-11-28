@@ -9,7 +9,7 @@ extends Buildable
 ## An enemy hub can be demolished too, from a tile next to it: each
 ## demolition knocks 1 off its health (see Player.damage_hub()), and at 0 the
 ## colony is knocked out. So can an enemy FOB, the same way: it has
-## Player.FOB_MAX_HEALTH (5), and at 0 it's flattened (see Player.damage_fob()).
+## FobBuildable.MAX_HEALTH (5), and at 0 it's flattened (see Player.fobs.damage()).
 ## Used by DemolishMission and CarpetBombMission; Infantry do this, not
 ## Builders.
 
@@ -63,7 +63,7 @@ func apply(map: HexMap, h: Vector2i, owner_faction: int) -> void:
 	var tile := map.get_tile(h)
 	var fob_owner: Player = map.players.get(tile.structure_owner) if tile.structure == Structure.Type.FOB else null
 	if fob_owner and fob_owner.id != owner_faction:  # Our own goes in one go.
-		fob_owner.damage_fob(h, map.players.get(owner_faction))  # Flattens it at 0.
+		fob_owner.fobs.damage(h, map.players.get(owner_faction))  # Flattens it at 0.
 		return
 	flatten(map, h, owner_faction)
 

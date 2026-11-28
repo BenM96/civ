@@ -33,6 +33,14 @@ var structure_type := Structure.Type.NONE
 ## Whether resources travel through this structure as part of a hub's
 ## supply network.
 var carries_resources := false
+## Whether other colonies' units have to go round a tile with this
+## structure (see HexMap.find_path()).
+var blocks_movement := false
+## Health the structure has when built (HexTile.structure_health), or 0 if
+## it has none (it goes in one demolition).
+var max_health := 0
+## Whether another colony's Infantry can capture it (see CaptureMission).
+var can_be_captured := false
 ## Ids of buildables that must be on the same tile first, e.g. a conveyor
 ## needs a "foundation". Builders build them automatically.
 var requires: Array[String] = []

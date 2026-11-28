@@ -30,7 +30,7 @@ extends Mission
 ## cut off from the hub, the unit is based at the hub again and heads home.
 ## Hurt or broken, it goes home to heal and comes back to the same FOB -
 ## except that once Field Medicine is researched, hurt infantry stay and heal
-## inside the FOB (one at a time, see Player.get_fob_healing_queue()), still
+## inside the FOB (one at a time, see Player.fobs.get_healing_queue()), still
 ## setting off after intruders meanwhile. Broken ones always go home.
 
 ## Turns of duty when a unit is dragged into the QRF room: no limit.
@@ -68,7 +68,7 @@ static func menu_choices(_player: Player, _unit: Unit) -> Array:
 
 ## Only with an FOB linked to the hub, to pick the hub or an FOB as its base.
 static func needs_target(player: Player, _kind: String) -> bool:
-	return player != null and not player.get_fob_bases().is_empty()
+	return player != null and not player.fobs.get_bases().is_empty()
 
 
 static func target_hint(_player: Player, _kind: String) -> String:
@@ -83,7 +83,7 @@ func base_hex() -> Vector2i:
 ## Whether `h` can be a QRF base for `player`: the hub, or one of its FOBs
 ## linked to the hub by belts.
 static func is_valid_base(player: Player, h: Vector2i) -> bool:
-	return h == player.hex or h in player.get_fob_bases()
+	return h == player.hex or h in player.fobs.get_bases()
 
 
 func get_invalid_reason(u: Unit) -> String:
@@ -137,7 +137,7 @@ func prepare() -> void:
 		return  # Out chasing (or fighting, or on the way to its base): decides once there.
 	if turns_left == 0:
 		complete()
-	elif unit.is_injured() and base != null and unit.player.fob_heals(unit):
+	elif unit.is_injured() and base != null and unit.player.fobs.heals(unit):
 		pass  # Heals inside the FOB (Field Medicine), still on duty.
 	elif unit.is_injured() and unit.player.get_healing_room_for(unit) != null:
 		_off_to_heal = true
@@ -162,7 +162,7 @@ func get_progress_text() -> String:
 	if _chasing != null:
 		return "QRF: heading for the enemy at (%d, %d)" % [_chasing.x, _chasing.y]
 	if unit.hex == base_hex():
-		var healing := unit.player.get_fob_healing_text(unit)
+		var healing := unit.player.fobs.get_healing_text(unit)
 		return "QRF: standing by" + (" in the FOB" if base != null else "") + (" - " + healing if healing != "" else "")
 	return "QRF: no enemies on our structures - returning to %s (%d turn(s) left)" % [
 		"the FOB" if base != null else "the hub", unit.estimate_turns(unit.get_remaining_path())]

@@ -20,6 +20,7 @@ func _init() -> void:
 	cost = {ResourceDeposit.Type.TITANIUM: 2, ResourceDeposit.Type.SEDIMENT: 2}
 	build_turns = 1
 	structure_type = Structure.Type.EXTRACTOR
+	can_be_captured = true
 	carries_resources = true
 	requires = ["conveyor"]
 	line_of = "conveyor"

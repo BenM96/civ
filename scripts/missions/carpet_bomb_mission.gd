@@ -67,7 +67,7 @@ func get_completion_text() -> String:
 		return "bombed %s (%d/%d health left)" % [_what, hub.hub_health, Player.HUB_MAX_HEALTH]
 	var fob_owner := _damaged_fob_owner()
 	if fob_owner:
-		return "damaged the FOB at (%d, %d) (%d/%d health left)" % [target.x, target.y, fob_owner.get_fob_health(target), Player.FOB_MAX_HEALTH]
+		return "damaged the FOB at (%d, %d) (%d/%d health left)" % [target.x, target.y, fob_owner.fobs.get_health(target), FobBuildable.MAX_HEALTH]
 	return "carpet bombed the %s at (%d, %d)" % [_what, target.x, target.y]
 
 
@@ -146,7 +146,7 @@ func load_dict(data: Dictionary) -> void:
 
 
 ## The owner of the FOB still standing on the target after it was hit (it
-## takes several - see Player.damage_fob()), or null.
+## takes several - see Player.fobs.damage()), or null.
 func _damaged_fob_owner() -> Player:
 	if unit == null:
 		return null

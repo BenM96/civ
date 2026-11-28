@@ -112,6 +112,8 @@ var inventory: Dictionary = {}
 ## The colony's battle groups (see BattleGroups). Their stars and units are
 ## in `units` like any other; this holds the rules.
 var battle_groups: BattleGroups
+## Our FOBs (see Fobs).
+var fobs: Fobs
 ## Units this hub knows how to train.
 var blueprints: Array[UnitBlueprint] = []
 ## Only the first order progresses; the rest wait their turn.
@@ -123,18 +125,6 @@ var military_trained := 0
 ## The Central Hub panel's Regroup button is on: military units coming
 ## home join the regroup (see start_regroup()). Part of the saved game.
 var regroup_active := false
-## How many FOBs this colony has ever built (each costs double the last -
-## see FobBuildable). Part of the saved game.
-var fobs_built := 0
-## FOB hex -> unit ids in the order they'll be healed there (see
-## get_fob_healing_queue()). Part of the saved game.
-var fob_healing_order: Dictionary = {}
-## A new FOB's health. Each demolish by an enemy Infantry, or Bomber run,
-## takes 1 off; at 0 it's destroyed (see damage_fob()).
-const FOB_MAX_HEALTH := 5
-## FOB hex -> its health, for our FOBs that aren't at FOB_MAX_HEALTH (see
-## get_fob_health()). Part of the saved game.
-var fob_health: Dictionary = {}
 ## Structures this hub's Builders can construct.
 var buildables: Array[Buildable] = []
 ## Supply network: hex -> next hex towards the hub, for every tile linked
@@ -155,6 +145,7 @@ var _units_ever_had: Dictionary = {}
 
 func _init() -> void:
 	battle_groups = BattleGroups.new(self)
+	fobs = Fobs.new(self)
 	# Units this hub can train. Their costs, training times and upkeep are
 	# set in each unit's own script (scripts/units/<type>/).
 	for unit_script in [
@@ -286,7 +277,7 @@ func _has_unlock(tech: Tech) -> bool:
 
 
 ## The techs we've researched.
-func _researched_techs() -> Array[Tech]:
+func get_researched_techs() -> Array[Tech]:
 	var result: Array[Tech] = []
 	for tech_id in researched:
 		var tech := TechList.get_tech(tech_id)
@@ -300,7 +291,7 @@ func _researched_techs() -> Array[Tech]:
 func get_building_limit(building_id: String) -> int:
 	var type := get_building_type(building_id)
 	var limit := type.max_count if type else 0
-	for tech in _researched_techs():
+	for tech in get_researched_techs():
 		limit += tech.building_limit_bonus.get(building_id, 0)
 	return limit
 
@@ -309,7 +300,7 @@ func get_building_limit(building_id: String) -> int:
 ## BASE_BUILDER_LIMIT, raised by the Workforce techs.
 func get_builder_limit() -> int:
 	var limit := BASE_BUILDER_LIMIT
-	for tech in _researched_techs():
+	for tech in get_researched_techs():
 		limit += tech.builder_limit_bonus
 	return limit
 
@@ -338,7 +329,7 @@ func get_unit_limit(unit_name: String) -> int:
 ## (Weapons techs, Civil Defence).
 func get_type_damage_bonus(attacker: Unit.UnitType, target: Unit.UnitType) -> int:
 	var bonus := 0
-	for tech in _researched_techs():
+	for tech in get_researched_techs():
 		if tech.type_damage_attacker == attacker:
 			bonus += tech.type_damage_bonus.get(target, 0)
 	return bonus
@@ -348,7 +339,7 @@ func get_type_damage_bonus(attacker: Unit.UnitType, target: Unit.UnitType) -> in
 ## Extra tiles every vision-giving structure sees (CCTV - see Visibility).
 func get_vision_bonus() -> int:
 	var bonus := 0
-	for tech in _researched_techs():
+	for tech in get_researched_techs():
 		bonus += tech.vision_bonus
 	return bonus
 
@@ -364,7 +355,7 @@ func get_network_tiles() -> Array[Vector2i]:
 
 func get_movement_bonus() -> int:
 	var bonus := 0
-	for tech in _researched_techs():
+	for tech in get_researched_techs():
 		bonus += tech.movement_bonus
 	return bonus
 
@@ -373,7 +364,7 @@ func get_movement_bonus() -> int:
 ## resource's own rate plus any tech bonus (Advanced Drilling).
 func get_extractor_output(type: ResourceDeposit.Type) -> float:
 	var output := ExtractorBuildable.output_for(type)
-	for tech in _researched_techs():
+	for tech in get_researched_techs():
 		output += tech.extractor_bonus.get(type, 0.0)
 	return output
 
@@ -592,13 +583,7 @@ func get_healing_room_for(unit: Unit) -> Room:
 ## it's inside an FOB, that FOB's. Returns "" if it moved, otherwise why not.
 func move_in_healing_queue(unit: Unit, index: int) -> String:
 	if unit.player == self and unit.is_inside_fob():
-		var queue := get_fob_healing_queue(unit.hex)
-		if not unit in queue:
-			return "%s isn't waiting to heal at the FOB" % unit.display_name
-		var order: Array = fob_healing_order[unit.hex]
-		order.erase(unit.id)
-		order.insert(clampi(index, 0, order.size()), unit.id)
-		return ""
+		return fobs.move_in_healing_queue(unit, index)
 	if unit.player != self or not unit.is_in_hub():
 		return "%s isn't in the hub" % unit.display_name
 	return get_room(unit.room_id).move_in_healing_queue(self, unit, index)
@@ -909,7 +894,6 @@ func place(p_map: HexMap, p_hex: Vector2i) -> void:
 
 func _on_tile_changed(_h: Vector2i) -> void:
 	update_network()
-	_forget_lost_fobs()
 	# An FOB gone or cut off from the hub: QRF units inside it are out on
 	# its tile again, straight away.
 	for u in units:
@@ -967,141 +951,6 @@ func is_supply_connected(h: Vector2i) -> bool:
 	return _network.has(h)
 
 
-## Our FOBs linked to the hub by belts - the places QRF units can be based
-## besides the hub (see QrfMission), nearest the hub first.
-func get_fob_bases() -> Array[Vector2i]:
-	var result: Array[Vector2i] = []
-	for h: Vector2i in _network:
-		var tile := map.get_tile(h)
-		if tile.structure == Structure.Type.FOB and tile.structure_owner == id:
-			result.append(h)
-	result.sort_custom(func(a: Vector2i, b: Vector2i) -> bool:
-		return Hex.distance(a, hex) < Hex.distance(b, hex) or (Hex.distance(a, hex) == Hex.distance(b, hex) and (a.x < b.x or (a.x == b.x and a.y < b.y))))
-	return result
-
-
-# --- FOB health ----------------------------------------------------------------
-
-## The health of our FOB at `h` (FOB_MAX_HEALTH unless it's been damaged).
-func get_fob_health(h: Vector2i) -> int:
-	return fob_health.get(h, FOB_MAX_HEALTH)
-
-
-## `attacker` demolished or bombed part of our FOB at `h`: 1 health off. At
-## 0 it's destroyed like anything else demolished - flattened to Rubble -
-## and any QRF units inside come out. Returns the health left.
-func damage_fob(h: Vector2i, attacker: Player) -> int:
-	var health := get_fob_health(h) - 1
-	if health > 0:
-		fob_health[h] = health
-		map.mark_dirty(h)
-		unit_event.emit("Our FOB at (%d, %d) was damaged by the %s: %d/%d health left" % [
-			h.x, h.y, Faction.get_display_name(attacker.id).to_lower() if attacker else "enemy", health, FOB_MAX_HEALTH])
-		return health
-	fob_health.erase(h)
-	DemolitionBuildable.flatten(map, h, attacker.id if attacker else Faction.NONE)
-	return 0
-
-
-## A Builder repaired our FOB at `h` (see RepairMission): 1 health back.
-func repair_fob(h: Vector2i) -> void:
-	var health := mini(get_fob_health(h) + 1, FOB_MAX_HEALTH)
-	if health >= FOB_MAX_HEALTH:
-		fob_health.erase(h)
-	else:
-		fob_health[h] = health
-	map.mark_dirty(h)
-
-
-## Forgets the health of FOBs that are gone (destroyed, or demolished by us).
-func _forget_lost_fobs() -> void:
-	for h: Vector2i in fob_health.keys():
-		var tile := map.get_tile(h)
-		if tile == null or tile.structure != Structure.Type.FOB or tile.structure_owner != id:
-			fob_health.erase(h)
-
-
-# --- FOB healing (Field Medicine) -------------------------------------------
-
-## HP a turn each FOB heals one injured unit inside it (0 until a tech like
-## Field Medicine is researched).
-func get_fob_heal_rate() -> int:
-	var rate := 0
-	for tech in _researched_techs():
-		rate += tech.fob_heal_rate
-	return rate
-
-
-## Whether an FOB of ours would heal `unit` while it's inside: infantry,
-## once we can heal at FOBs at all.
-func fob_heals(unit: Unit) -> bool:
-	return unit.unit_type == Unit.UnitType.INFANTRY and get_fob_heal_rate() > 0
-
-
-## Our units on QRF duty based at the FOB at `h` - inside it or out chasing -
-## in unit id order.
-func get_fob_units(h: Vector2i) -> Array[Unit]:
-	var result: Array[Unit] = []
-	for u in units:
-		if u.mission is QrfMission and (u.mission as QrfMission).base == h:
-			result.append(u)
-	return result
-
-
-## The injured units inside the FOB at `h` it heals, in healing order: the
-## first is healed (get_fob_heal_rate() HP a turn), the rest wait. Units
-## that have arrived since last time join the end of the queue. Like
-## Room.get_healing_queue(), with one place.
-func get_fob_healing_queue(h: Vector2i) -> Array[Unit]:
-	var waiting: Array[Unit] = []
-	for u in get_fob_units(h):
-		if u.is_inside_fob() and u.is_injured() and fob_heals(u):
-			waiting.append(u)
-	var order: Array[int] = []
-	for unit_id: int in fob_healing_order.get(h, []):
-		if waiting.any(func(u: Unit) -> bool: return u.id == unit_id):
-			order.append(unit_id)
-	for u in waiting:
-		if not u.id in order:
-			order.append(u.id)
-	if order.is_empty():
-		fob_healing_order.erase(h)
-	else:
-		fob_healing_order[h] = order
-	var queue: Array[Unit] = []
-	for unit_id in order:
-		queue.append(get_unit(unit_id))
-	return queue
-
-
-## E.g. "Healing - HP 4/10 (+1 a turn)" or "Waiting to heal - 1st in line"
-## for a unit in its FOB's healing queue; "" if it isn't in one.
-func get_fob_healing_text(unit: Unit) -> String:
-	if not unit.is_inside_fob():
-		return ""
-	var position := get_fob_healing_queue(unit.hex).find(unit)
-	if position < 0:
-		return ""
-	if position == 0:
-		return "Healing - HP %d/%d (+%d a turn)" % [unit.health, unit.max_health, get_fob_heal_rate()]
-	return "Waiting to heal - %s in line" % Words.ordinal(position)
-
-
-## "Hub" step: each FOB heals the first unit in its healing queue.
-func _heal_at_fobs() -> void:
-	var rate := get_fob_heal_rate()
-	if rate <= 0:
-		return
-	for h in get_fob_bases():
-		var queue := get_fob_healing_queue(h)
-		if queue.is_empty():
-			continue
-		var unit := queue[0]
-		unit.heal(rate)
-		if not unit.is_injured():
-			unit_event.emit("%s has healed at the FOB at (%d, %d)" % [unit.display_name, h.x, h.y])
-
-
 ## How many of the map's control points have one of our command points on
 ## them, linked to the hub by belts (only those count towards victory).
 func count_linked_command_points() -> int:
@@ -1119,7 +968,7 @@ func count_linked_command_points() -> int:
 ## first (ties at random - see Combat).
 func get_initiative() -> int:
 	var initiative := count_linked_command_points()
-	for tech in _researched_techs():
+	for tech in get_researched_techs():
 		initiative += tech.initiative_bonus
 	return initiative
 
@@ -1284,7 +1133,7 @@ func run_hub() -> void:
 	_process_training()
 	for room in rooms:
 		room.process_turn(self)
-	_heal_at_fobs()
+	fobs.heal_all()
 	check_regroup()
 	battle_groups.update()
 	repeat_orders()
@@ -1743,7 +1592,7 @@ func to_dict() -> Dictionary:
 	for room in rooms:
 		if not room.healing_order.is_empty():
 			healing[room.id] = room.healing_order.duplicate()
-	return {
+	var data := {
 		"extractor_progress": progress,
 		"research_progress": _research_progress,
 		"id": id,
@@ -1760,17 +1609,14 @@ func to_dict() -> Dictionary:
 		"hub_health": hub_health,
 		"military_trained": military_trained,
 		"regroup_active": regroup_active,
-		"fobs_built": fobs_built,
-		"fob_healing_order": fob_healing_order.keys().map(func(h: Vector2i) -> Array:
-			return [SaveGame.hex_to_data(h), fob_healing_order[h].duplicate()]),
-		"fob_health": fob_health.keys().map(func(h: Vector2i) -> Array:
-			return [SaveGame.hex_to_data(h), fob_health[h]]),
 		"hub_repaired_this_turn": hub_repaired_this_turn,
 		"inventory": SaveGame.resources_to_data(inventory),
 		"units_named": _units_ever_had.duplicate(),
 		"training": training,
 		"units": unit_data,
 	}
+	data.merge(fobs.to_dict())
+	return data
 
 
 ## Restores what to_dict() saved. The hub must already be placed.
@@ -1827,16 +1673,7 @@ func load_dict(data: Dictionary) -> void:
 	hub_health = int(data["hub_health"])
 	military_trained = int(data["military_trained"])
 	regroup_active = bool(data["regroup_active"])
-	fobs_built = int(data["fobs_built"])
-	fob_healing_order.clear()
-	for entry: Array in data["fob_healing_order"]:
-		var ids: Array[int] = []
-		for unit_id in entry[1]:
-			ids.append(int(unit_id))
-		fob_healing_order[SaveGame.hex_from_data(entry[0])] = ids
-	fob_health.clear()
-	for entry: Array in data["fob_health"]:
-		fob_health[SaveGame.hex_from_data(entry[0])] = int(entry[1])
+	fobs.load_dict(data)
 	hub_repaired_this_turn = bool(data["hub_repaired_this_turn"])
 	buildings_changed.emit()
 	if data["collapsed"]:

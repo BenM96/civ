@@ -46,7 +46,7 @@ var initiative_bonus := 0
 ## ResourceDeposit.Type -> float.
 var extractor_bonus: Dictionary = {}
 ## HP a turn each FOB heals one injured infantry unit inside it (see
-## Player.get_fob_heal_rate()). 0: FOBs don't heal.
+## Player.fobs.get_heal_rate()). 0: FOBs don't heal.
 var fob_heal_rate := 0
 ## How many tiles further every structure that gives vision sees through the
 ## fog of war (see Visibility, Player.get_vision_bonus()).

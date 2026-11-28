@@ -114,6 +114,7 @@ func show_as_before(h: Vector2i) -> void:
 	copy.deposit = tile.deposit
 	copy.structure = tile.structure
 	copy.structure_owner = tile.structure_owner
+	copy.structure_health = tile.structure_health
 	copy.control_point = tile.control_point
 	_shown_before[h] = copy
 

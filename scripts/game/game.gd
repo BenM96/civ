@@ -858,7 +858,7 @@ func _structure_info(tile: HexTile) -> String:
 		return text + " on a control point - NOT linked to the hub, doesn't count towards victory"
 	text += " - connected to the hub" if connected else " - not connected to the hub"
 	if tile.structure == Structure.Type.FOB and owner_player:
-		text += "\nHealth %d/%d" % [owner_player.get_fob_health(tile.coord), Player.FOB_MAX_HEALTH]
+		text += "\nHealth %d/%d" % [owner_player.fobs.get_health(tile.coord), FobBuildable.MAX_HEALTH]
 	if tile.structure == Structure.Type.FOB and tile.structure_owner == local_player.id:
 		var inside := local_player.units.filter(func(u: Unit) -> bool:
 			return u.hex == tile.coord and u.is_inside_fob()).size()

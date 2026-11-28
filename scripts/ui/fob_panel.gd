@@ -31,7 +31,7 @@ func fill() -> void:
 		add_note("This FOB is gone.")
 		return
 	add(_make_fob_health_row())
-	if player.get_fob_health(fob) < Player.FOB_MAX_HEALTH:
+	if player.fobs.get_health(fob) < FobBuildable.MAX_HEALTH:
 		add_note("Damaged: give a Builder Repair FOB (%s each) to restore 1 health." % Cost.format(FobRepairBuildable.COST))
 	if player.is_supply_connected(fob):
 		add_note("Linked to the hub by belts: QRF units can be based here.")
@@ -47,15 +47,15 @@ func fill() -> void:
 	box.add_child(column)
 	add(box)
 
-	var based := player.get_fob_units(fob)
+	var based := player.fobs.get_units(fob)
 	var away: Array[Unit] = []  # Gone home to heal; back here afterwards.
 	for u in player.units:
 		if u.mission == null and u.rejoin_kind == "qrf" and u.rejoin_base == fob:
 			away.append(u)
 	column.add_child(UiStyle.heading("QRF based here" + ("  (%d)" % (based.size() + away.size()) if not based.is_empty() or not away.is_empty() else "")))
 
-	var rate := player.get_fob_heal_rate()
-	var queue := player.get_fob_healing_queue(fob)
+	var rate := player.fobs.get_heal_rate()
+	var queue := player.fobs.get_healing_queue(fob)
 	var healing_now: Array[Unit] = []
 	if rate > 0:
 		column.add_child(_small_text("Field Medicine: heals 1 infantry at a time, +%d HP a turn" % rate))
@@ -84,13 +84,13 @@ func fill() -> void:
 ## The FOB's health (enemy Infantry demolishing it or Bombers take 1 off; at
 ## 0 it's destroyed), as a bar like the hub's.
 func _make_fob_health_row() -> HBoxContainer:
-	var health := player.get_fob_health(fob)
+	var health := player.fobs.get_health(fob)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 10)
 	row.tooltip_text = "Enemy Infantry next to the FOB demolish 1 health every %d turns, and each Bomber run takes 1; at 0 it's destroyed." % DemolitionBuildable.new().build_turns
 	var label := Label.new()
-	label.text = "FOB health %d/%d" % [health, Player.FOB_MAX_HEALTH]
-	var share := float(health) / Player.FOB_MAX_HEALTH
+	label.text = "FOB health %d/%d" % [health, FobBuildable.MAX_HEALTH]
+	var share := float(health) / FobBuildable.MAX_HEALTH
 	var fill_color := Color(0.35, 0.85, 0.35)
 	if share <= 0.3:
 		fill_color = Color(1.0, 0.35, 0.3)
@@ -102,7 +102,7 @@ func _make_fob_health_row() -> HBoxContainer:
 	var bar := ProgressBar.new()
 	bar.add_theme_stylebox_override("background", UiStyle.box_style(Color(0.08, 0.08, 0.08), Color(0.4, 0.4, 0.4), 1, 3))
 	bar.add_theme_stylebox_override("fill", UiStyle.box_style(fill_color, fill_color, 0, 3))
-	bar.max_value = Player.FOB_MAX_HEALTH
+	bar.max_value = FobBuildable.MAX_HEALTH
 	bar.value = health
 	bar.show_percentage = false
 	bar.custom_minimum_size = Vector2(120, 14)
@@ -132,7 +132,7 @@ func _make_fob_healing_box(healing: Array[Unit]) -> PanelContainer:
 ## turn)" or "Out: heading for the enemy at (3, 4)".
 func _fob_status(u: Unit) -> String:
 	if u.is_inside_fob():
-		var healing := player.get_fob_healing_text(u)
+		var healing := player.fobs.get_healing_text(u)
 		return "Inside" + (" - " + healing if healing != "" else ", standing by")
 	return "Out: " + u.mission.get_progress_text().trim_prefix("QRF: ")
 
@@ -141,7 +141,7 @@ func _fob_status(u: Unit) -> String:
 ## dragged onto each other to reorder it.
 func _make_fob_card(u: Unit, status: String) -> PanelContainer:
 	var card := _card(u.body_color)
-	var in_queue := u in player.get_fob_healing_queue(fob)
+	var in_queue := u in player.fobs.get_healing_queue(fob)
 	card.tooltip_text = "%s (%s)\n%s" % [u.display_name, Unit.get_type_name(u.unit_type), u.get_status_text()]
 	if in_queue:
 		card.tooltip_text += "\nDrag onto another injured unit here to move it to that place in the healing queue."
@@ -189,7 +189,7 @@ func _drop_fob(_at: Vector2, data: Variant, onto: Unit) -> void:
 func _fob_swap_index(u: Unit, onto: Unit) -> int:
 	if u == null or onto == null or u == onto:
 		return -1
-	var queue := player.get_fob_healing_queue(fob)
+	var queue := player.fobs.get_healing_queue(fob)
 	if not u in queue:
 		return -1
 	return queue.find(onto)
