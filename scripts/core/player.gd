@@ -67,13 +67,13 @@ var is_ai := false
 ## Colonies on the same team are allies: they never fight each other (their
 ## units don't start battles or shoot each other), can't aim missions at
 ## each other's structures or hubs, and win together (control points held
-## by any of them count for all - see TurnManager). At the moment you play
-## alone (HUMAN_TEAM) against every AI (AI_TEAM).
+## by any of them count for all - see TurnManager). Picked when the game is
+## set up (see GameSetup).
 var team := 0
 
-const HUMAN_TEAM := 0
-
-const AI_TEAM := 1
+## Which Faction.PALETTE colour (and so name) this colony has. Set before
+## place(); Game passes every colony's to Faction.set_colours().
+var colour := 0
 
 ## Where the hub stands on the map. Units set out from and return here.
 var hex: Vector2i
@@ -1108,6 +1108,7 @@ func to_dict() -> Dictionary:
 		"id": id,
 		"is_ai": is_ai,
 		"team": team,
+		"colour": colour,
 		"buildings": buildings.map(func(b: Building) -> String: return b.id),
 		"building_queue": building_queue.duplicate(),
 		"researched": researched.duplicate(),

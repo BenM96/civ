@@ -1,11 +1,34 @@
 # Civ (working title)
 
 A turn-based colony strategy game on Mars, played on a hex map. You run one
-colony against four computer-controlled rivals: gather resources, build a
+colony against computer-controlled rivals: gather resources, build a
 supply network, grow your workforce and race to be the first to hold a
 **command point on every control point** on the map.
 
 Made with [Godot 4.7](https://godotengine.org/).
+
+## Starting a game
+
+The game opens on the main menu. **Single player** leads to the game setup:
+
+- **Map size**: Small, Medium, Large (the default) or Huge. Each says how
+  many colonies it suits and the most it holds:
+
+  | Size | Tiles | Best with | Holds up to |
+  |---|---|---|---|
+  | Small | 28 x 18 | 2 | 3 |
+  | Medium | 34 x 22 | 3 | 4 |
+  | Large | 40 x 26 | 5 | 6 |
+  | Huge | 52 x 34 | 8 | 10 |
+
+- **Colonies**: one row per colony, yours first. Click a colony's colour to
+  move it to the next one nobody else has (its name goes with it: "Pink
+  colony"), and its team to move it to the next team. **Add AI player** adds
+  a computer colony on a team of its own; **Remove** takes one out. A new
+  setup has you on team 1 against three AIs together on team 2.
+
+**Start game** needs at least two teams, and no more colonies than the map
+holds.
 
 ## How to play
 
@@ -30,8 +53,8 @@ icon then "5 (+1)" (hover over one for its name), then your command points
 
 ### Teams
 
-Colonies on the same team are allies. You play alone; every computer
-colony is on one team against you. Allies never fight each other: their
+Colonies on the same team are allies (teams are picked when the game is set
+up - see Starting a game). Allies never fight each other: their
 units share tiles and pass each other without starting a battle, and in a
 battle they never shoot each other. They can't capture, demolish or carpet
 bomb each other's structures or hubs, and their QRF and interceptors only go

@@ -9,14 +9,20 @@ the code that does it lives.
 
 ## 1. The scene
 
-There is one scene, `scenes/main.tscn`. Everything else is made in code.
+There are two scenes. The game opens on `scenes/main_menu.tscn` (`MainMenu`,
+`scripts/ui/main_menu.gd`): the title, then the game setup screen (map size,
+and each colony's colour and team). Start game puts the choices in a
+`GameSetup` (`scripts/game/game_setup.gd`), hands it over in the static
+`Game.pending_setup` and switches to `scenes/main.tscn`, the game itself,
+drawn below. (Run `main.tscn` on its own and it uses
+`GameSetup.default_setup()`.) Everything else is made in code.
 
 ```
 Main (Node2D)          scripts/game/game.gd         Game: builds the world, wires everything up
 ├── HexMap (Node2D)    scripts/map/hex_map.gd       the tiles and pathfinding (drawn by HexMapRenderer)
 │   └── chunks         scripts/map/hex_map_chunk.gd  (made in code: one per 8x8 block, 3 layers)
 ├── Players (Node2D)   (empty in the scene)
-│   └── Player x5      scripts/core/player.gd       added by Game: one per colony, on its hub's tile
+│   └── Player xN      scripts/core/player.gd       added by Game: one per colony, on its hub's tile
 │       ├── HubView    scripts/core/hub_view.gd     draws the hub (first child, under the units)
 │       └── Unit xN    scripts/units/...            each unit is a child node of its Player
 ├── HexOverlay         scripts/map/hex_overlay.gd   hover, path preview, target markers
@@ -35,32 +41,32 @@ room, building, buildable and tech are `RefCounted` objects, not nodes.
 ## 2. The folders and how they depend on each other
 
 ```
-                 ┌──────────────────────────────────────────┐
+				 ┌──────────────────────────────────────────┐
    input ──►     │  game/   Game  (the controller / glue)   │ ◄── signals ──  ui/  Hud + panels
-                 │          TurnManager, Attention, Notices │                    (never changes
-                 └───────┬──────────────────┬───────────────┘                     state itself)
-                         │ orders           │ end_turn()
-                         ▼                  ▼
+				 │          TurnManager, Attention, Notices │                    (never changes
+				 └───────┬──────────────────┬───────────────┘                     state itself)
+						 │ orders           │ end_turn()
+						 ▼                  ▼
    ai/ AiController ──► game/Orders  ──►  core/Player  ◄──────────►  units/Unit
-     (same orders as                      (one colony:                 (one unit; holds
-      the human)                           stockpile, units, rooms,     its Mission)
-                                           research, network...)            │
-                                              │      │                      ▼
-                                              │      └─► rooms/   buildings/     missions/
-                                              │          techs/   structures/    (what a unit
-                                              ▼                                   goes out to do)
-                                          map/ HexMap, HexTile, Terrain, ResourceDeposit
-                                          resources/ (one file per resource)
-                                          core/ Hex (hex maths), Faction (names/colours)
+	 (same orders as                      (one colony:                 (one unit; holds
+	  the human)                           stockpile, units, rooms,     its Mission)
+										   research, network...)            │
+											  │      │                      ▼
+											  │      └─► rooms/   buildings/     missions/
+											  │          techs/   structures/    (what a unit
+											  ▼                                   goes out to do)
+										  map/ HexMap, HexTile, Terrain, ResourceDeposit
+										  resources/ (one file per resource)
+										  core/ Hex (hex maths), Faction (names/colours)
 ```
 
 What each folder is for:
 
 | Folder | What's in it | Depends on |
 |---|---|---|
-| `core/` | `Player` (a colony) and the parts it holds - `PlayerResearch`, `PlayerEconomy`, `SupplyNetwork`, `PlayerTraining`, `UnitDuties`, `Fobs`, `Hub`, `BattleGroups`, `HubView` - plus `Registry` (every content list), `Hex` (axial hex maths), `Faction` (colony names/colours), and small helpers: `Cost`, `SeededRandom`, `Words` | almost everything |
-| `game/` | `Game` (setup and glue) with `TargetingController` (hover info, picking targets) and `TurnEvents` (sightings, hub hits, banners, fog), `TurnManager` (the turn loop), `Orders` (the only way to change state), `Movement` and `Combat` (the movement phase and battles), `Attention` (what's waiting on the player), `Notices` (banner texts), `SaveGame`, `CameraController` | everything |
-| `map/` | `HexMap` (tiles, pathfinding, saving), `MapGenerator` (new maps and worlds), `HexMapRenderer` (drawing), `Visibility` (fog of war), `HexTile`, `Terrain`, `ResourceDeposit`, `UnitStackLayout`, `HexOverlay`, `HexMapChunk` | `core/`, `structures/`, `resources/` |
+| `core/` | `Player` (a colony) and the parts it holds - `PlayerResearch`, `PlayerEconomy`, `SupplyNetwork`, `PlayerTraining`, `UnitDuties`, `Fobs`, `Hub`, `BattleGroups`, `HubView` - plus `Registry` (every content list), `Hex` (axial hex maths), `Faction` (the colour palette, and each colony's name/colour), and small helpers: `Cost`, `SeededRandom`, `Words` | almost everything |
+| `game/` | `Game` (setup and glue), `GameSetup` (the new game the main menu hands it) with `TargetingController` (hover info, picking targets) and `TurnEvents` (sightings, hub hits, banners, fog), `TurnManager` (the turn loop), `Orders` (the only way to change state), `Movement` and `Combat` (the movement phase and battles), `Attention` (what's waiting on the player), `Notices` (banner texts), `SaveGame`, `CameraController` | everything |
+| `map/` | `HexMap` (tiles, pathfinding, saving), `MapGenerator` (new maps and worlds), `MapSize` (the map sizes and how many colonies each holds), `HexMapRenderer` (drawing), `Visibility` (fog of war), `HexTile`, `Terrain`, `ResourceDeposit`, `UnitStackLayout`, `HexOverlay`, `HexMapChunk` | `core/`, `structures/`, `resources/` |
 | `resources/` | One `ResourceType` per resource: where it spawns, what it yields, its icon | `map/` |
 | `structures/` | `Structure` (the list of tile structure types) and a `Buildable` per thing a Builder makes (foundation, bridge, belt, extractor, command point, FOB, plus the demolition and FOB-repair "buildables"). Each holds its own data (`blocks_movement`, `max_health`, `can_be_captured`...) and draws itself (`draw()`) | `map/`, `core/` |
 | `units/` | `Unit` base, `UnitTypeInfo` (everything about a unit type), `UnitIcons` (drawing units), `UnitBlueprint` (what a hub can train), and one file per unit in `civilian/`, `infantry/`, `armour/`, `air/` | `missions/`, `core/`, `map/` |
@@ -99,23 +105,26 @@ What each folder is for:
 ```
 Game._ready()
 │
-├─ new game ─► _new_world() → MapGenerator.create_world()   (up to WORLD_TRIES = 20 maps)
+├─ new game ─► _new_world()                       pending_setup (or GameSetup.default_setup()):
+│              │                                  map size from MapSize, one colony per entry
+│              MapGenerator.create_world()        (up to WORLD_TRIES = 20 maps)
 │              ├─ _generate_world()               (up to 20 tries)
 │              │   ├─ HexMap.generate()           MapGenerator.fill_tiles(): noise → terrain, deposits;
 │              │   │                              then pathfinding + chunks
-│              │   └─ _pick_hub_spots(5)          biggest landmass, ≥10 apart, ≥5 from the edge
+│              │   └─ _pick_hub_spots(N)          biggest landmass, ≥10 apart, ≥5 from the edge
 │              ├─ clear_deposits_around()         no deposit right next to a hub
 │              ├─ guarantee_deposits_near()       every resource within 4 tiles
 │              ├─ place_remote_deposits()         Electrum: far from everyone, ≤15 from each hub
 │              │                                  (failure → try a new map; the last try bends the rules)
 │              ├─ place_control_points()          one per colony, 5–10 tiles out
-│              └─ Game._create_player() ×5        Player.new → place() on map → Miner, 3 Guards, Greenhouse
+│              └─ Game._create_player() ×N        Player.new (is_ai, team, colour from the setup) → place() → Miner, 3 Guards, Greenhouse
 │                                                 (Player._init made its blueprints, buildables,
 │                                                  rooms and building types)
 │
 ├─ load game ─► _load_world(save)                 HexMap.load_dict, then Player.new/place/load_dict
 │                                                 (Player.load_dict rebuilds units and missions)
 │
+├─ Faction.set_colours(each Player.colour) → colony names and colours follow the picks
 ├─ TechTrees.new(map seed) → shared by every Player
 ├─ pick local_player (first human) → Faction.local_faction
 ├─ Orders.new(map, players)
@@ -169,8 +178,8 @@ them:
 ```
 turn_started      → HUD turn/inventory, TurnEvents.update_fog() and check_sightings(), queue notices
 battles_fought    → _show_battles(): hold results on the map, wait for moves to animate,
-                    camera to each battle we were in, Hud.play_battle() (BattleView), reveal results
-                    → then the starvation popup → then the notice banners
+					camera to each battle we were in, Hud.play_battle() (BattleView), reveal results
+					→ then the starvation popup → then the notice banners
 unit_starved      → popup (after the replays)
 colonies_eliminated → game over, or collapse the rival (+ popup if we killed its hub)
 win_goal_reached  → win popup (play can go on)
@@ -184,14 +193,14 @@ the results before the replay.
 ### 4c. A unit's life
 
 ```
-            assign_mission()                   start_turn()                mission complete/failed,
+			assign_mission()                   start_turn()                mission complete/failed,
  IN_HUB ─────────────────────► DEPLOYING ───────────────────► ON_MISSION ──or broke in battle──► RETURNING
  (a room:                      (Airlock / QRF room;           (begin → prepare → travel →              │
   Mission Briefing,             cancel = refund)               on_arrived → work... )                  │
   Med Bay, Garage,                                                                                     │
   quarters...)  ◄──────────────── _on_unit_returned(): unload cargo, refund materials, ◄───────────────┘
-                                  choose room (heal / refit / Mission Briefing)
-                                  → run_hub().repeat_orders() may send it out again
+								  choose room (heal / refit / Mission Briefing)
+								  → run_hub().repeat_orders() may send it out again
 ```
 
 ---

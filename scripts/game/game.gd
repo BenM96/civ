@@ -13,6 +13,10 @@ extends Node2D
 ## A saved game to load instead of starting a new one. Set it, then reload
 ## the scene (see load_game()).
 static var pending_load: Dictionary = {}
+## How to set up the next new game (the main menu fills it in - see
+## GameSetup). Null: GameSetup.default_setup(), e.g. when main.tscn is run
+## on its own.
+static var pending_setup: GameSetup = null
 
 ## Every hub gets at least one deposit of every resource within this many
 ## tiles (added at map creation if the map didn't already have one there).
@@ -20,9 +24,6 @@ static var pending_load: Dictionary = {}
 ## Skip straight past turns where every unit is already busy when the turn
 ## starts (nobody needs orders). Turns where the player acts are never skipped.
 @export var auto_skip_turns := true
-## How many computer-controlled rival colonies to add (see AiController).
-## As many as the map has room for are placed.
-@export var rival_count := 4
 ## Hubs are never placed closer together than this many tiles.
 @export var min_player_distance := 10
 ## Hubs are at least this many tiles in from the edge of the map (a hub in
@@ -74,6 +75,10 @@ func _ready() -> void:
 		_new_world()
 	else:
 		start_turn = _load_world(save)
+	var colours: Array[int] = []
+	for player in players:
+		colours.append(player.colour)
+	Faction.set_colours(colours)
 	# One set of tech trees for everyone, shuffled from the map's seed (so a
 	# loaded game gets the same ones back).
 	var tech_trees := TechTrees.new(map.last_seed)
@@ -224,6 +229,7 @@ func _load_world(data: Dictionary) -> int:
 		var player := Player.new()
 		player.id = int(player_data["id"])
 		player.is_ai = bool(player_data["is_ai"])
+		player.colour = int(player_data["colour"])
 		players_root.add_child(player)
 		player.place(map, SaveGame.hex_from_data(player_data["hex"]))
 		player.load_dict(player_data)
@@ -233,27 +239,34 @@ func _load_world(data: Dictionary) -> int:
 
 # --- World -----------------------------------------------------------------
 
-## A fresh game: a new world (see MapGenerator.create_world()) with a
-## colony on each of its hub spots.
+## A fresh game, set up as pending_setup says: a new world of its map size
+## (see MapGenerator.create_world()) with a colony on each of its hub spots.
+## If the map has fewer spots than the setup has colonies, the last AIs are
+## left out.
 func _new_world() -> void:
+	var setup := pending_setup if pending_setup != null else GameSetup.default_setup()
+	pending_setup = null
+	map.width = MapSize.width(setup.map_size)
+	map.height = MapSize.height(setup.map_size)
 	var generator := MapGenerator.new(map)
-	generator.colony_count = rival_count + 1
+	generator.colony_count = setup.players.size()
 	generator.min_player_distance = min_player_distance
 	generator.min_edge_distance = min_edge_distance
 	generator.starting_deposit_radius = starting_deposit_radius
 	var spots := generator.create_world()
 	for faction in spots.size():
-		players.append(_create_player(faction, spots[faction]))
+		players.append(_create_player(faction, spots[faction], setup.players[faction]))
 
 
-## A new player with id `faction` and its hub at `spot`, with the starting
-## units and buildings. Players start with an empty stockpile. The first
-## (Faction.PLAYER) is played from this computer; the rest are AIs.
-func _create_player(faction: int, spot: Vector2i) -> Player:
+## A new player with id `faction`, set up as `entry` says, and its hub at
+## `spot`, with the starting units and buildings. Players start with an
+## empty stockpile.
+func _create_player(faction: int, spot: Vector2i, entry: GameSetup.Entry) -> Player:
 	var new_player := Player.new()
 	new_player.id = faction
-	new_player.is_ai = faction != Faction.PLAYER
-	new_player.team = Player.AI_TEAM if new_player.is_ai else Player.HUMAN_TEAM
+	new_player.is_ai = entry.is_ai
+	new_player.team = entry.team
+	new_player.colour = entry.colour
 	players_root.add_child(new_player)
 	new_player.place(map, spot)
 	map.remove_deposit(spot)
