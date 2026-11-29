@@ -100,8 +100,7 @@ rival's.
 Once you've researched **Forward Bases** (tier 2), a Builder can build an
 **FOB** - a small fort - on one of your conveyor belts (not on a deposit,
 control point or hub; ordering one lays the belt line out to it, like an
-extractor). The first costs 10 Sediment + 20 Titanium, and each one after
-that costs double the last (2nd 20 + 40, 3rd 40 + 80...).
+extractor). Each one costs 10 Sediment + 20 Titanium.
 
 **Rebasing.** While at least one FOB is linked to your hub by belts, you
 can give a ground military unit (infantry or armour, not Guards) **Rebase**

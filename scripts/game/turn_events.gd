@@ -58,7 +58,9 @@ func update_fog() -> void:
 
 
 ## Looks for enemy units that have just come into view (out of the fog of
-## war) and queues a banner for them, unless `announce` is false.
+## war) and queues a banner for them, unless `announce` is false. Enemies on
+## one of our structures that isn't linked to the hub by belts aren't
+## announced (nor counted as seen, so they are if they move on).
 func check_sightings(announce := true) -> void:
 	var now := {}
 	var newcomers: Array[Unit] = []
@@ -67,6 +69,8 @@ func check_sightings(announce := true) -> void:
 			continue
 		for u in colony.units:
 			if not u.is_in_world() or not u.fights or u.is_inside_fob() or game.map.is_fogged(u.hex):
+				continue
+			if _on_unlinked_structure(u.hex):
 				continue
 			now[u.id] = true
 			if not sighted.has(u.id):
@@ -86,6 +90,14 @@ func check_sightings(announce := true) -> void:
 		where = "- the nearest %s" % where
 	notify(Notices.Kind.ENEMY_SIGHTED, {"who": who, "where": where}, first.hex)
 	game.hud.log_event("Enemy sighted: %s %s" % [who, where])
+
+
+## Whether `h` has one of our structures on it that isn't linked to the hub
+## by belts (and isn't next to the hub).
+func _on_unlinked_structure(h: Vector2i) -> bool:
+	var tile := game.map.get_tile(h)
+	return tile != null and tile.structure != Structure.Type.NONE and tile.structure_owner == game.local_player.id \
+		and Hex.distance(h, game.local_player.hex) > 1 and not game.local_player.is_supply_connected(h)
 
 
 ## Queues an event banner (see Notices) for after any battle replays. `at`:

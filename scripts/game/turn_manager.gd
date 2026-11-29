@@ -307,8 +307,9 @@ func _in_contact() -> bool:
 
 ## Every unit in enemy territory (a tile with a structure the colony owns,
 ## or its hub) that involves the local player: ours on theirs, or theirs on
-## ours. Each is {"unit": Unit, "owner": faction whose territory it is,
-## "ours": true if it's our unit}.
+## ours. Enemies on one of our structures that isn't linked to our hub by
+## belts don't count. Each is {"unit": Unit, "owner": faction whose
+## territory it is, "ours": true if it's our unit}.
 func get_contacts() -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
 	for colony in players:
@@ -322,6 +323,8 @@ func get_contacts() -> Array[Dictionary]:
 				owner = hub.id
 			if owner == Faction.NONE or map.are_allied(owner, colony.id):
 				continue
+			if owner == local_player.id and hub == null and not local_player.is_supply_connected(u.hex):
+				continue  # On one of our structures cut off from the hub.
 			if colony == local_player or owner == local_player.id:
 				result.append({"unit": u, "owner": owner, "ours": colony == local_player})
 	return result

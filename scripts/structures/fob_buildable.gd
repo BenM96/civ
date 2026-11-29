@@ -6,14 +6,13 @@ extends Buildable
 ##
 ## Built like a command point: on top of one of our conveyor belts, which it
 ## replaces (and still carries resources like one). Ordering one also lays
-## the foundations and belts from the hub to it. Each one costs double the
-## last: BASE_COST times 2 for every FOB the colony has ever built
-## (Player.fobs.built). It has MAX_HEALTH (5, kept on its tile): enemies demolish it
+## the foundations and belts from the hub to it. Every one costs BASE_COST,
+## however many the colony has built. It has MAX_HEALTH (5, kept on its tile): enemies demolish it
 ## (from next door) or bomb it 1 health at a time, but can't capture it;
 ## Builders repair it (RepairMission).
 
 const ID := "fob"
-## What the first one costs.
+## What each one costs.
 const BASE_COST := {ResourceDeposit.Type.SEDIMENT: 10, ResourceDeposit.Type.TITANIUM: 20}
 ## Health a new FOB has (see Fobs.damage()).
 const MAX_HEALTH := 5
@@ -31,22 +30,6 @@ func _init() -> void:
 	requires = ["conveyor"]
 	line_of = "conveyor"
 	site_name = "a tile on one of your belts"
-
-
-## What `built_before` FOBs make the next one cost.
-static func cost_after(built_before: int) -> Dictionary:
-	var result := {}
-	for type: ResourceDeposit.Type in BASE_COST:
-		result[type] = BASE_COST[type] * int(pow(2, built_before))
-	return result
-
-
-func get_cost_at(player: Player, _h: Vector2i) -> Dictionary:
-	return cost_after(player.fobs_built) if player else cost
-
-
-func get_cost_text() -> String:
-	return "%s, doubling with every FOB built" % Cost.format(BASE_COST)
 
 
 func get_invalid_reason(map: HexMap, h: Vector2i) -> String:
@@ -82,9 +65,6 @@ func is_built_at(map: HexMap, h: Vector2i, faction: int) -> bool:
 
 func apply(map: HexMap, h: Vector2i, owner_faction: int) -> void:
 	map.set_structure(h, Structure.Type.FOB, owner_faction)
-	var owner: Player = map.players.get(owner_faction)
-	if owner:
-		owner.fobs_built += 1
 
 
 ## The FOB is drawn this much bigger than a tile (see draw()).

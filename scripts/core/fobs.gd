@@ -6,9 +6,6 @@ extends RefCounted
 ## and healing hurt infantry inside them (Field Medicine).
 
 var player: Player
-## How many FOBs this colony has ever built (each costs more - see
-## FobBuildable.cost_after()). Part of the saved game.
-var built := 0
 ## FOB hex -> unit ids in the order its injured units heal (see
 ## get_healing_queue()). Part of the saved game.
 var healing_order: Dictionary = {}
@@ -185,14 +182,12 @@ func heal_all() -> void:
 ## Our part of the Player's saved data (merged into Player.to_dict()).
 func to_dict() -> Dictionary:
 	return {
-		"fobs_built": built,
 		"fob_healing_order": healing_order.keys().map(func(h: Vector2i) -> Array:
 			return [SaveGame.hex_to_data(h), healing_order[h].duplicate()]),
 	}
 
 
 func load_dict(data: Dictionary) -> void:
-	built = int(data["fobs_built"])
 	healing_order.clear()
 	for entry: Array in data["fob_healing_order"]:
 		var ids: Array[int] = []
