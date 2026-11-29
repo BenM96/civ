@@ -11,7 +11,7 @@ extends Unit
 ## aircraft first (see Combat, get_target_preference()).
 ##
 ## Drawn as a top-down outline of the aircraft (see `silhouette` and
-## Unit.draw_aircraft()), above the ground units on its tile, pointing the
+## UnitIcons.draw_aircraft()), above the ground units on its tile, pointing the
 ## way it's flying. Each air unit sets its name, numbers, damage and
 ## silhouette in its own file.
 

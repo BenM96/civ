@@ -399,12 +399,12 @@ func _draw_unit(id: int, v: Dictionary) -> void:
 	body = body.lerp(Color.WHITE, v["flash"])
 	var faction := Faction.get_color(info["faction"])
 	if v["air"]:
-		Unit.draw_aircraft(self, info.get("silhouette", ""), pos, r, faction, body, v["heading"], a)
+		UnitIcons.draw_aircraft(self, info.get("silhouette", ""), pos, r, faction, body, v["heading"], a)
 		if v["burning"]:
 			_draw_fire(pos, v["radius"])
 			return  # Just the wreck: no HP or name.
 	else:
-		Unit.draw_icon(self, info["unit_type"], pos, r, faction, body, info["short"], a)
+		UnitIcons.draw_icon(self, info["unit_type"], pos, r, faction, body, info["short"], a)
 		if v["dead"]:
 			var d := r * 0.6
 			draw_line(pos + Vector2(-d, -d), pos + Vector2(d, d), Color(0.1, 0, 0, a), 4.0)
