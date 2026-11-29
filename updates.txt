@@ -1,5 +1,7 @@
 Below are things I want to change. Read all of the items and lets make a plan to implement
 
-allow units to join and lave battle groups when they are in the hub on qrf duty. I see no reason why units shouldn't be abel to join and leave while battle group isin the hub
+Don't have a pop up for eimy in teritory if it is not connected to the hub
 
-when there are no more units to give orders to close the mission breifin window
+game creshed when i tried to pick taget for fob
+
+Don't double the cost of a fob
