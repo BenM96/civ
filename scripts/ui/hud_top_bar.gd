@@ -1,0 +1,163 @@
+class_name HudTopBar
+extends PanelContainer
+## The bar across the top of the screen (Hud.top_bar): the turn, every
+## resource (stockpile and change per turn), command points and initiative,
+## the controls help (or a hint while picking a target), Skip idle turns,
+## and End Turn / Next. Its buttons emit the Hud's signals.
+
+var hud: Hud
+var _turn_label: Label
+## ResourceDeposit.Type -> Label
+var _inventory_labels: Dictionary = {}
+## "Command points: 1/5" - progress towards victory.
+var _command_points_label: Label
+var _initiative_label: Label
+var _hint_label: Label
+var _help_label: Label
+var end_turn_button: Button
+
+
+func _init(p_hud: Hud, shortcuts_text: String) -> void:
+	hud = p_hud
+	anchor_right = 1.0
+	var top_style := UiStyle.bar_style()
+	top_style.border_width_bottom = 2
+	add_theme_stylebox_override("panel", top_style)
+	var top_row := HBoxContainer.new()
+	add_child(top_row)
+	_turn_label = Label.new()
+	_turn_label.add_theme_font_size_override("font_size", 20)
+	top_row.add_child(_turn_label)
+	# One icon and coloured number per resource, in a fixed order (the name
+	# is in the hover text).
+	for type in [ResourceDeposit.Type.BIOMASS, ResourceDeposit.Type.TITANIUM, ResourceDeposit.Type.SEDIMENT,
+			ResourceDeposit.Type.GOLD, ResourceDeposit.Type.ELECTRUM]:
+		var label := Label.new()
+		label.add_theme_font_size_override("font_size", 15)
+		label.add_theme_color_override("font_color", ResourceDeposit.get_type_color(type))
+		label.mouse_filter = Control.MOUSE_FILTER_PASS  # So the tooltip shows.
+		_add_icon_item(top_row, TopBarIcon.new(TopBarIcon.Kind.RESOURCE, type), label)
+		_inventory_labels[type] = label
+	_command_points_label = Label.new()
+	_command_points_label.add_theme_font_size_override("font_size", 15)
+	_command_points_label.add_theme_color_override("font_color", Color(1.0, 0.82, 0.3))
+	_command_points_label.mouse_filter = Control.MOUSE_FILTER_PASS
+	_add_icon_item(top_row, TopBarIcon.new(TopBarIcon.Kind.COMMAND_POINT), _command_points_label,
+		"Command points you hold on the map's control points (gold-ringed tiles with a flag), linked to your hub by belts.\nHold every one at the end of a turn to win.")
+	_initiative_label = Label.new()
+	_initiative_label.add_theme_font_size_override("font_size", 15)
+	_initiative_label.add_theme_color_override("font_color", Color(0.55, 0.85, 1.0))
+	_initiative_label.mouse_filter = Control.MOUSE_FILTER_PASS
+	_add_icon_item(top_row, TopBarIcon.new(TopBarIcon.Kind.INITIATIVE), _initiative_label,
+		"Initiative: +1 for each linked command point, plus the Initiative techs. Not stored.\nIn a battle the colony with the most initiative fires first (ties at random).")
+	# Hint (shown while choosing a target; replaces the controls help)
+	_hint_label = Label.new()
+	_hint_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_hint_label.add_theme_color_override("font_color", Color(1.0, 0.9, 0.4))
+	_hint_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_hint_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_hint_label.visible = false
+	top_row.add_child(_hint_label)
+	_help_label = Label.new()
+	_help_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_help_label.text = "WASD: pan   Wheel: zoom   %s   " % shortcuts_text
+	_help_label.modulate = Color(1, 1, 1, 0.6)
+	_help_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_help_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	top_row.add_child(_help_label)
+	var auto_end := CheckBox.new()
+	auto_end.text = "Skip idle turns"
+	auto_end.button_pressed = true
+	auto_end.focus_mode = Control.FOCUS_NONE
+	auto_end.tooltip_text = "Move straight on to the next turn when every unit is already busy at the start of a turn.\nTurns where you give orders are never ended for you."
+	auto_end.toggled.connect(func(on: bool) -> void: hud.auto_end_toggled.emit(on))
+	top_row.add_child(auto_end)
+	# TESTING ONLY - remove before release (with Orders.debug_resources()).
+	var debug_give := UiStyle.make_button("+%d (test)" % Orders.DEBUG_RESOURCE_AMOUNT,
+		func() -> void: hud.debug_resources_requested.emit())
+	debug_give.tooltip_text = "Testing only: give your colony %d of every resource." % Orders.DEBUG_RESOURCE_AMOUNT
+	top_row.add_child(debug_give)
+	end_turn_button = UiStyle.make_button(Hud.END_TURN_TEXT, func() -> void: hud.end_turn_requested.emit())
+	end_turn_button.custom_minimum_size.x = 140
+	top_row.add_child(end_turn_button)
+
+
+func set_turn(turn: int) -> void:
+	_turn_label.text = "Turn %d" % turn
+
+
+## Adds an icon and its number label to the top bar, a little apart from
+## what's before. `tooltip` (if given) is shown on both.
+func _add_icon_item(row: HBoxContainer, icon: TopBarIcon, label: Label, tooltip := "") -> void:
+	var gap := Control.new()
+	gap.custom_minimum_size.x = 8
+	row.add_child(gap)
+	var item := HBoxContainer.new()
+	item.add_theme_constant_override("separation", 3)
+	item.add_child(icon)
+	item.add_child(label)
+	row.add_child(item)
+	if tooltip != "":
+		icon.tooltip_text = tooltip
+		label.tooltip_text = tooltip
+
+
+## Shows every resource type, including ones the hub has none of yet, plus
+## the net change per turn, e.g. "5 (+1)" by the Titanium icon. Resources
+## that aren't stored show only their production, e.g. "+2/turn" by the
+## Biomass icon (red below zero, when units are starving). The names are in
+## the hover text.
+func set_inventory(inventory: Dictionary, income: Dictionary = {}) -> void:
+	for type in _inventory_labels:
+		var label: Label = _inventory_labels[type]
+		var type_name := ResourceDeposit.get_type_name(type)
+		if not ResourceDeposit.get_info(type).stored:
+			var rate: float = income.get(type, 0.0)
+			label.text = "%s/turn" % ResourceDeposit.format_change(rate)
+			label.add_theme_color_override("font_color",
+				Hud.STARVING_COLOR if rate < 0 else ResourceDeposit.get_type_color(type))
+			label.tooltip_text = "Biomass made each turn (Greenhouses, Biomass extractors) less what your units eat (units in training count from the moment they're ordered). It isn't stored.\nBelow zero, one unit starves every turn - the most injured first, the Miner and Builders last." if rate >= 0 \
+				else "Your units eat more biomass than the colony makes: one unit will starve at the end of every turn until this is back to zero or above.\nBuild a Greenhouse (Buildings, B) or connect a Biomass extractor."
+			label.tooltip_text = "%s: %s a turn\n%s" % [type_name, ResourceDeposit.format_change(rate), label.tooltip_text]
+			_set_icon_tooltip(label)
+			continue
+		label.text = str(inventory.get(type, 0))
+		if not is_zero_approx(income.get(type, 0.0)):
+			label.text += " (%s)" % ResourceDeposit.format_change(income[type])
+		label.tooltip_text = "%s: %d in the stockpile" % [type_name, inventory.get(type, 0)]
+		if not is_zero_approx(income.get(type, 0.0)):
+			label.tooltip_text += ", %s a turn" % ResourceDeposit.format_change(income[type])
+		_set_icon_tooltip(label)
+
+
+## Progress towards victory: linked command points held of the map's
+## control points - and our initiative (see Player.get_initiative()).
+func set_command_points(held: int, total: int, initiative: int) -> void:
+	_command_points_label.text = "%d/%d" % [held, total]
+	_initiative_label.text = str(initiative)
+
+
+## Gives a resource's icon the same hover text as its number.
+func _set_icon_tooltip(label: Label) -> void:
+	var icon := label.get_parent().get_child(0) as Control
+	icon.tooltip_text = label.tooltip_text
+
+
+## Shows "Next" on the End Turn button while something wants the player's
+## attention (see Attention), with `why` as its tooltip; otherwise End Turn.
+func set_next_turn_hint(show_next: bool, why: String) -> void:
+	var text := Hud.NEXT_TEXT if show_next else Hud.END_TURN_TEXT
+	if end_turn_button.text != text:
+		end_turn_button.text = text
+	if show_next:
+		end_turn_button.tooltip_text = why + "\nClick to see it. Closing that panel counts it as dealt with."
+	else:
+		end_turn_button.tooltip_text = "End the turn: every colony's orders play out at once."
+
+
+## Shows a hint (e.g. while picking a target) in place of the controls help;
+## "" shows the help again.
+func set_hint(text: String) -> void:
+	_hint_label.text = text
+	_hint_label.visible = text != ""
+	_help_label.visible = text == ""
