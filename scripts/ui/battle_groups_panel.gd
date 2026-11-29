@@ -101,7 +101,7 @@ func _make_pool() -> PanelContainer:
 ## drops (putting a unit in the group).
 func _make_group_box(number: int) -> PanelContainer:
 	var group := player.battle_groups.get_group(number)
-	var editable := player.battle_groups.is_editable(group)
+	var editable := player.battle_groups.is_editable(group) or player.battle_groups.is_on_qrf_standby(group)
 	var box := _box(BOX_COLOR if editable else LOCKED_COLOR)
 	box.set_drag_forwarding(Callable(), _can_drop.bind(number), _drop.bind(number))
 	_boxes[number] = box
@@ -123,7 +123,9 @@ func _make_group_box(number: int) -> PanelContainer:
 		return box
 	column.add_child(_small_text(group.get_status_text()))
 	box.tooltip_text = "%s\n%s" % [group.display_name, group.get_status_text()]
-	if player.battle_groups.is_away(group):
+	if player.battle_groups.is_on_qrf_standby(group):
+		box.tooltip_text += "\nOn QRF standby: units can join it (going on its QRF once home and healed) or leave it (coming off QRF)."
+	elif player.battle_groups.is_away(group):
 		box.tooltip_text += "\nIt's out: units can join it now and wait in their quarters until it's back, but its units can only leave once it's home."
 	elif not editable:
 		box.tooltip_text += "\nCan't change its units now: %s." % player.battle_groups.get_edit_refusal(group)

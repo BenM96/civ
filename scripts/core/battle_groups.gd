@@ -7,7 +7,8 @@ extends RefCounted
 ##
 ## Joining and leaving (the Battle Groups panel, via Orders): any ground
 ## military unit in the hub can be put in a group, or taken out, while the
-## group is at home without orders (see get_join_refusal()). A unit can
+## group is at home without orders, or on QRF standby at its base (see
+## get_join_refusal(), is_on_qrf_standby()). A unit can
 ## also join a group that's out: it waits in the group's quarters, counts as
 ## home for the group's regroup, and goes out with its next order. Joining
 ## calls off whatever it was about to do (refunded). A group's star appears with
@@ -101,9 +102,17 @@ func is_away(group: BattleGroupUnit) -> bool:
 	return group != null and group.is_in_world() and not group.is_in_hub()
 
 
+## Whether `group` is on QRF duty and standing by at its base (the hub's QRF
+## room, or inside its FOB) - units can join and leave it then, as if it had
+## no orders: a unit that joins goes on its QRF once home and healed, one
+## that leaves comes off it.
+func is_on_qrf_standby(group: BattleGroupUnit) -> bool:
+	return group != null and group.mission is QrfMission and group.is_garrisoned()
+
+
 ## Why `group` can't be changed now, or "".
 func get_edit_refusal(group: BattleGroupUnit) -> String:
-	if is_editable(group):
+	if is_editable(group) or is_on_qrf_standby(group):
 		return ""
 	if group.state == Unit.State.DEPLOYING or group.is_in_hub():
 		return "%s has orders - call them off first (drag its star to Mission Briefing)" % group.display_name
@@ -194,8 +203,8 @@ func join(unit: Unit, number: int) -> String:
 	elif unit.room_id != player.get_healing_room_for(unit).id:
 		unit.set_room(player.get_healing_room_for(unit).id)
 	player.unit_event.emit("%s joined %s" % [unit.display_name, group.display_name])
-	if old != null:
-		_dissolve_if_empty(old)
+	if old != null and not _dissolve_if_empty(old):
+		_end_qrf_if_nobody_on_it(old)
 	update_group(group)
 	player.units_changed.emit()
 	return ""
@@ -208,6 +217,8 @@ func get_leave_refusal(unit: Unit) -> String:
 		return "%s isn't in a battle group" % unit.display_name
 	if not unit.is_garrisoned():
 		return "%s isn't at home (in the hub or its FOB)" % unit.display_name
+	if unit.mission and not unit.can_cancel_mission():
+		return "%s can't be called off its mission right now" % unit.display_name
 	return get_edit_refusal(group)
 
 
@@ -218,17 +229,30 @@ func leave(unit: Unit) -> String:
 	if refusal != "":
 		return refusal
 	var group := get_group_of(unit)
-	if unit.mission is RegroupMission and unit.can_cancel_mission():
-		player.cancel_mission(unit)  # Off its group's regroup.
+	if unit.mission:
+		player.cancel_mission(unit)  # Off its group's regroup, or its QRF standby.
 	var quarters := player.get_quarters_for(unit)
 	unit.battle_group_id = 0
 	if quarters and unit.room_id == quarters.id:
 		unit.set_room(MissionBriefingRoom.ID)
 	player.unit_event.emit("%s left %s" % [unit.display_name, group.display_name])
 	if not _dissolve_if_empty(group):
+		_end_qrf_if_nobody_on_it(group)
 		update_group(group)
 	player.units_changed.emit()
 	return ""
+
+
+## A unit has just left `group`: if it's on QRF standby and none of the units
+## left can do QRF, the QRF is called off and the star goes to Mission
+## Briefing (see Player.cancel_mission()).
+func _end_qrf_if_nobody_on_it(group: BattleGroupUnit) -> void:
+	if not is_on_qrf_standby(group) or not group.can_cancel_mission():
+		return
+	if get_members(group).any(func(u: Unit) -> bool: return u.can_take(QrfMission.kind_name())):
+		return
+	player.cancel_mission(group)
+	player.unit_event.emit("%s has no units left that can do QRF - its QRF duty was called off" % group.display_name)
 
 
 ## Removes `group`'s star once it has no units. Returns true if it went.

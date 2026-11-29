@@ -196,9 +196,17 @@ func _ready() -> void:
 ## Sends one of the local player's orders. Returns "" if it was carried out,
 ## otherwise why not. (Later, for network play, this is where an order would
 ## be sent to the host instead.)
+## With Mission Briefing open, giving the last unit waiting there its orders
+## closes it (opening it with nobody waiting doesn't).
 func submit(order: Dictionary) -> String:
 	turns.player_acted()
-	return orders.submit(local_player.id, order)
+	var briefing_had_units := hud.get_open_section() == Hud.Section.BRIEFING \
+		and not local_player.get_units_needing_orders().is_empty()
+	var reason := orders.submit(local_player.id, order)
+	if reason == "" and briefing_had_units and local_player.get_units_needing_orders().is_empty() \
+			and hud.get_open_section() == Hud.Section.BRIEFING:
+		hud.close_section()
+	return reason
 
 
 # --- Saving and loading ----------------------------------------------------

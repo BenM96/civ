@@ -311,10 +311,14 @@ The **Battle Groups** panel (G) puts ground military units (infantry and
 armour) into up to 9 groups that get their orders together. Drag a unit from
 the list of units in the hub onto a group, or back onto the list to take it
 out. Units can only change group while they're in the hub and their group
-is at home with no orders - except that a unit can join a group that's out
-on the map: it waits in its quarters until the group is back (counting as
-home for the group's regroup) and goes out with the group's next order.
-Joining calls off whatever the unit was about to do (refunded).
+is at home with no orders, or standing by on QRF duty (in the QRF room, or
+inside its FOB): a unit that joins then goes on the group's QRF once it's
+home and healed, and one that leaves comes off QRF and goes to Mission
+Briefing. If the last unit that can do QRF leaves, the group's QRF is called
+off. A unit can also join a group that's out on the map: it waits in its
+quarters until the group is back (counting as home for the group's regroup)
+and goes out with the group's next order. Joining calls off whatever the
+unit was about to do (refunded).
 
 Each group is shown on the map by a gold **star** with its number. The star
 is a unit of its own: it can't be trained, eats nothing, and appears with
@@ -522,7 +526,8 @@ first). **Skip** jumps to the end of one battle; **Skip all battles** (or
 
 Open **Mission Briefing** on the bottom bar, pick a mission from a unit's
 dropdown, press **Select Target** and click a tile. (Escort, QRF, Intercept, Regroup,
-Wait and Heal need no tile: the button says **Give Order**.)
+Wait and Heal need no tile: the button says **Give Order**.) Once the last
+unit waiting there has its orders, Mission Briefing closes by itself.
 
 The second dropdown says how many times to do it: 1 (the default), 5, 10,
 20 or INF for forever (for Intercept and Wait it's the number of turns).

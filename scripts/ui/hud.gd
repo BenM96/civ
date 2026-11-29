@@ -172,6 +172,11 @@ func set_player(player: Player) -> void:
 	refresh()
 
 
+## Which panel is open (Section.NONE for none).
+func get_open_section() -> Section:
+	return _section
+
+
 ## Opens the Central Hub section for `player` (used when the hub is clicked
 ## on the map).
 func show_hub(player: Player) -> void:
