@@ -50,36 +50,19 @@ var turns: TurnManager
 ## What the player could still do this turn - drives the Next button and
 ## stops auto-skip (see Attention).
 var attention: Attention
+## The mouse on the map: hover info and picking targets (see TargetingController).
+var targeting := TargetingController.new(self)
+## What the player is told happened each turn (see TurnEvents).
+var events := TurnEvents.new(self)
 ## Seconds between refreshes of the Next button and the blockers list.
 const BLOCKERS_REFRESH := 0.2
 var _blockers_wait := 0.0
 
-var _hover_hex := Vector2i.ZERO
-var _has_hover := false
-## The info box text for the HUD button under the mouse, or "".
-var _hud_hover_text := ""
-## The unit we're choosing a destination for, or null.
-var _targeting_unit: Unit = null
-## Mission id being targeted ("move", "harvest").
-var _targeting_kind := "move"
-## How many times the unit being targeted should do it (see Orders.mission()).
-var _targeting_repeats := 1
 ## Set once someone wins or loses; stops input.
 var _game_over := false
 ## A starvation report (see Player.starve()) waiting for this turn's battle
 ## replays to finish before its popup shows; {} if none.
 var _pending_starvation: Dictionary = {}
-## Hub hits this turn involving us, for the banners at the start of the
-## next: "attacker id:defender id" -> health left (the latest).
-var _hub_hits: Dictionary = {}
-## Our structures an enemy took this turn, for the next turn's banner:
-## [[Structure.Type, by faction, captured?, hex]].
-var _lost_structures: Array = []
-## Enemy units we could see last we looked: unit id -> true. Only newly
-## sighted ones get a banner (see _check_sightings()).
-var _sighted: Dictionary = {}
-## Banners waiting for the battle replays to finish (see Notices).
-var _pending_notices: Array[Dictionary] = []
 
 
 func _ready() -> void:
@@ -110,27 +93,27 @@ func _ready() -> void:
 	UnitStackLayout.arrange(map)
 
 	for player in players:
-		player.hub_damaged.connect(_on_hub_damaged.bind(player))
-	map.structure_lost.connect(_on_structure_lost)
+		player.hub_damaged.connect(events.on_hub_damaged.bind(player))
+	map.structure_lost.connect(events.on_structure_lost)
 	local_player.unit_event.connect(hud.log_event)
 	local_player.units_changed.connect(_refresh_markers)
 	hud.end_turn_requested.connect(_on_end_turn_pressed)
 	hud.section_closed.connect(func(section: Hud.Section) -> void: attention.dismiss_section(section))
-	hud.mission_requested.connect(_begin_targeting)
+	hud.mission_requested.connect(targeting.begin)
 	hud.cancel_mission_requested.connect(func(unit: Unit) -> void:
-		if _submit(Orders.cancel_mission(unit)) == "":
+		if submit(Orders.cancel_mission(unit)) == "":
 			hud.log_event("%s's mission was cancelled" % unit.display_name))
 	hud.focus_requested.connect(func(unit: Unit) -> void: camera.focus_on(map.hex_to_world(unit.hex)))
 	hud.room_move_requested.connect(func(unit: Unit, room_id: String, wait_turns: int) -> void:
-		var reason := _submit(Orders.move_room(unit, room_id, wait_turns))
+		var reason := submit(Orders.move_room(unit, room_id, wait_turns))
 		if reason != "":
 			hud.log_event("Can't move %s: %s" % [unit.display_name, reason]))
-	hud.hub_panel_closed.connect(_cancel_targeting)
+	hud.hub_panel_closed.connect(targeting.cancel)
 	hud.recall_all_requested.connect(func() -> void:
-		_cancel_targeting()
-		_submit(Orders.recall_all()))
+		targeting.cancel()
+		submit(Orders.recall_all()))
 	hud.recall_requested.connect(func(unit: Unit) -> void:
-		var reason := _submit(Orders.recall(unit))
+		var reason := submit(Orders.recall(unit))
 		if reason != "":
 			hud.log_event("Can't recall %s: %s" % [unit.display_name, reason]))
 	hud.location_requested.connect(func(h: Vector2i) -> void: camera.focus_on(map.hex_to_world(h)))
@@ -138,52 +121,52 @@ func _ready() -> void:
 		if notice.get("at") != null:
 			camera.focus_on(map.hex_to_world(notice["at"])))
 	hud.regroup_requested.connect(func() -> void:
-		var reason := _submit(Orders.start_regroup())
+		var reason := submit(Orders.start_regroup())
 		if reason != "":
 			hud.log_event("Can't regroup: %s" % reason)
 		hud.refresh())
 	hud.battle_group_join_requested.connect(func(unit: Unit, number: int) -> void:
-		var reason := _submit(Orders.join_battle_group(unit, number))
+		var reason := submit(Orders.join_battle_group(unit, number))
 		if reason != "":
 			hud.log_event("Can't put %s in Battle Group %d: %s" % [unit.display_name, number, reason])
 		hud.refresh())
 	hud.battle_group_leave_requested.connect(func(unit: Unit) -> void:
-		var reason := _submit(Orders.leave_battle_group(unit))
+		var reason := submit(Orders.leave_battle_group(unit))
 		if reason != "":
 			hud.log_event("Can't take %s out of its battle group: %s" % [unit.display_name, reason])
 		hud.refresh())
 	hud.auto_end_toggled.connect(turns.set_auto_skip)
 	hud.train_requested.connect(func(bp: UnitBlueprint) -> void:
-		_submit(Orders.train(bp.unit_name)))
+		submit(Orders.train(bp.unit_name)))
 	hud.cancel_training_requested.connect(func(index: int) -> void:
-		_submit(Orders.cancel_training(index)))
+		submit(Orders.cancel_training(index)))
 	hud.build_building_requested.connect(func(building_id: String) -> void:
-		var reason := _submit(Orders.build_building(building_id))
+		var reason := submit(Orders.build_building(building_id))
 		if reason != "":
 			hud.log_event("Can't build that: %s" % reason))
 	hud.cancel_building_requested.connect(func(index: int) -> void:
-		_submit(Orders.cancel_building(index)))
+		submit(Orders.cancel_building(index)))
 	hud.research_requested.connect(func(tech_id: String) -> void:
-		var reason := _submit(Orders.research(tech_id))
+		var reason := submit(Orders.research(tech_id))
 		if reason != "":
 			hud.log_event("Can't research that: %s" % reason))
 	hud.cancel_research_requested.connect(func(tech_id: String) -> void:
-		_submit(Orders.cancel_research(tech_id)))
+		submit(Orders.cancel_research(tech_id)))
 	hud.repair_hub_requested.connect(func() -> void:
-		var reason := _submit(Orders.repair_hub())
+		var reason := submit(Orders.repair_hub())
 		if reason == "":
 			hud.log_event("Repaired the hub (%d/%d health)." % [local_player.hub_health, Player.HUB_MAX_HEALTH])
 		else:
 			hud.log_event("Can't repair the hub: %s" % reason)
 		hud.refresh())
 	hud.heal_order_requested.connect(func(unit: Unit, index: int) -> void:
-		var reason := _submit(Orders.heal_order(unit, index))
+		var reason := submit(Orders.heal_order(unit, index))
 		if reason != "":
 			hud.log_event("Can't reorder %s: %s" % [unit.display_name, reason])
 		hud.refresh())
 	# TESTING ONLY - remove before release.
 	hud.debug_resources_requested.connect(func() -> void:
-		if _submit(Orders.debug_resources()) == "":
+		if submit(Orders.debug_resources()) == "":
 			hud.log_event("Testing: added %d of every resource." % Orders.DEBUG_RESOURCE_AMOUNT))
 	local_player.inventory_changed.connect(_update_inventory)
 	local_player.network_changed.connect(_update_inventory)
@@ -197,8 +180,8 @@ func _ready() -> void:
 	_update_inventory()
 	hud.set_player(local_player)
 	_refresh_markers()
-	_update_fog()
-	_check_sightings(false)  # Enemies already in view aren't news.
+	events.update_fog()
+	events.check_sightings(false)  # Enemies already in view aren't news.
 	if save.is_empty():
 		hud.log_event("Your colony hub has landed on Mars. Open Mission Briefing (bottom bar) to give orders, or Central Hub to see its rooms.")
 	else:
@@ -208,7 +191,7 @@ func _ready() -> void:
 ## Sends one of the local player's orders. Returns "" if it was carried out,
 ## otherwise why not. (Later, for network play, this is where an order would
 ## be sent to the host instead.)
-func _submit(order: Dictionary) -> String:
+func submit(order: Dictionary) -> String:
 	turns.player_acted()
 	return orders.submit(local_player.id, order)
 
@@ -300,13 +283,13 @@ func _setup_turns(start_turn: int) -> void:
 	turns.attention = attention
 	turns.turn = start_turn
 	turns.auto_skip = auto_skip_turns
-	turns.turn_ending.connect(_cancel_targeting)
+	turns.turn_ending.connect(targeting.cancel)
 	turns.event_logged.connect(hud.log_event)
 	turns.turn_started.connect(func(turn: int) -> void:
 		hud.set_turn(turn)
-		_update_fog()
-		_check_sightings()
-		_show_notices.call_deferred()  # After any battles start (see there).
+		events.update_fog()
+		events.check_sightings()
+		events.show_notices.call_deferred()  # After any battles start (see there).
 		_update_inventory()
 		_refresh_markers())
 	turns.battles_fought.connect(_show_battles)
@@ -330,7 +313,7 @@ func _show_battles(reports: Array[Dictionary]) -> void:
 	# Keep the results (health, the dead) off the map until the replays.
 	Unit.hold_battle_results = true
 	turns.showing_battles = true
-	_cancel_targeting()
+	targeting.cancel()
 	# Let this turn's moves play out on the map first; aircraft then hang
 	# over their targets until the replays are over (see Unit.hold_air_return).
 	Unit.hold_air_return = true
@@ -351,7 +334,7 @@ func _show_battles(reports: Array[Dictionary]) -> void:
 	_reveal_battle_results()
 	turns.showing_battles = false
 	_show_pending_starvation()
-	_show_notices()
+	events.show_notices()
 
 
 ## The replays are over: units show their real health and the dead fade out.
@@ -391,7 +374,7 @@ func _involves_us(report: Dictionary) -> bool:
 ## Someone holds every control point (see TurnManager._winners()): say who
 ## won. Play can carry on.
 func _on_win_goal_reached(winners: Array[Player]) -> void:
-	_cancel_targeting()
+	targeting.cancel()
 	turns.paused = true  # Until the popup is closed.
 	var winner := winners[0]
 	var goal := "a command point on all %d control points, every one linked to its hub" % map.control_points.size()
@@ -434,7 +417,7 @@ func _show_pending_starvation() -> void:
 		return
 	var report := _pending_starvation
 	_pending_starvation = {}
-	_cancel_targeting()
+	targeting.cancel()
 	turns.paused = true  # Until the popup is closed.
 	camera.focus_on(local_player.global_position)
 	hud.show_starvation(report)
@@ -468,7 +451,7 @@ func _on_colonies_eliminated(eliminated: Array[Player]) -> void:
 			var by := colony.last_attacker
 			if by == local_player:
 				hud.log_event("We destroyed the %s's hub - it has collapsed!" % colony_name)
-				_hub_hits.erase("%d:%d" % [local_player.id, colony.id])  # The popup says it all.
+				events.hub_hits.erase("%d:%d" % [local_player.id, colony.id])  # The popup says it all.
 				turns.paused = true  # Until the popup is closed.
 				camera.focus_on(colony.global_position)
 				hud.show_colony_destroyed(colony_name)
@@ -483,126 +466,10 @@ func _on_colonies_eliminated(eliminated: Array[Player]) -> void:
 			Color(0.45, 0.95, 0.4))
 
 
-## A hub lost health: log it if we're involved, and remember it for this
-## turn's banner (see _show_notices()).
-func _on_hub_damaged(attacker: Player, health: int, defender: Player) -> void:
-	if attacker != local_player and defender != local_player:
-		return
-	_hub_hits["%d:%d" % [attacker.id if attacker else -1, defender.id]] = health
-	if defender == local_player:
-		hud.log_event("Enemy Infantry damaged our hub: %d/%d health left!" % [health, Player.HUB_MAX_HEALTH])
-
-
-## Another colony demolished or captured one of our structures: log it and
-## remember it for this turn's banner.
-func _on_structure_lost(h: Vector2i, type: Structure.Type, owner_faction: int, by_faction: int) -> void:
-	if owner_faction != local_player.id:
-		return
-	var captured := map.get_tile(h).structure_owner == by_faction
-	_lost_structures.append([type, by_faction, captured, h])
-	hud.log_event("The %s %s our %s at (%d, %d)" % [_colony(by_faction), "captured" if captured else "demolished",
-		Structure.get_display_name(type).to_lower(), h.x, h.y])
-
-
-## Shows the map as the local player sees it through the fog of war (see
-## Visibility): which tiles are greyed out, whose structures and hubs show,
-## and which enemy units are drawn.
-func _update_fog() -> void:
-	map.set_seen(local_player.id, Visibility.compute(map, local_player))
-	for colony in players:
-		colony.redraw_hub()
-		for u in colony.units:
-			if not u.is_animating():  # Moving ones check at each step.
-				u.refresh_visibility()
-
-
-## Looks for enemy units that have just come into view (out of the fog of
-## war) and queues a banner for them, unless `announce` is false.
-func _check_sightings(announce := true) -> void:
-	var now := {}
-	var newcomers: Array[Unit] = []
-	for colony in players:
-		if local_player.is_ally(colony) or colony.collapsed:
-			continue
-		for u in colony.units:
-			if not u.is_in_world() or not u.fights or u.is_inside_fob() or map.is_fogged(u.hex):
-				continue
-			now[u.id] = true
-			if not _sighted.has(u.id):
-				newcomers.append(u)
-	_sighted = now
-	if newcomers.is_empty() or not announce:
-		return
-	var first := newcomers[0]
-	var who := "The %s's %s" % [_colony(first.player.id), first.display_name]
-	var where := "at (%d, %d)" % [first.hex.x, first.hex.y]
-	if Hex.distance(first.hex, local_player.hex) <= 1:
-		where = "next to your hub"
-	elif map.get_tile(first.hex).structure_owner == local_player.id:
-		where = "on your " + Structure.get_display_name(map.get_tile(first.hex).structure).to_lower()
-	if newcomers.size() > 1:
-		who = "%d enemy units" % newcomers.size()
-		where = "- the nearest %s" % where
-	_notify(Notices.Kind.ENEMY_SIGHTED, {"who": who, "where": where}, first.hex)
-	hud.log_event("Enemy sighted: %s %s" % [who, where])
-
-
-## Queues an event banner (see Notices) for after any battle replays. `at`:
-## where it happened (the camera moves there), or null.
-func _notify(kind: Notices.Kind, values: Dictionary, at: Variant = null) -> void:
-	_pending_notices.append(Notices.make(kind, values, at))
-
-
-## Shows this turn's event banners (after the battle replays, if there are
-## any) and stops Skip idle turns so the player sees what happened.
-func _show_notices() -> void:
-	if turns.showing_battles or _game_over:
-		return  # Shown once the battles have been replayed.
-	for key: String in _hub_hits:
-		var attacker := int(key.get_slice(":", 0))
-		var defender := int(key.get_slice(":", 1))
-		var health: int = _hub_hits[key]
-		if health <= 0:
-			continue  # Knocked out: the elimination handles it.
-		var left := "%d/%d health left" % [health, Player.HUB_MAX_HEALTH]
-		if defender == local_player.id:
-			_notify(Notices.Kind.HUB_ATTACKED, {"other": _colony(attacker) if attacker >= 0 else "enemy", "left": left}, local_player.hex)
-		else:
-			var hub: Variant = map.players[defender].hex if map.players.has(defender) else null
-			_notify(Notices.Kind.HUB_BREACHED, {"other": _colony(defender), "left": left,
-				"cheer": "One more strike and they're finished!" if health == 1 else "Keep up the pressure!"}, hub)
-	_hub_hits = {}
-	if not _lost_structures.is_empty():
-		var what: String
-		if _lost_structures.size() == 1:
-			var lost: Array = _lost_structures[0]
-			what = "Your %s was %s by the %s" % [Structure.get_display_name(lost[0]).to_lower(),
-				"captured" if lost[2] else "demolished", _colony(lost[1])]
-		else:
-			var by := {}
-			for lost: Array in _lost_structures:
-				by[_colony(lost[1])] = true
-			what = "%d of your structures were demolished or captured by the %s" % [
-				_lost_structures.size(), " and the ".join(by.keys())]
-		_notify(Notices.Kind.STRUCTURE_LOST, {"what": what}, _lost_structures[0][3])
-		_lost_structures = []
-	if _pending_notices.is_empty():
-		return
-	for notice in _pending_notices:
-		hud.show_notice(notice)
-	_pending_notices = []
-	turns.player_acted()  # Don't skip past it.
-
-
-## A colony's name for messages, e.g. "pink colony".
-func _colony(faction: int) -> String:
-	return Faction.get_display_name(faction).to_lower()
-
-
 func _end_game(title: String, message: String, color: Color) -> void:
 	_game_over = true
 	turns.stop()
-	_cancel_targeting()
+	targeting.cancel()
 	hud.show_game_over(title, message, color)
 
 
@@ -616,22 +483,7 @@ func _process(delta: float) -> void:
 		hud.set_next_turn_hint(issue != Attention.Issue.NONE, attention.describe(issue))
 		hud.set_blockers(_skip_blockers(), "Nothing - idle turns are skipped while something's under way." if turns.auto_skip
 			else "Nothing. (Skip idle turns is off, so every turn waits for you.)")
-	# Over the HUD the tile underneath isn't hovered; a bottom-bar button
-	# shows its name in the info box instead.
-	var hud_hover := hud.get_hover_info()
-	var h := map.world_to_hex(get_global_mouse_position())
-	var has: bool = map.has_tile(h) and not hud_hover["over_hud"]
-	if h != _hover_hex or has != _has_hover:
-		_hover_hex = h
-		_has_hover = has
-		overlay.set_hover(h, has)
-		_update_hover_info()
-	if hud_hover["text"] != _hud_hover_text:
-		_hud_hover_text = hud_hover["text"]
-		if _hud_hover_text != "":
-			hud.set_tile_info(_hud_hover_text)
-		else:
-			_update_hover_info()
+	targeting.update_hover(get_global_mouse_position())
 
 
 ## What's stopping idle turns being skipped, for the list down the right
@@ -659,7 +511,7 @@ func _skip_blockers() -> Array:
 	for h: Vector2i in by_hex:
 		var info: Array = by_hex[h]
 		var names := ", ".join(info[2])
-		var text := "Your %s in %s territory at (%d, %d)" % [names, _colony(info[1]), h.x, h.y] if info[0] \
+		var text := "Your %s in %s territory at (%d, %d)" % [names, events.colony(info[1]), h.x, h.y] if info[0] \
 			else "Enemy %s in your territory at (%d, %d)" % [names, h.x, h.y]
 		entries.append({"text": text, "at": h})
 	return entries
@@ -673,7 +525,7 @@ func _on_end_turn_pressed() -> void:
 	if issue == Attention.Issue.NONE:
 		turns.end_turn()
 		return
-	_cancel_targeting()
+	targeting.cancel()
 	hud.open_section(Attention.SECTIONS[issue])
 
 
@@ -681,7 +533,7 @@ func _on_end_turn_pressed() -> void:
 ## waiting for orders always stop it (a hard stop): Mission Briefing opens.
 func _end_turn_skipping_next() -> void:
 	if attention and attention.blocks_end_turn():
-		_cancel_targeting()
+		targeting.cancel()
 		hud.open_section(Hud.Section.BRIEFING)
 		hud.log_event(attention.describe(Attention.Issue.ORDERS))
 		return
@@ -694,9 +546,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.pressed:
 		var mb := event as InputEventMouseButton
 		if mb.button_index == MOUSE_BUTTON_LEFT:
-			_on_left_click()
+			targeting.on_left_click()
 		elif mb.button_index == MOUSE_BUTTON_RIGHT:
-			_cancel_targeting()
+			targeting.cancel()
 	elif event is InputEventKey and event.pressed and not event.echo:
 		var key := event as InputEventKey
 		if key.keycode == KEY_ENTER or key.keycode == KEY_KP_ENTER:
@@ -708,163 +560,13 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif key.keycode == KEY_F9:
 			load_game()
 		elif key.keycode == KEY_ESCAPE:
-			if _targeting_unit:
-				_cancel_targeting()
+			if targeting.is_targeting():
+				targeting.cancel()
 			else:
 				hud.hide_hub()
 
 
-func _on_left_click() -> void:
-	if not _has_hover:
-		return
-	if _targeting_unit:
-		var unit := _targeting_unit
-		var reason := _submit(Orders.mission(unit, _targeting_kind, _hover_hex, _targeting_repeats, true))
-		if reason == "":
-			_cancel_targeting()
-		else:
-			hud.set_hint("%s: %s. Pick another tile (right-click/Esc to cancel)."
-				% [unit.display_name, reason])
-		return
-	var tile := map.get_tile(_hover_hex)
-	if _hover_hex == local_player.hex:
-		hud.show_hub(local_player)
-	elif tile and tile.structure == Structure.Type.FOB and tile.structure_owner == local_player.id:
-		hud.show_fob(local_player, _hover_hex)
-	else:
-		hud.hide_hub()
-
-
 # --- Targeting -------------------------------------------------------------
-
-func _begin_targeting(unit: Unit, kind: String, repeats := 1) -> void:
-	if not MissionRegistry.needs_target(local_player, kind):
-		# Nothing to pick on the map: order it straight away.
-		_cancel_targeting()
-		var reason := _submit(Orders.mission(unit, kind, local_player.hex, repeats, true))
-		hud.set_hint("" if reason == "" else "%s: %s" % [unit.display_name, reason])
-		return
-	_targeting_unit = unit
-	_targeting_kind = kind
-	_targeting_repeats = repeats
-	var what := MissionRegistry.target_hint(local_player, kind)
-	hud.set_hint("Choose %s for %s (right-click/Esc to cancel)" % [what, unit.display_name])
-	_update_hover_info()
-
-
-func _cancel_targeting() -> void:
-	if _targeting_unit == null:
-		return
-	_targeting_unit = null
-	overlay.clear_preview()
-	hud.set_hint("")
-	_update_hover_info()
-
-
-func _update_hover_info() -> void:
-	if _hud_hover_text != "":
-		hud.set_tile_info(_hud_hover_text)
-		return
-	if not _has_hover:
-		hud.set_tile_info("")
-		if _targeting_unit:
-			overlay.clear_preview()
-		return
-
-	var tile := map.get_tile(_hover_hex)
-	var info := "%s (%d, %d)" % [tile.get_display_name(), _hover_hex.x, _hover_hex.y]
-	info += "  -  move cost %d" % tile.get_move_cost() if tile.is_passable() else "  -  impassable"
-	if map.is_fogged(_hover_hex):
-		info += "\nIn the fog of war - you can't see units here, or whose anything is"
-	if tile.has_deposit():
-		info += "\n" + tile.deposit.get_info_text()
-	if tile.control_point and tile.structure != Structure.Type.COMMAND_POINT:
-		info += "\nControl point - build a Command Point here (and on every other control point), linked to your hub, to win"
-	if tile.structure != Structure.Type.NONE:
-		info += "\n" + _structure_info(tile)
-	var player_here := map.get_player_at(_hover_hex)
-	if player_here and map.shows_owner(_hover_hex, player_here.id):
-		info += "\n" + player_here.get_info_text()
-	elif player_here:
-		info += "\n%s (whose, you can't see from here)" % Player.HUB_NAME
-	var units_here := map.get_units_at(_hover_hex).filter(func(u: Unit) -> bool:
-		return map.shows_unit_at(u, _hover_hex))
-	if not units_here.is_empty():
-		info += "\nUnits here:"
-		for u in units_here:
-			info += "\n  " + u.get_hover_text()
-
-	if _targeting_unit:
-		# Preview: the same checks the order will get, without sending it.
-		var unit := _targeting_unit
-		var mission := MissionRegistry.create(local_player, _targeting_kind, _hover_hex)
-		var reason := Orders.get_invalid_reason(local_player, unit, mission) if mission else "unknown mission"
-		var valid := reason == ""
-		var preview: Array[Vector2i] = []
-		var label := ""
-		if valid:
-			var line := mission as LineBuildMission
-			var path: Array[Vector2i] = line.plan_route(local_player, map, local_player.hex, _hover_hex) if line \
-				else map.find_path(local_player.hex, mission.get_travel_hex(), local_player.id)
-			preview.append(local_player.hex)
-			preview.append_array(path)
-			if line:
-				# Line jobs: everything to build and what it all costs.
-				var total := line.get_total_cost(local_player, map, local_player.hex)
-				label = Cost.format(total)
-				info += "\nRoute: %d tiles. To build:" % path.size()
-				for job in line.get_job_counts(local_player, map, local_player.hex):
-					var b: Buildable = job[0]
-					var n: int = job[1]
-					info += "\n  %d %s%s - %s" % [n, b.display_name, "" if n == 1 else "s",
-						Cost.format(job[2])]
-				info += "\nTotal %s, paid job by job" % label
-			else:
-				var trip_turns := unit.estimate_turns(path)
-				label = "%d turn%s" % [trip_turns, "" if trip_turns == 1 else "s"]
-				var work := mission.get_work_turns()
-				if work > 0:
-					label += " + %d working" % work
-				info += "\nRoute: %d tiles, ~%s (then returns home)" % [path.size(), label]
-			if not line and not mission.get_cost().is_empty():
-				info += "\nCost: %s" % Cost.format(mission.get_cost())
-		else:
-			preview.append(_hover_hex)
-			label = reason.left(1).to_upper() + reason.substr(1)
-			info += "\n" + label
-		overlay.set_preview(preview, valid, label)
-
-	hud.set_tile_info(info)
-
-
-func _structure_info(tile: HexTile) -> String:
-	var text := Structure.get_display_name(tile.structure)
-	if not map.shows_owner(tile.coord, tile.structure_owner):
-		return text + " (whose, you can't see from here)"
-	if tile.structure_owner != local_player.id:
-		text = "%s's %s" % [Faction.get_display_name(tile.structure_owner), text]
-	var owner_player: Player = map.players.get(tile.structure_owner)
-	var connected := owner_player != null and owner_player.is_supply_connected(tile.coord)
-	if tile.structure == Structure.Type.EXTRACTOR:
-		if not tile.has_deposit():
-			return text + " - deposit exhausted"
-		if connected:
-			return text + " - connected, %s %s per turn" % [
-				ResourceDeposit.format_change(owner_player.get_extractor_output(tile.deposit.type)), tile.deposit.get_display_name()]
-		return text + " - NOT connected (needs conveyor belts to the hub)"
-	if tile.structure == Structure.Type.COMMAND_POINT:
-		if connected:
-			return text + " on a control point - linked to the hub, counts towards victory"
-		return text + " on a control point - NOT linked to the hub, doesn't count towards victory"
-	text += " - connected to the hub" if connected else " - not connected to the hub"
-	if tile.structure == Structure.Type.FOB and owner_player:
-		text += "\nHealth %d/%d" % [owner_player.fobs.get_health(tile.coord), FobBuildable.MAX_HEALTH]
-	if tile.structure == Structure.Type.FOB and tile.structure_owner == local_player.id:
-		var inside := local_player.units.filter(func(u: Unit) -> bool:
-			return u.hex == tile.coord and u.is_inside_fob()).size()
-		text += "\n%d QRF unit(s) inside - click to see the FOB's units" % inside
-	return text
-
 
 func _update_inventory() -> void:
 	hud.set_inventory(local_player.inventory, local_player.get_net_income())

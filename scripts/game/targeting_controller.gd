@@ -1,0 +1,196 @@
+class_name TargetingController
+extends RefCounted
+## The mouse on the map (Game.targeting): the tile under it and the info box
+## about it, clicking the hub or an FOB to open it, and picking a target
+## tile for a mission (with a preview of the route and cost) once the
+## player has chosen one in Mission Briefing.
+
+var game: Game
+var hover_hex := Vector2i.ZERO
+var has_hover := false
+## The info box text for the HUD button under the mouse, or "".
+var _hud_hover_text := ""
+## The unit we're choosing a destination for, or null.
+var unit: Unit = null
+## Mission id being targeted ("move", "harvest").
+var kind := "move"
+## How many times the unit being targeted should do it (see Orders.mission()).
+var repeats := 1
+
+
+func _init(p_game: Game) -> void:
+	game = p_game
+
+
+## Whether a mission's target is being picked.
+func is_targeting() -> bool:
+	return unit != null
+
+
+## Each frame: the tile under the mouse at `mouse_world` (none over the
+## HUD, where a bottom-bar button shows its name in the info box instead).
+func update_hover(mouse_world: Vector2) -> void:
+	var hud_hover: Dictionary = game.hud.get_hover_info()
+	var h: Vector2i = game.map.world_to_hex(mouse_world)
+	var has: bool = game.map.has_tile(h) and not hud_hover["over_hud"]
+	if h != hover_hex or has != has_hover:
+		hover_hex = h
+		has_hover = has
+		game.overlay.set_hover(h, has)
+		update_hover_info()
+	if hud_hover["text"] != _hud_hover_text:
+		_hud_hover_text = hud_hover["text"]
+		if _hud_hover_text != "":
+			game.hud.set_tile_info(_hud_hover_text)
+		else:
+			update_hover_info()
+
+
+func on_left_click() -> void:
+	if not has_hover:
+		return
+	if unit:
+		var unit := unit
+		var reason := game.submit(Orders.mission(unit, kind, hover_hex, repeats, true))
+		if reason == "":
+			cancel()
+		else:
+			game.hud.set_hint("%s: %s. Pick another tile (right-click/Esc to cancel)."
+				% [unit.display_name, reason])
+		return
+	var tile := game.map.get_tile(hover_hex)
+	if hover_hex == game.local_player.hex:
+		game.hud.show_hub(game.local_player)
+	elif tile and tile.structure == Structure.Type.FOB and tile.structure_owner == game.local_player.id:
+		game.hud.show_fob(game.local_player, hover_hex)
+	else:
+		game.hud.hide_hub()
+
+
+func begin(unit: Unit, kind: String, repeats := 1) -> void:
+	if not MissionRegistry.needs_target(game.local_player, kind):
+		# Nothing to pick on the map: order it straight away.
+		cancel()
+		var reason := game.submit(Orders.mission(unit, kind, game.local_player.hex, repeats, true))
+		game.hud.set_hint("" if reason == "" else "%s: %s" % [unit.display_name, reason])
+		return
+	unit = unit
+	kind = kind
+	repeats = repeats
+	var what := MissionRegistry.target_hint(game.local_player, kind)
+	game.hud.set_hint("Choose %s for %s (right-click/Esc to cancel)" % [what, unit.display_name])
+	update_hover_info()
+
+
+func cancel() -> void:
+	if unit == null:
+		return
+	unit = null
+	game.overlay.clear_preview()
+	game.hud.set_hint("")
+	update_hover_info()
+
+
+func update_hover_info() -> void:
+	if _hud_hover_text != "":
+		game.hud.set_tile_info(_hud_hover_text)
+		return
+	if not has_hover:
+		game.hud.set_tile_info("")
+		if unit:
+			game.overlay.clear_preview()
+		return
+
+	var tile := game.map.get_tile(hover_hex)
+	var info := "%s (%d, %d)" % [tile.get_display_name(), hover_hex.x, hover_hex.y]
+	info += "  -  move cost %d" % tile.get_move_cost() if tile.is_passable() else "  -  impassable"
+	if game.map.is_fogged(hover_hex):
+		info += "\nIn the fog of war - you can't see units here, or whose anything is"
+	if tile.has_deposit():
+		info += "\n" + tile.deposit.get_info_text()
+	if tile.control_point and tile.structure != Structure.Type.COMMAND_POINT:
+		info += "\nControl point - build a Command Point here (and on every other control point), linked to your hub, to win"
+	if tile.structure != Structure.Type.NONE:
+		info += "\n" + _structure_info(tile)
+	var player_here := game.map.get_player_at(hover_hex)
+	if player_here and game.map.shows_owner(hover_hex, player_here.id):
+		info += "\n" + player_here.get_info_text()
+	elif player_here:
+		info += "\n%s (whose, you can't see from here)" % Player.HUB_NAME
+	var units_here := game.map.get_units_at(hover_hex).filter(func(u: Unit) -> bool:
+		return game.map.shows_unit_at(u, hover_hex))
+	if not units_here.is_empty():
+		info += "\nUnits here:"
+		for u in units_here:
+			info += "\n  " + u.get_hover_text()
+
+	if unit:
+		# Preview: the same checks the order will get, without sending it.
+		var unit := unit
+		var mission := MissionRegistry.create(game.local_player, kind, hover_hex)
+		var reason := Orders.get_invalid_reason(game.local_player, unit, mission) if mission else "unknown mission"
+		var valid := reason == ""
+		var preview: Array[Vector2i] = []
+		var label := ""
+		if valid:
+			var line := mission as LineBuildMission
+			var path: Array[Vector2i] = line.plan_route(game.local_player, game.map, game.local_player.hex, hover_hex) if line \
+				else game.map.find_path(game.local_player.hex, mission.get_travel_hex(), game.local_player.id)
+			preview.append(game.local_player.hex)
+			preview.append_array(path)
+			if line:
+				# Line jobs: everything to build and what it all costs.
+				var total := line.get_total_cost(game.local_player, game.map, game.local_player.hex)
+				label = Cost.format(total)
+				info += "\nRoute: %d tiles. To build:" % path.size()
+				for job in line.get_job_counts(game.local_player, game.map, game.local_player.hex):
+					var b: Buildable = job[0]
+					var n: int = job[1]
+					info += "\n  %d %s%s - %s" % [n, b.display_name, "" if n == 1 else "s",
+						Cost.format(job[2])]
+				info += "\nTotal %s, paid job by job" % label
+			else:
+				var trip_turns := unit.estimate_turns(path)
+				label = "%d turn%s" % [trip_turns, "" if trip_turns == 1 else "s"]
+				var work := mission.get_work_turns()
+				if work > 0:
+					label += " + %d working" % work
+				info += "\nRoute: %d tiles, ~%s (then returns home)" % [path.size(), label]
+			if not line and not mission.get_cost().is_empty():
+				info += "\nCost: %s" % Cost.format(mission.get_cost())
+		else:
+			preview.append(hover_hex)
+			label = reason.left(1).to_upper() + reason.substr(1)
+			info += "\n" + label
+		game.overlay.set_preview(preview, valid, label)
+
+	game.hud.set_tile_info(info)
+
+
+func _structure_info(tile: HexTile) -> String:
+	var text := Structure.get_display_name(tile.structure)
+	if not game.map.shows_owner(tile.coord, tile.structure_owner):
+		return text + " (whose, you can't see from here)"
+	if tile.structure_owner != game.local_player.id:
+		text = "%s's %s" % [Faction.get_display_name(tile.structure_owner), text]
+	var owner_player: Player = game.map.players.get(tile.structure_owner)
+	var connected := owner_player != null and owner_player.is_supply_connected(tile.coord)
+	if tile.structure == Structure.Type.EXTRACTOR:
+		if not tile.has_deposit():
+			return text + " - deposit exhausted"
+		if connected:
+			return text + " - connected, %s %s per turn" % [
+				ResourceDeposit.format_change(owner_player.get_extractor_output(tile.deposit.type)), tile.deposit.get_display_name()]
+		return text + " - NOT connected (needs conveyor belts to the hub)"
+	if tile.structure == Structure.Type.COMMAND_POINT:
+		if connected:
+			return text + " on a control point - linked to the hub, counts towards victory"
+		return text + " on a control point - NOT linked to the hub, doesn't count towards victory"
+	text += " - connected to the hub" if connected else " - not connected to the hub"
+	if tile.structure == Structure.Type.FOB and owner_player:
+		text += "\nHealth %d/%d" % [owner_player.fobs.get_health(tile.coord), FobBuildable.MAX_HEALTH]
+	if tile.structure == Structure.Type.FOB and tile.structure_owner == game.local_player.id:
+		var inside := game.local_player.units.filter(func(u: Unit) -> bool:
+			return u.hex == tile.coord and u.is_inside_fob()).size()
+		text += "\n%d QRF unit(s) inside - click to see the FOB's units" % inside
+	return text
