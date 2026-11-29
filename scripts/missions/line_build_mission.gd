@@ -41,15 +41,10 @@ extends Mission
 ## Several Builders given the same order share it: each claims the tile it's
 ## working towards and the others pick different tiles.
 
-## Route cost of a tile: TILE_COST for its length, plus RESOURCE_COST for
-## every resource its remaining jobs cost. So the cheapest line in materials
-## wins (a tile with a foundation already down is cheaper for a belt than a
-## bare one), and length only settles ties or near-ties.
-const TILE_COST := 1
-const RESOURCE_COST := 4
-
 var target: Vector2i
 var buildable: Buildable
+## The route and its jobs (see LinePlan).
+var plan: LinePlan
 ## Every tile from just outside the hub to the target, in order.
 var _route: Array[Vector2i] = []
 ## The tile this Builder is heading for or working on, or null.
@@ -66,6 +61,35 @@ var _going_home := false
 func _init(p_target: Vector2i, p_buildable: Buildable) -> void:
 	target = p_target
 	buildable = p_buildable
+	plan = LinePlan.new(p_target, p_buildable)
+
+
+# --- The plan (see LinePlan) -------------------------------------------------------
+
+## See LinePlan.plan_route().
+func plan_route(player: Player, map: HexMap, from: Vector2i, to: Vector2i) -> Array[Vector2i]:
+	return plan.plan_route(player, map, from, to)
+
+
+## See LinePlan.get_next_jobs().
+func get_next_jobs(player: Player, map: HexMap, from: Vector2i) -> Array[Buildable]:
+	return plan.get_next_jobs(player, map, from)
+
+
+## See LinePlan.take_startable().
+func take_startable(player: Player, map: HexMap, from: Vector2i, budget: Dictionary, limit: int,
+		skip: Dictionary = {}) -> int:
+	return plan.take_startable(player, map, from, budget, limit, skip)
+
+
+## See LinePlan.get_total_cost().
+func get_total_cost(player: Player, map: HexMap, from: Vector2i) -> Dictionary:
+	return plan.get_total_cost(player, map, from)
+
+
+## See LinePlan.get_job_counts().
+func get_job_counts(player: Player, map: HexMap, from: Vector2i) -> Array:
+	return plan.get_job_counts(player, map, from)
 
 
 ## True for foundation and belt lines; false for "an extractor, connected".
@@ -94,7 +118,7 @@ func get_description() -> String:
 
 
 func get_progress_text() -> String:
-	var left := _count_jobs(unit.player, unit.map, _route)
+	var left := plan.count_jobs(unit.player, unit.map, _route)
 	if _waiting_for_resources:
 		var job := _cheapest_blocked_job()
 		var needs := Cost.format(Cost.shortfall(_job_cost(job), unit.player.inventory)) if not job.is_empty() else "resources"
@@ -137,89 +161,10 @@ func get_work_turns() -> int:
 	if unit == null:
 		return 0
 	var turns := 0
-	for h in plan_route(unit.player, unit.map, unit.hex, target):
-		for layer in _pending_layers(unit.player, unit.map, h):
+	for h in plan.plan_route(unit.player, unit.map, unit.hex, target):
+		for layer in plan.pending_layers(unit.player, unit.map, h):
 			turns += layer.build_turns
 	return turns
-
-
-## The jobs that could be done next on the route - each tile's next job -
-## lowest layer first (the order Builders pick them in), for planners.
-func get_next_jobs(player: Player, map: HexMap, from: Vector2i) -> Array[Buildable]:
-	var jobs: Array[Buildable] = []
-	for entry in _next_jobs_by_tile(player, map, from, {}):
-		jobs.append(entry[1])
-	return jobs
-
-
-## [tile, next job there] for every tile with work left (except tiles in
-## `skip`), lowest layer first.
-func _next_jobs_by_tile(player: Player, map: HexMap, from: Vector2i, skip: Dictionary) -> Array:
-	var jobs := []
-	for h in plan_route(player, map, from, target):
-		if skip.has(h):
-			continue
-		var pending := _pending_layers(player, map, h)
-		if not pending.is_empty():
-			jobs.append([h, pending[0]])
-	jobs.sort_custom(func(a: Array, b: Array) -> bool: return _depth_in(player, a[1]) < _depth_in(player, b[1]))
-	return jobs
-
-
-## How many of those next jobs `budget` (Type -> int) pays for, cheapest
-## layers first - i.e. how many more Builders could set to work right now.
-## Leaves out tiles in `skip` (e.g. ones builders already took materials
-## for). Takes what they'd cost out of `budget`, at most `limit` jobs' worth.
-func take_startable(player: Player, map: HexMap, from: Vector2i, budget: Dictionary, limit: int,
-		skip: Dictionary = {}) -> int:
-	var count := 0
-	for entry in _next_jobs_by_tile(player, map, from, skip):
-		var job: Buildable = entry[1]
-		if count >= limit:
-			break
-		var cost := job.get_cost_at(player, entry[0])
-		var fits := true
-		for type in cost:
-			if budget.get(type, 0) < cost[type]:
-				fits = false
-		if fits:
-			for type in cost:
-				budget[type] -= cost[type]
-			count += 1
-	return count
-
-
-## Everything the route still needs, in total: ResourceDeposit.Type -> int.
-func get_total_cost(player: Player, map: HexMap, from: Vector2i) -> Dictionary:
-	var total := {}
-	for h in plan_route(player, map, from, target):
-		for layer in _pending_layers(player, map, h):
-			var cost := layer.get_cost_at(player, h)
-			for type in cost:
-				total[type] = total.get(type, 0) + cost[type]
-	return total
-
-
-## Every job the route still needs, grouped by buildable, lowest layer first:
-## [[Buildable, count, total cost], ...]. e.g. 3 Foundations, 4 Conveyor
-## Belts, 1 Extractor.
-func get_job_counts(player: Player, map: HexMap, from: Vector2i) -> Array:
-	var counts := {}
-	var costs := {}
-	for h in plan_route(player, map, from, target):
-		for layer in _pending_layers(player, map, h):
-			counts[layer] = counts.get(layer, 0) + 1
-			var total: Dictionary = costs.get(layer, {})
-			var cost := layer.get_cost_at(player, h)
-			for type in cost:
-				total[type] = total.get(type, 0) + cost[type]
-			costs[layer] = total
-	var jobs := []
-	for layer in _expand(player, buildable.line_of) + _expand(player, buildable.id):
-		if counts.has(layer):
-			jobs.append([layer, counts[layer], costs[layer]])
-			counts.erase(layer)
-	return jobs
 
 
 ## Paid job by job as the Builder goes, not up front.
@@ -236,13 +181,13 @@ func can_cancel_at_hub() -> bool:
 func get_invalid_reason(u: Unit) -> String:
 	if u.map.get_player_at(target) != null:
 		return "not on a hub"
-	var target_problem := _site_problem(u.player, u.map, target)
+	var target_problem := plan.site_problem(u.player, u.map, target)
 	if target_problem != "":
 		return target_problem
-	var route := plan_route(u.player, u.map, u.hex, target)
+	var route := plan.plan_route(u.player, u.map, u.hex, target)
 	if route.is_empty():
 		return "no way to build a line there"
-	if _count_jobs(u.player, u.map, route) == 0:
+	if plan.count_jobs(u.player, u.map, route) == 0:
 		return "nothing left to build there"
 	return ""  # Can't afford it yet? The Builder waits at the hub until we can.
 
@@ -250,16 +195,16 @@ func get_invalid_reason(u: Unit) -> String:
 ## Ordered: pick the first job and take its materials from the hub straight
 ## away, so nothing else can spend them before we set off.
 func on_assigned() -> void:
-	_route = plan_route(unit.player, unit.map, unit.hex, target)
+	_route = plan.plan_route(unit.player, unit.map, unit.hex, target)
 	var job := _pick_job(unit.player.inventory)
 	if not job.is_empty() and unit.player.give_materials(unit, _job_cost(job)):
 		_job_tile = job[0]
 
 
 func begin() -> void:
-	_route = plan_route(unit.player, unit.map, unit.hex, target)
+	_route = plan.plan_route(unit.player, unit.map, unit.hex, target)
 	var job_still_there := _job_tile != null and _route.has(_job_tile) \
-		and not _pending_layers(unit.player, unit.map, _job_tile).is_empty()
+		and not plan.pending_layers(unit.player, unit.map, _job_tile).is_empty()
 	if job_still_there:
 		_turns_worked = 0
 		phase = Phase.TRAVELLING
@@ -285,7 +230,7 @@ func prepare() -> void:
 	if _is_surplus():
 		_leave_to_others()
 		return
-	if not _pick_job(unit.player.inventory).is_empty() or _count_jobs(unit.player, unit.map, _route) == 0:
+	if not _pick_job(unit.player.inventory).is_empty() or plan.count_jobs(unit.player, unit.map, _route) == 0:
 		_choose_next_job()
 	elif unit.hex != unit.player.hex and not unit.has_destination():
 		unit.set_destination(unit.player.hex)
@@ -297,7 +242,7 @@ func work() -> void:
 		return
 	var map := unit.map
 	var h: Vector2i = _job_tile
-	var pending := _pending_layers(unit.player, map, h)
+	var pending := plan.pending_layers(unit.player, map, h)
 	if pending.is_empty():
 		_choose_next_job()  # Someone else finished it while we were on our way.
 		return
@@ -340,7 +285,7 @@ func _choose_next_job() -> void:
 	var at_hub := unit.hex == unit.player.hex
 	if at_hub:
 		unit.player.take_back_materials(unit)
-		var route := plan_route(unit.player, unit.map, unit.hex, target)
+		var route := plan.plan_route(unit.player, unit.map, unit.hex, target)
 		if not route.is_empty():
 			_route = route  # Picks up foundations etc. built since we last planned.
 	var job := _pick_job(unit.player.inventory if at_hub else unit.materials)
@@ -381,7 +326,7 @@ func _pick_job(budget: Dictionary) -> Array:
 	for h in _route:
 		if _claimed_by_another(h):
 			continue
-		var pending := _pending_layers(unit.player, unit.map, h)
+		var pending := plan.pending_layers(unit.player, unit.map, h)
 		if pending.is_empty():
 			continue
 		var layer: Buildable = pending[0]
@@ -395,7 +340,7 @@ func _pick_job(budget: Dictionary) -> Array:
 ## Whether any tile on the line still needs a job no other Builder has claimed.
 func _has_unclaimed_jobs() -> bool:
 	for h in _route:
-		if not _claimed_by_another(h) and not _pending_layers(unit.player, unit.map, h).is_empty():
+		if not _claimed_by_another(h) and not plan.pending_layers(unit.player, unit.map, h).is_empty():
 			return true
 	return false
 
@@ -406,7 +351,7 @@ func _cheapest_blocked_job() -> Array:
 	var best: Array = []
 	var best_depth := 1 << 30
 	for h in _route:
-		var pending := _pending_layers(unit.player, unit.map, h)
+		var pending := plan.pending_layers(unit.player, unit.map, h)
 		if not pending.is_empty() and _depth(pending[0]) < best_depth:
 			best = [h, pending[0]]
 			best_depth = _depth(pending[0])
@@ -424,7 +369,7 @@ func _job_cost(job: Array) -> Dictionary:
 func _is_surplus() -> bool:
 	var tiles := 0
 	for h in _route:
-		if not _pending_layers(unit.player, unit.map, h).is_empty():
+		if not plan.pending_layers(unit.player, unit.map, h).is_empty():
 			tiles += 1
 	var ahead := 0
 	for other in unit.player.units:
@@ -454,137 +399,10 @@ func _wait_for_resources() -> void:
 	phase = Phase.WORKING if unit.hex == unit.player.hex else Phase.TRAVELLING
 
 
-# --- What each tile needs --------------------------------------------------
-
-## The jobs tile `h` needs, in order: the line's buildable (and what it
-## requires) on route tiles, the ordered buildable (and its requirements) on
-## the target.
-func _layers(player: Player, h: Vector2i) -> Array[Buildable]:
-	return _expand(player, buildable.id if h == target else buildable.line_of)
-
-
-func _expand(player: Player, id: String) -> Array[Buildable]:
-	return _expand_in(player, id)
-
-
-## `id`'s buildable after everything it needs, in build order.
-static func _expand_in(player: Player, id: String) -> Array[Buildable]:
-	var b := player.get_buildable(id)
-	var layers: Array[Buildable] = []
-	for required in b.requires:
-		for layer in _expand_in(player, required):
-			if layer not in layers:
-				layers.append(layer)
-	layers.append(b)
-	return layers
-
-
 ## How far down the stack a buildable sits: 0 for one that needs nothing
 ## (a foundation), 1 for one that needs that (a belt)...
 func _depth(b: Buildable) -> int:
-	return _depth_in(unit.player, b)
-
-
-static func _depth_in(player: Player, b: Buildable) -> int:
-	var depth := 0
-	for required in b.requires:
-		depth = maxi(depth, _depth_in(player, player.get_buildable(required)) + 1)
-	return depth
-
-
-## The jobs still to do on `h` (in order).
-func _pending_layers(player: Player, map: HexMap, h: Vector2i) -> Array[Buildable]:
-	var pending: Array[Buildable] = []
-	for layer in _layers(player, h):
-		if not layer.is_built_at(map, h, player.id):
-			pending.append(layer)
-	return pending
-
-
-## Why the jobs on `h` could never be done ("" if they can, or are done).
-func _site_problem(player: Player, map: HexMap, h: Vector2i) -> String:
-	for layer in _pending_layers(player, map, h):
-		var reason := layer.get_site_reason(map, h)
-		if reason != "":
-			return reason
-	return ""
-
-
-func _count_jobs(player: Player, map: HexMap, route: Array[Vector2i]) -> int:
-	var count := 0
-	for h in route:
-		count += _pending_layers(player, map, h).size()
-	return count
-
-
-# --- Route -----------------------------------------------------------------
-
-## The tiles from `from` (not included) to the target that the line runs
-## along, or [] if there's no way. Cheapest route over passable tiles whose
-## jobs can be done, preferring ones already built. A tile costs TILE_COST
-## plus RESOURCE_COST for every resource its missing jobs would take; the
-## search takes tiles cheapest first (in buckets by cost, so it never has to
-## scan for the cheapest) and stops as soon as it reaches the target.
-func plan_route(player: Player, map: HexMap, from: Vector2i, to: Vector2i) -> Array[Vector2i]:
-	var route: Array[Vector2i] = []
-	if from == to:
-		return route
-	var line_layers := _expand_in(player, buildable.line_of)
-	var target_layers := _expand_in(player, buildable.id)
-	var hubs := {}
-	for faction in map.players:
-		hubs[map.players[faction].hex] = true
-	var step_cost := {}  # Hex -> cost to enter it, or -1 if the line can't go there.
-	var dist := {from: 0}
-	var parent := {from: from}
-	var buckets := {0: [from]}  # Cost -> tiles reached at that cost.
-	var waiting := 1
-	var d := 0
-	while waiting > 0:
-		if buckets.has(d):
-			for current: Vector2i in buckets[d]:
-				waiting -= 1
-				if dist[current] != d:
-					continue  # Already reached more cheaply.
-				if current == to:
-					while current != from:
-						route.push_front(current)
-						current = parent[current]
-					return route
-				for n in Hex.neighbors(current):
-					if not step_cost.has(n):
-						step_cost[n] = _step_cost(player, map, n, target_layers if n == to else line_layers, hubs)
-					var step: int = step_cost[n]
-					if step < 0:
-						continue
-					var nd := d + step
-					if not dist.has(n) or nd < dist[n]:
-						dist[n] = nd
-						parent[n] = current
-						if not buckets.has(nd):
-							buckets[nd] = []
-						buckets[nd].append(n)
-						waiting += 1
-			buckets.erase(d)
-		d += 1
-	return route
-
-
-## What entering `h` costs a line whose jobs there are `layers` (see
-## plan_route()), or -1 if the line can't go there.
-static func _step_cost(player: Player, map: HexMap, h: Vector2i, layers: Array[Buildable], hubs: Dictionary) -> int:
-	if hubs.has(h) or not map.is_passable(h):
-		return -1
-	var step := TILE_COST
-	for layer in layers:
-		if layer.is_built_at(map, h, player.id):
-			continue
-		if layer.get_site_reason(map, h) != "":
-			return -1
-		var cost := layer.get_cost_at(player, h)
-		for type in cost:
-			step += RESOURCE_COST * int(cost[type])
-	return step
+	return LinePlan.depth(unit.player, b)
 
 
 # --- Sharing the work ------------------------------------------------------
