@@ -84,15 +84,11 @@ func _spare_harvest_type() -> ResourceDeposit.Type:
 
 ## Unmined deposits of the wanted resource types within harvesting range,
 ## shortest walk from the hub first (deposits we can't reach are left out).
+## A deposit with an extractor on its way (a foundation or belt laid there)
+## is still harvested until the extractor is built.
 func _harvestable_deposits_by_walk(wanted: Dictionary) -> Array[Vector2i]:
-	var building_on := {}  # An extractor is coming; harvesting there is wasted.
-	for u in ai.player.units:
-		if u.mission is LineBuildMission:
-			building_on[u.mission.target] = true
 	var walk := {}
 	for h in ai.map.tiles:
-		if building_on.has(h):
-			continue
 		var tile: HexTile = ai.map.tiles[h]
 		if not tile.has_deposit() or not wanted.has(tile.deposit.type):
 			continue

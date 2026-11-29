@@ -7,8 +7,8 @@ extends Buildable
 
 ## [furthest distance from the hub, Sediment] bands, nearest first; anything
 ## beyond the last band costs FAR_SEDIMENT.
-const SEDIMENT_BY_DISTANCE := [[5, 1], [10, 5], [20, 20]]
-const FAR_SEDIMENT := 50
+const SEDIMENT_BY_DISTANCE := [[5, 1], [10, 5], [20, 10]]
+const FAR_SEDIMENT := 20
 
 
 func _init() -> void:
@@ -32,7 +32,7 @@ func get_cost_at(player: Player, h: Vector2i) -> Dictionary:
 
 
 func get_cost_text() -> String:
-	return "1-50 Sediment, more the further from the hub"
+	return "1-20 Sediment, more the further from the hub"
 
 
 func get_invalid_reason(map: HexMap, h: Vector2i) -> String:

@@ -120,10 +120,10 @@ func recall_all() -> int:
 ## Starts a regroup - the Central Hub panel's Regroup button, or any unit
 ## given Regroup in Mission Briefing (see Orders). Every ground military unit
 ## (get_regroup_units(); never aircraft) joins in: ones waiting in Mission
-## Briefing go on Regroup now; ones waiting to set out are stood down (any
-## cost refunded) and join; ones out on the map drop their missions and
-## come home (Unit.recall()), joining when they get there (see
-## repeat_orders()) - except QRF units, which carry on with their QRF job.
+## Briefing go on Regroup now. Nobody's mission is called off: ones waiting
+## to set out still go, and ones out on the map carry on, but none repeats
+## its order - each joins when it's next home (see _join_regroup()). QRF
+## units carry on with their QRF job.
 ## It lasts until the army is all home and healed (check_regroup()). Returns
 ## "" if it started, otherwise why not.
 func start_regroup() -> String:
@@ -131,7 +131,7 @@ func start_regroup() -> String:
 	if refusal != "":
 		return refusal
 	regroup_active = true
-	var recalled := 0
+	var out := 0
 	for u in get_regroup_units():
 		if u.mission is QrfMission and (u.mission as QrfMission).base != null:
 			(u.mission as QrfMission).base = null  # Comes home from its FOB.
@@ -139,15 +139,12 @@ func start_regroup() -> String:
 			continue
 		if u.mission == null or u.mission is QrfMission:
 			continue
-		u.repeats_left = 0
-		if u.can_cancel_mission():
-			player.cancel_mission(u)
-		elif u.state == Unit.State.ON_MISSION:
-			u.recall()
-			recalled += 1
-	# Battle groups come home as a whole (a group on QRF carries on, like
-	# its units). The rest regroup with the army; when it's over their stars
-	# go to Mission Briefing (see finish_regroup()).
+		u.repeats_left = 0  # Home after this trip.
+		out += 1
+	# Battle groups regroup as a whole (a group on QRF carries on, like its
+	# units). One out on an order finishes its trip without repeating; the
+	# rest regroup with the army. When it's over their stars go to Mission
+	# Briefing (see finish_regroup()).
 	for group in player.battle_groups.get_all():
 		if group.mission is QrfMission:
 			continue
@@ -155,12 +152,8 @@ func start_regroup() -> String:
 		if group.mission == null:
 			continue
 		group.repeats_left = 0
-		if group.can_cancel_mission():
-			player.cancel_mission(group)
-		elif group.state == Unit.State.ON_MISSION:
-			group.recall()
-	player.unit_event.emit("Regroup: the whole army is coming home to stand by until every unit is home and healed%s" % (
-		" (%d recalled)" % recalled if recalled > 0 else ""))
+	player.unit_event.emit("Regroup: the army stands by at home until every unit is home and healed%s" % (
+		" (%d still on a mission - they join when they're back)" % out if out > 0 else ""))
 	_join_regroup()
 	return ""
 

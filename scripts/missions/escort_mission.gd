@@ -5,8 +5,8 @@ extends Mission
 ## is given - either still waiting for orders or about to set out.
 ##
 ## Each turn the escort heads for wherever the escortee is going this turn
-## (the end of its path, or where it stands). Escorts set out after every
-## other unit (see get_set_out_order()), so they see the escortee's fresh route;
+## (the end of its path, or where it stands). Escorts set out after the
+## escortee (see get_set_out_order()), so they see its fresh route;
 ## with the same speed and the same start they walk in step, tile by tile,
 ## and fight alongside it. While the escortee is still at home the escort
 ## waits at the hub (and can be called off).
@@ -119,10 +119,11 @@ func get_invalid_reason(u: Unit) -> String:
 	return ""
 
 
-## Sets out after the colony's other units (Battle Group units included), so
-## the escortee has planned its route this turn before we copy it.
+## Sets out after the escortee (which may itself follow someone, e.g. a
+## Battle Group unit), so it has planned its route this turn before we copy
+## it.
 func get_set_out_order() -> int:
-	return 2
+	return follow_order(_escortee())
 
 
 ## Whenever the escort is back at the hub (waiting for the escortee to set

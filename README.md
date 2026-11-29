@@ -84,7 +84,7 @@ rival's.
   builds one with **Build Command Point** in Mission Briefing: pick
   a control point and, like an extractor, it lays foundations and conveyor
   belts from the hub out to it, then builds the command point on the end.
-  It costs 20 Titanium, 20 Sediment and 20 Gold.
+  It costs 10 Titanium, 10 Sediment and 10 Gold.
 - A command point only counts while it's linked to your hub by belts. Its
   light shows green when it is and red when it isn't. Cutting or capturing
   a belt on the way stops it counting until the link is restored.
@@ -256,9 +256,10 @@ calls off its repeats). A unit in a battle group can't be recalled on its
 own: recall its group's star to bring the whole group home.
 
 Next to it, **Regroup** gathers the ground army (infantry and armour -
-never aircraft). Units waiting to set out are stood down and units out on
-the map drop their missions and come home - except QRF units, which carry
-on with their QRF job. Every one of them goes on Regroup - standing by in
+never aircraft). Nobody's mission is called off: units waiting to set out
+still go and units out on the map carry on, but none repeats its order -
+each joins the regroup when it's next home. QRF units carry on with their
+QRF job. Every one of them goes on Regroup - standing by in
 the QRF room, defending like the QRF and going off to heal when hurt -
 until all of them are home and at full health (hurt units the hub has
 nowhere to heal count as healed). Then the regroup ends and the whole army
@@ -298,8 +299,10 @@ The **Battle Groups** panel (G) puts ground military units (infantry and
 armour) into up to 9 groups that get their orders together. Drag a unit from
 the list of units in the hub onto a group, or back onto the list to take it
 out. Units can only change group while they're in the hub and their group
-is at home with no orders. Joining calls off whatever the unit was about to
-do (refunded).
+is at home with no orders - except that a unit can join a group that's out
+on the map: it waits in its quarters until the group is back (counting as
+home for the group's regroup) and goes out with the group's next order.
+Joining calls off whatever the unit was about to do (refunded).
 
 Each group is shown on the map by a gold **star** with its number. The star
 is a unit of its own: it can't be trained, eats nothing, and appears with
@@ -580,7 +583,8 @@ units at all, and do only 2 to aircraft.
 Once every other unit has finished moving, each QRF unit heads for the
 nearest enemy standing on one of your structures (extractors and conveyor
 belts; foundations and bridges can't be owned) or right next to your hub,
-hoping to start a battle. It picks again every turn, and walks back to the
+hoping to start a battle - but only enemies within 5 tiles of its base (the
+hub, or its FOB). It picks again every turn, and walks back to the
 QRF room once no enemies are left there. It stays on duty with no time
 limit, until you drag it out of the QRF room (or recall it). A hurt QRF
 unit standing by goes to the Med Bay or Garage and comes back on duty once
@@ -593,10 +597,10 @@ extractors get that). For a steady income:
 
 1. Lay **foundations** from your hub out to a deposit, and on the deposit.
    Each costs Sediment by its distance from your hub: 1 within 5 tiles, 5
-   within 10, 20 within 20 and 50 beyond - so far-off lines (like the ones
+   within 10, 10 within 20 and 20 beyond - so far-off lines (like the ones
    to Electrum) are a big investment.
 2. Build **conveyor belts** on the foundations, including on the deposit.
-   Each costs Titanium in the same distance bands (1, 5, 20 or 50).
+   Each costs Titanium in the same distance bands (1, 5, 10 or 20).
 3. Build an **extractor** on top of the belt on the deposit. A Biomass
    extractor adds 2 to your biomass production while its deposit lasts;
    Titanium, Sediment and Gold extractors deliver 0.2 per turn (1 every 5

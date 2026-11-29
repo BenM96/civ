@@ -170,10 +170,27 @@ func work() -> void:
 
 ## When the unit sets out (begin() / prepare()) each turn, among its colony's
 ## units: lowest first. Missions that follow another unit's plans go after
-## it: a Battle Group unit (1) follows its units, and escorts (2) follow
-## whoever they escort - which may be a Battle Group unit.
+## it, one higher than the unit they follow: a Battle Group unit after its
+## units, and an escort after whoever it escorts (see follow_order()) - so
+## each sees this turn's route of the one it copies.
 func get_set_out_order() -> int:
 	return 0
+
+
+## How deep a chain of followers may go (an escort escorting an escort...),
+## in case one ever loops back on itself.
+const MAX_FOLLOW_DEPTH := 8
+static var _follow_depth := 0
+
+
+## One after `leader`'s set-out order (0 if it has no mission).
+static func follow_order(leader: Unit) -> int:
+	if leader == null or leader.mission == null or _follow_depth >= MAX_FOLLOW_DEPTH:
+		return 1
+	_follow_depth += 1
+	var order := leader.mission.get_set_out_order() + 1
+	_follow_depth -= 1
+	return order
 
 
 ## Which part of the movement phase the unit moves in (see Movement):

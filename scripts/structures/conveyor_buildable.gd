@@ -28,7 +28,7 @@ func get_cost_at(player: Player, h: Vector2i) -> Dictionary:
 
 
 func get_cost_text() -> String:
-	return "1-50 Titanium, more the further from the hub"
+	return "1-20 Titanium, more the further from the hub"
 
 
 func get_invalid_reason(map: HexMap, h: Vector2i) -> String:

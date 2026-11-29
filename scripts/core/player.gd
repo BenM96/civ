@@ -943,16 +943,20 @@ func process_extractors() -> void:
 
 ## "Set out" step: deployed units leave, units out in the world get ready.
 func start_units_turn() -> void:
-	# Units following others (Battle Group units, then escorts) go after
-	# them, so they see this turn's plans (see Mission.get_set_out_order()).
-	var by_order: Array = [[], [], []]
+	# Units following others (Battle Group units, escorts) go after them, so
+	# they see this turn's plans (see Mission.get_set_out_order()).
+	var by_order := {}  # set-out order -> units
 	for unit in units.duplicate():
 		if unit.state == Unit.State.IN_HUB:
 			continue
 		var order: int = unit.mission.get_set_out_order() if unit.mission else 0
-		by_order[clampi(order, 0, by_order.size() - 1)].append(unit)
-	for group: Array in by_order:
-		for unit: Unit in group:
+		if not by_order.has(order):
+			by_order[order] = []
+		by_order[order].append(unit)
+	var orders := by_order.keys()
+	orders.sort()
+	for order: int in orders:
+		for unit: Unit in by_order[order]:
 			unit.start_turn()
 
 

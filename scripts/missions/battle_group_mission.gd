@@ -94,9 +94,14 @@ func get_travel_hex() -> Variant:
 	return _destination
 
 
-## Before its escorts, after its main units (so it sees their routes).
+## After its main units (so it sees their routes this turn), before its
+## escorts. Main units on an escort job follow someone themselves, so this
+## is one after the latest of them.
 func get_set_out_order() -> int:
-	return 1
+	var order := 1
+	for u in _main_units():
+		order = maxi(order, follow_order(u))
+	return order
 
 
 ## The units doing the group's mission (not done, broken, recalled or dead).

@@ -123,7 +123,9 @@ func _make_group_box(number: int) -> PanelContainer:
 		return box
 	column.add_child(_small_text(group.get_status_text()))
 	box.tooltip_text = "%s\n%s" % [group.display_name, group.get_status_text()]
-	if not editable:
+	if player.battle_groups.is_away(group):
+		box.tooltip_text += "\nIt's out: units can join it now and wait in their quarters until it's back, but its units can only leave once it's home."
+	elif not editable:
 		box.tooltip_text += "\nCan't change its units now: %s." % player.battle_groups.get_edit_refusal(group)
 	for u in members:
 		column.add_child(_make_unit_card(u))

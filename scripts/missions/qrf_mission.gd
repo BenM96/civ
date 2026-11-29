@@ -1,7 +1,8 @@
 class_name QrfMission
 extends Mission
 ## Quick reaction force: stands by in the hub's QRF room and sets off to
-## fight any enemy unit standing on one of its colony's structures
+## fight any enemy unit, within RANGE tiles of its base, standing on one of
+## its colony's structures
 ## (extractors and conveyor belts - foundations and bridges belong to no one)
 ## or right next to its hub (where Infantry demolish it).
 ##
@@ -33,6 +34,9 @@ extends Mission
 ## inside the FOB (one at a time, see Player.fobs.get_healing_queue()), still
 ## setting off after intruders meanwhile. Broken ones always go home.
 
+## Only enemies at most this many tiles from the unit's base (hub or FOB)
+## are chased.
+const RANGE := 5
 ## Turns of duty when a unit is dragged into the QRF room: no limit.
 const DRAG_TURNS := Unit.REPEAT_FOREVER
 
@@ -239,7 +243,8 @@ func get_chasing() -> Variant:
 
 
 ## The tile of the nearest enemy unit (by walking cost) standing on one of
-## our structures or next to our hub or this unit's FOB, or null.
+## our structures or next to our hub or this unit's FOB, and within RANGE of
+## its base, or null.
 func _nearest_intruder() -> Variant:
 	var map := unit.map
 	var best: Variant = null
@@ -247,6 +252,8 @@ func _nearest_intruder() -> Variant:
 	for enemy in map.get_units_in_world():
 		if unit.player.is_ally(enemy.player) or not enemy.fights:  # Ours, an ally's, or a Battle Group unit.
 			continue
+		if Hex.distance(enemy.hex, base_hex()) > RANGE:
+			continue  # Too far from base.
 		var tile := map.get_tile(enemy.hex)
 		var on_ours := tile != null and tile.structure != Structure.Type.NONE and tile.structure_owner == unit.player.id
 		var near_base := Hex.distance(enemy.hex, unit.player.hex) == 1 or (base != null and Hex.distance(enemy.hex, base) <= 1)

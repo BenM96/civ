@@ -7,8 +7,10 @@ extends RefCounted
 ##
 ## Joining and leaving (the Battle Groups panel, via Orders): any ground
 ## military unit in the hub can be put in a group, or taken out, while the
-## group is at home without orders (see get_join_refusal()). Joining calls
-## off whatever it was about to do (refunded). A group's star appears with
+## group is at home without orders (see get_join_refusal()). A unit can
+## also join a group that's out: it waits in the group's quarters, counts as
+## home for the group's regroup, and goes out with its next order. Joining
+## calls off whatever it was about to do (refunded). A group's star appears with
 ## its first unit and goes with its last.
 ##
 ## Orders: units in a group never go to Mission Briefing - they wait in their
@@ -93,13 +95,19 @@ func is_editable(group: BattleGroupUnit) -> bool:
 	return group == null or (group.state == Unit.State.IN_HUB and group.mission == null)
 
 
+## Whether `group` is out on the map (or on its way home), rather than at
+## home - new units can join it then, and wait for it to come back.
+func is_away(group: BattleGroupUnit) -> bool:
+	return group != null and group.is_in_world() and not group.is_in_hub()
+
+
 ## Why `group` can't be changed now, or "".
 func get_edit_refusal(group: BattleGroupUnit) -> String:
 	if is_editable(group):
 		return ""
 	if group.state == Unit.State.DEPLOYING or group.is_in_hub():
 		return "%s has orders - call them off first (drag its star to Mission Briefing)" % group.display_name
-	return "%s is out - units can only be moved once it's home" % group.display_name
+	return "%s is out - its units can only be moved out once it's home" % group.display_name
 
 
 ## The units in `group` doing its mission (its main units, see the top).
@@ -151,7 +159,7 @@ func get_join_refusal(unit: Unit, number: int) -> String:
 		return "%s isn't in the hub" % unit.display_name
 	if unit.mission and not unit.can_cancel_mission():
 		return "%s can't be called off its mission right now" % unit.display_name
-	var refusal := get_edit_refusal(group)
+	var refusal := "" if is_away(group) else get_edit_refusal(group)  # It waits for an away group.
 	if refusal == "":
 		refusal = get_edit_refusal(get_group_of(unit))
 	return refusal

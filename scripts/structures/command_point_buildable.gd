@@ -11,7 +11,7 @@ extends Buildable
 
 const ID := "command_point"
 ## What it costs of each of Titanium, Sediment and Gold (no Electrum).
-const COST_EACH := 20
+const COST_EACH := 10
 
 
 func _init() -> void:
