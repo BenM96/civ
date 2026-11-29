@@ -26,14 +26,14 @@ var map_size := MapSize.DEFAULT
 var players: Array[Entry] = []
 
 
-## A new game's starting setup: a Large map, you on team 1 against three AIs
-## together on team 2.
+## A new game's starting setup: a Large map, you alone on team 1 against
+## four AIs in two pairs (teams 2 and 3).
 static func default_setup() -> GameSetup:
 	var setup := GameSetup.new()
 	setup.players.append(Entry.new(false, 0, 1))
-	for i in 3:
+	for i in 4:
 		setup.add_ai()
-		setup.players[-1].team = 2
+		setup.players[-1].team = 2 + i / 2
 	return setup
 
 

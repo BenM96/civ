@@ -25,7 +25,8 @@ The game opens on the main menu. **Single player** leads to the game setup:
   move it to the next one nobody else has (its name goes with it: "Pink
   colony"), and its team to move it to the next team. **Add AI player** adds
   a computer colony on a team of its own; **Remove** takes one out. A new
-  setup has you on team 1 against three AIs together on team 2.
+  setup has you alone on team 1 against four AIs in two pairs (teams 2
+  and 3).
 
 **Start game** needs at least two teams, and no more colonies than the map
 holds.
