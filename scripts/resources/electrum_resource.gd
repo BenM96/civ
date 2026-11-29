@@ -1,8 +1,8 @@
 class_name ElectrumResource
 extends ResourceType
 ## A rare metal, needed for research (see TechTrees) and specialist units
-## (Unit.SPECIALIST_COST). Deposits only lie far out - more than 10 tiles from every hub and
-## from each other - but every hub has one within 15 tiles. The Miner can carry it home 1 a trip, or an extractor at
+## (Unit.SPECIALIST_COST). Deposits lie at least 7 tiles from every hub and more than 10
+## from each other, and every hub has one 7-10 tiles away. The Miner can carry it home 1 a trip, or an extractor at
 ## the end of a long belt line brings in 0.1 a turn.
 
 
@@ -14,9 +14,9 @@ func _init() -> void:
 	max_amount = 999
 	spawn_chance = 0.0  # Placed by distance instead (below).
 	terrains = [Terrain.Type.REGOLITH, Terrain.Type.DUST_PLAINS, Terrain.Type.DUNES, Terrain.Type.HIGHLANDS]
-	min_distance_from_hubs = 10
+	min_distance_from_hubs = 6  # "More than": so 7 or further.
 	min_spacing = 10
-	max_distance_from_hubs = 15
+	max_distance_from_hubs = 10
 	harvest_amount = 1
 	extractor_output = 0.1
 

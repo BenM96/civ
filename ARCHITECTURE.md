@@ -114,7 +114,7 @@ Game._ready()
 │              │   └─ _pick_hub_spots(N)          biggest landmass, ≥10 apart, ≥5 from the edge
 │              ├─ clear_deposits_around()         no deposit right next to a hub
 │              ├─ guarantee_deposits_near()       every resource within 4 tiles
-│              ├─ place_remote_deposits()         Electrum: far from everyone, ≤15 from each hub
+│              ├─ place_remote_deposits()         Electrum: 7+ from every hub, ≤10 from each
 │              │                                  (failure → try a new map; the last try bends the rules)
 │              ├─ place_control_points()          one per colony, 5–10 tiles out
 │              └─ Game._create_player() ×N        Player.new (is_ai, team, colour from the setup) → place() → Miner, 3 Guards, Greenhouse

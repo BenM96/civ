@@ -7,7 +7,7 @@ extends Buildable
 
 ## [furthest distance from the hub, Sediment] bands, nearest first; anything
 ## beyond the last band costs FAR_SEDIMENT.
-const SEDIMENT_BY_DISTANCE := [[5, 1], [10, 5], [20, 10]]
+const SEDIMENT_BY_DISTANCE := [[5, 1], [10, 3], [20, 10]]
 const FAR_SEDIMENT := 20
 
 

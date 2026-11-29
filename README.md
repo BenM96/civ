@@ -609,11 +609,11 @@ Harvesting by hand brings back 1 resource per trip (not Biomass - only
 extractors get that). For a steady income:
 
 1. Lay **foundations** from your hub out to a deposit, and on the deposit.
-   Each costs Sediment by its distance from your hub: 1 within 5 tiles, 5
+   Each costs Sediment by its distance from your hub: 1 within 5 tiles, 3
    within 10, 10 within 20 and 20 beyond - so far-off lines (like the ones
    to Electrum) are a big investment.
 2. Build **conveyor belts** on the foundations, including on the deposit.
-   Each costs Titanium in the same distance bands (1, 5, 10 or 20).
+   Each costs Titanium in the same distance bands (1, 3, 10 or 20).
 3. Build an **extractor** on top of the belt on the deposit. A Biomass
    extractor adds 2 to your biomass production while its deposit lasts;
    Titanium, Sediment and Gold extractors deliver 0.2 per turn (1 every 5
