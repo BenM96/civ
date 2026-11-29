@@ -67,16 +67,16 @@ func on_left_click() -> void:
 		game.hud.hide_hub()
 
 
-func begin(unit: Unit, kind: String, repeats := 1) -> void:
-	if not MissionRegistry.needs_target(game.local_player, kind):
+func begin(p_unit: Unit, p_kind: String, p_repeats := 1) -> void:
+	if not MissionRegistry.needs_target(game.local_player, p_kind):
 		# Nothing to pick on the map: order it straight away.
 		cancel()
-		var reason := game.submit(Orders.mission(unit, kind, game.local_player.hex, repeats, true))
-		game.hud.set_hint("" if reason == "" else "%s: %s" % [unit.display_name, reason])
+		var reason := game.submit(Orders.mission(p_unit, p_kind, game.local_player.hex, p_repeats, true))
+		game.hud.set_hint("" if reason == "" else "%s: %s" % [p_unit.display_name, reason])
 		return
-	unit = unit
-	kind = kind
-	repeats = repeats
+	unit = p_unit
+	kind = p_kind
+	repeats = p_repeats
 	var what := MissionRegistry.target_hint(game.local_player, kind)
 	game.hud.set_hint("Choose %s for %s (right-click/Esc to cancel)" % [what, unit.display_name])
 	update_hover_info()
