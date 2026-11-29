@@ -133,7 +133,7 @@ func can_cancel_at_hub() -> bool:
 
 
 func begin() -> void:
-	_destination = unit.player.hex
+	_destination = unit.hex  # Its hub or FOB.
 	_follow()
 
 

@@ -20,8 +20,8 @@ func _init(p_player: Player) -> void:
 
 # --- Bases ---------------------------------------------------------------------
 
-## Our FOBs linked to the hub by belts - the places QRF units can be based
-## besides the hub (see QrfMission), nearest the hub first.
+## Our FOBs linked to the hub by belts - the places units can be based
+## besides the hub (see Unit.base, RebaseMission), nearest the hub first.
 func get_bases() -> Array[Vector2i]:
 	var result: Array[Vector2i] = []
 	for h: Vector2i in player.get_network_tiles():
@@ -34,14 +34,38 @@ func get_bases() -> Array[Vector2i]:
 	return result
 
 
-## Our units on QRF duty based at the FOB at `h` - inside it or out chasing -
-## in unit id order.
+## Our units based at the FOB at `h` (see Unit.base) - inside it, out on a
+## mission or away healing - in unit id order.
 func get_units(h: Vector2i) -> Array[Unit]:
 	var result: Array[Unit] = []
 	for u in player.units:
-		if u.mission is QrfMission and (u.mission as QrfMission).base == h:
+		if u.base == h:
 			result.append(u)
 	return result
+
+
+## Whether a unit can be based at `h`: the hub, or one of our FOBs linked to
+## the hub by belts.
+func is_valid_base(h: Vector2i) -> bool:
+	return h == player.hex or h in get_bases()
+
+
+## Units based at an FOB that's gone, or cut off from the hub, are based at
+## the hub again: any waiting inside come out onto its tile and head home,
+## and the rest come home to the hub when they're done. Called whenever a
+## tile changes (see Player).
+func check_bases() -> void:
+	var bases := get_bases()
+	for u in player.units:
+		if u.base == null or u.base in bases:
+			continue
+		var lost: Vector2i = u.base
+		u.base = null
+		player.unit_event.emit("%s: the FOB at (%d, %d) is gone or cut off - based at the hub again" % [
+			u.display_name, lost.x, lost.y])
+		u.leave_for_home()
+		if not u.is_animating():
+			u.refresh_visibility()
 
 
 # --- Health ----------------------------------------------------------------------
@@ -53,7 +77,7 @@ func get_health(h: Vector2i) -> int:
 
 ## `attacker` demolished or bombed part of our FOB at `h`: 1 health off. At
 ## 0 it's destroyed like anything else demolished - flattened to Rubble -
-## and any QRF units inside come out. Returns the health left.
+## and any units inside come out (see check_bases()). Returns the health left.
 func damage(h: Vector2i, attacker: Player) -> int:
 	var health := get_health(h) - 1
 	if health > 0:

@@ -1,9 +1,9 @@
 class_name FobPanel
 extends CentralHubPanel
 ## One of our FOBs, opened by clicking it on the map (no bottom-bar button):
-## its health, whether it's linked to the hub, and the QRF units based there - standing
-## by inside, out chasing, or away healing at the hub - as cards like the
-## Central Hub's.
+## its health, whether it's linked to the hub, and the units based there
+## (see Unit.base) - inside, out on a mission, or away healing at the hub -
+## as cards like the Central Hub's.
 ##
 ## With Field Medicine researched, it heals like a hub room: a green box at
 ## the top holds the unit being healed now, and the injured units inside
@@ -34,9 +34,9 @@ func fill() -> void:
 	if player.fobs.get_health(fob) < FobBuildable.MAX_HEALTH:
 		add_note("Damaged: give a Builder Repair FOB (%s each) to restore 1 health." % Cost.format(FobRepairBuildable.COST))
 	if player.is_supply_connected(fob):
-		add_note("Linked to the hub by belts: QRF units can be based here.")
+		add_note("Linked to the hub by belts: ground units can be based here (give them Rebase).")
 	else:
-		var warning := UiStyle.note("NOT linked to the hub - it can't be picked as a QRF base, and units based here have gone home. Reconnect its belts to use it again.")
+		var warning := UiStyle.note("NOT linked to the hub - it can't be used as a base, and units based here are based at the hub again. Reconnect its belts to use it again.")
 		warning.add_theme_color_override("font_color", CANT_DROP_COLOR)
 		add(warning)
 
@@ -47,12 +47,16 @@ func fill() -> void:
 	box.add_child(column)
 	add(box)
 
-	var based := player.fobs.get_units(fob)
-	var away: Array[Unit] = []  # Gone home to heal; back here afterwards.
-	for u in player.units:
-		if u.mission == null and u.get_rejoin_kind() == "qrf" and (u.rejoin_mission as QrfMission).base == fob:
+	var based: Array[Unit] = []
+	var away: Array[Unit] = []  # Gone to the hub to heal; back here afterwards.
+	for u in player.fobs.get_units(fob):
+		var at_hub := u.is_in_hub() or (u.state == Unit.State.RETURNING and u.return_hex() == player.hex)
+		if at_hub:
 			away.append(u)
-	column.add_child(UiStyle.heading("QRF based here" + ("  (%d)" % (based.size() + away.size()) if not based.is_empty() or not away.is_empty() else "")))
+		else:
+			based.append(u)
+	var total := based.size() + away.size()
+	column.add_child(UiStyle.heading("Based here" + ("  (%d)" % total if total > 0 else "")))
 
 	var rate := player.fobs.get_heal_rate()
 	var queue := player.fobs.get_healing_queue(fob)
@@ -73,12 +77,12 @@ func fill() -> void:
 		if not u in healing_now:
 			column.add_child(_make_fob_card(u, _fob_status(u)))
 	for u in away:
-		var where := "healing at the hub" if u.is_in_hub() else "heading home to heal"
+		var where := "healing at the hub" if u.is_in_hub() else "heading to the hub to heal"
 		var card := _make_fob_card(u, "Away: %s - back here afterwards" % where)
 		card.modulate = Color(1, 1, 1, 0.6)
 		column.add_child(card)
 	if shown.is_empty() and away.is_empty():
-		column.add_child(UiStyle.note("No units based here. Give a unit QRF and pick this FOB as its base."))
+		column.add_child(UiStyle.note("No units based here. Give a ground unit Rebase (Mission Briefing) and pick this FOB."))
 
 
 ## The FOB's health (enemy Infantry demolishing it or Bombers take 1 off; at
@@ -129,12 +133,23 @@ func _make_fob_healing_box(healing: Array[Unit]) -> PanelContainer:
 
 
 ## What a unit based here is doing, e.g. "Inside - Healing - HP 4/10 (+1 a
-## turn)" or "Out: heading for the enemy at (3, 4)".
+## turn)", "Inside, waiting for orders" or "Out: heading for the enemy at
+## (3, 4)".
 func _fob_status(u: Unit) -> String:
 	if u.is_inside_fob():
 		var healing := player.fobs.get_healing_text(u)
-		return "Inside" + (" - " + healing if healing != "" else ", standing by")
-	return "Out: " + u.mission.get_progress_text().trim_prefix("QRF: ")
+		if healing != "":
+			return "Inside - " + healing
+		if u.state == Unit.State.IN_HUB:
+			return "Inside, waiting for orders" if u.needs_orders() else "Inside, waiting for its group's orders"
+		if u.state == Unit.State.DEPLOYING:
+			return "Inside, setting out at the end of the turn"
+		return "Inside, standing by"
+	if u.mission:
+		return "Out: " + u.mission.get_progress_text().trim_prefix("QRF: ")
+	if u.state == Unit.State.RETURNING:
+		return "Heading back here"
+	return "Rebasing here"
 
 
 ## A unit's card: name, HP and `status`. Cards in the healing queue can be

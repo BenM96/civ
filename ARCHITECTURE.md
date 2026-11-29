@@ -203,6 +203,15 @@ the results before the replay.
 								  → run_hub().repeat_orders() may send it out again
 ```
 
+"Home" is the unit's base (`Unit.base`: null for the hub, or one of its
+FOBs - set by `RebaseMission`). `Unit.home_hex()` is where it sets out from
+and waits; `Unit.return_hex()` is where it heads when it comes back - its
+base, or the hub if it's hurt and the hub can heal it. A unit waiting at
+its FOB is `IN_HUB` on the FOB's hex (`Unit.is_inside_fob()`), still in
+Mission Briefing. `UnitDuties.return_to_bases()` walks units healed at the
+hub back to their FOB, and `Fobs.check_bases()` bases everyone at the hub
+again when an FOB is lost or cut off.
+
 ---
 
 ## 5. Where common changes go
@@ -235,8 +244,9 @@ battle replay were all checked identical before and after.
 * Each mission holds its own info; `MissionRegistry` makes them by kind.
 * Each structure draws itself (`Buildable.draw()`) and holds its own data
   (`blocks_movement`, `max_health`, `can_be_captured`).
-* FOBs: `Fobs` (`Player.fobs`) holds bases, health, damage, repair and
-  healing; FOB health lives on its tile (`HexTile.structure_health`), so it
+* FOBs: `Fobs` (`Player.fobs`) holds bases (which FOBs units can be based
+  at, who is based where, and what happens when one is lost), health,
+  damage, repair and healing; FOB health lives on its tile (`HexTile.structure_health`), so it
   goes with the structure. `FobBuildable.MAX_HEALTH`.
 * Going back to a duty after healing: one `Unit.rejoin_mission`, made by
   the mission itself (`make_rejoin()` / `on_rejoin()`).

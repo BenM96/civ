@@ -1,0 +1,90 @@
+class_name RebaseMission
+extends Mission
+## Moves a ground military unit's base (Unit.base) to one of its colony's
+## FOBs linked to the hub by belts, or back to the hub. The unit walks
+## there and is based there once it arrives: from then on it sets out from
+## there, comes back there and waits there for orders, inside the FOB (it
+## still goes to the hub to heal - see Unit.return_hex()). Given to a battle
+## group's star, the whole group rebases (see BattleGroups.give_mission()).
+##
+## Also used by itself to walk a unit back to its base when it's at home
+## somewhere else - healed at the hub, say (see UnitDuties.return_to_bases()).
+
+var target: Vector2i
+
+
+func _init(p_target: Vector2i) -> void:
+	target = p_target
+
+
+static func kind_name() -> String:
+	return "rebase"
+
+
+static func create(_player: Player, _kind: String, p_target: Vector2i) -> Mission:
+	return RebaseMission.new(p_target)
+
+
+## Only offered once there's somewhere else to be based: an FOB linked to
+## the hub, or (for a unit based at an FOB) the hub.
+static func menu_choices(player: Player, unit: Unit) -> Array:
+	if player.fobs.get_bases().is_empty() and unit.base == null:
+		return []
+	return [["rebase", "Rebase",
+		"Move this unit's base to one of your FOBs linked to the hub, or back to the hub. It walks there, and from then on sets out from there, comes back there and waits there for orders (it still goes to the hub to heal).", true]]
+
+
+static func needs_target(_player: Player, _kind: String) -> bool:
+	return true
+
+
+static func target_hint(_player: Player, _kind: String) -> String:
+	return "a new base: your hub, or one of your FOBs"
+
+
+func get_display_name() -> String:
+	return "Rebase"
+
+
+func get_kind() -> String:
+	return "rebase"
+
+
+func _place_name() -> String:
+	if unit and target == unit.player.hex:
+		return "the hub"
+	return "the FOB at (%d, %d)" % [target.x, target.y]
+
+
+func get_description() -> String:
+	return "Rebase to %s" % _place_name()
+
+
+func get_progress_text() -> String:
+	return "Heading to its new base, %s (%d turn(s) to arrive)" % [
+		_place_name(), unit.estimate_turns(unit.get_remaining_path())]
+
+
+func get_completion_text() -> String:
+	return "is now based at %s" % _place_name()
+
+
+func get_target_hex() -> Variant:
+	return target
+
+
+func get_invalid_reason(u: Unit) -> String:
+	if not u.player.fobs.is_valid_base(target):
+		return "pick your hub or one of your FOBs linked to it by belts"
+	if target == u.home_hex() and u.hex == target:
+		return "already based there"
+	if u.hex != target and u.map.find_path(u.hex, target, u.player.id).is_empty():
+		return "unreachable"
+	return ""
+
+
+## There: it's based here now, and done - so it's home straight away.
+func on_arrived() -> void:
+	unit.base = target if target != unit.player.hex else null
+	complete()
+

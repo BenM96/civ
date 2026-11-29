@@ -2,7 +2,8 @@ class_name UnitDuties
 extends RefCounted
 ## What a colony's units do by themselves between orders (Player.duties):
 ## repeating orders, the Builders' shared line job, the army's Regroup,
-## going back to a duty after healing, and Recall / RTB.
+## going back to a duty after healing, walking back to an FOB base after
+## healing at the hub, and Recall / RTB.
 
 var player: Player
 ## The line job every Builder joins (see start_builder_group()): {"kind",
@@ -133,10 +134,6 @@ func start_regroup() -> String:
 	regroup_active = true
 	var out := 0
 	for u in get_regroup_units():
-		if u.mission is QrfMission and (u.mission as QrfMission).base != null:
-			(u.mission as QrfMission).base = null  # Comes home from its FOB.
-			u.set_destination(player.hex)
-			continue
 		if u.mission == null or u.mission is QrfMission:
 			continue
 		u.repeats_left = 0  # Home after this trip.
@@ -191,14 +188,15 @@ func is_regrouping(group: BattleGroupUnit = null) -> bool:
 	return false
 
 
-## Whether `unit` counts as regrouped: in the hub and at full health (a hurt
-## unit the hub has nowhere to heal - no Med Bay or Garage yet - counts as
-## healed), and not refitting or out on some other job. Units just given an
-## order (waiting to set out) count too.
+## Whether `unit` counts as regrouped: home at its base (the hub, or inside
+## the FOB it's based at - see Unit.base) and at full health (a hurt unit
+## with nowhere to heal - no Med Bay or Garage yet - counts as healed), and
+## not refitting or out on some other job. Units just given an order
+## (waiting to set out) count too.
 func is_regrouped(unit: Unit) -> bool:
-	if not unit.is_in_hub() or unit.refit_turns_left > 0:
+	if not unit.is_garrisoned() or unit.hex != unit.home_hex() or unit.refit_turns_left > 0:
 		return false
-	if unit.is_injured() and player.get_healing_room_for(unit) != null:
+	if unit.is_injured() and (player.get_healing_room_for(unit) != null or player.fobs.heals(unit)):
 		return false
 	return unit.mission == null or unit.mission is QrfMission or unit.state == Unit.State.DEPLOYING
 
@@ -323,6 +321,25 @@ func repeat_orders() -> void:
 			continue
 		u.repeats_left = more - 1 if more > 0 else more
 	_join_builder_group()
+	return_to_bases()
+
+
+## Units based at an FOB (see Unit.base) that are at home somewhere else
+## with nothing to do - healed at the hub, or just put in a battle group
+## based elsewhere - walk back to their base (a RebaseMission to it). Last
+## in repeat_orders(), so a duty they're taking up (QRF, Regroup), which
+## stands by at their base anyway, comes first.
+func return_to_bases() -> void:
+	for u in player.units:
+		if u.state != Unit.State.IN_HUB or u.mission != null or u.hex == u.home_hex():
+			continue
+		if u.rejoin_mission != null or u.repeats_left != 0 or u.refit_turns_left > 0:
+			continue
+		if u.room_id != player.get_ready_room(u) or u.return_hex() != u.home_hex():
+			continue  # Healing, or off duty: not yet.
+		var m := RebaseMission.new(u.home_hex())
+		if u.can_accept_mission(m) and player.assign_mission(u, m):
+			player.unit_event.emit("%s is heading back to its base" % u.display_name)
 
 
 ## A battle group back in Mission Briefing with repeats left takes its last

@@ -22,13 +22,12 @@ extends Mission
 ## or Garage) and comes back on duty once healed, with the turns it had left
 ## (Unit.rejoin_mission - see make_rejoin(); the count pauses meanwhile). One that breaks in battle
 ## does the same once it's home.
-## Needs no target tile - unless the colony has an FOB linked to its hub by
-## belts (see FobBuildable): then the player picks the hub or one of those
-## FOBs as its base. Based at an FOB, the unit walks there and stands by
-## inside it (off the map - see Unit.is_inside_fob()) instead of in the QRF
-## room, sets off from there, and comes back there
-## (enemies next to the FOB count as intruders too). If the FOB is lost or
-## cut off from the hub, the unit is based at the hub again and heads home.
+## Needs no target tile: it stands by at the unit's base (Unit.base - see
+## RebaseMission). Based at an FOB, it stands by inside it (off the map -
+## see Unit.is_inside_fob()) instead of in the QRF room, sets off from
+## there, and comes back there (enemies next to the FOB count as intruders
+## too). If the FOB is lost or cut off from the hub, the unit is based at
+## the hub again and heads home (see Fobs.check_bases()).
 ## Hurt or broken, it goes home to heal and comes back to the same FOB -
 ## except that once Field Medicine is researched, hurt infantry stay and heal
 ## inside the FOB (one at a time, see Player.fobs.get_healing_queue()), still
@@ -46,54 +45,44 @@ var turns_left := Unit.REPEAT_FOREVER
 var _chasing: Variant = null
 ## Finished because it went off to heal (comes back afterwards).
 var _off_to_heal := false
-## The FOB it's based at, or null for the hub (see base_hex()).
-var base: Variant = null
+## The FOB it's based at, or null for the hub: the unit's own base (see
+## Unit.base, base_hex()).
+var base: Variant:
+	get:
+		return unit.base if unit else null
 
 
-func _init(p_turns := Unit.REPEAT_FOREVER, p_base: Variant = null) -> void:
+func _init(p_turns := Unit.REPEAT_FOREVER) -> void:
 	turns_left = p_turns
-	base = p_base
 
 
 static func kind_name() -> String:
 	return "qrf"
 
 
-## The target is its base: the hub (no base) or an FOB. Turns of duty are
-## set by Orders from the order's repeat number.
-static func create(player: Player, _kind: String, p_target: Vector2i) -> Mission:
-	return QrfMission.new(Unit.REPEAT_FOREVER, p_target if p_target != player.hex else null)
+## No target: it stands by at the unit's base. Turns of duty are set by
+## Orders from the order's repeat number.
+static func create(_player: Player, _kind: String, _target: Vector2i) -> Mission:
+	return QrfMission.new(Unit.REPEAT_FOREVER)
 
 
 static func menu_choices(_player: Player, _unit: Unit) -> Array:
 	return [["qrf", "QRF (quick reaction force)",
-		"Stand by in the QRF room - or, if you have an FOB linked to the hub, pick the hub or an FOB on the map to be based at - until you drag it out or recall it. After everyone else has moved each turn, head for the nearest enemy on one of our extractors or belts; come back when they've gone. Hurt, it goes to be healed and then back on duty.", true]]
+		"Stand by at its base - the QRF room, or inside the FOB it's based at (see Rebase) - until you drag it out or recall it. After everyone else has moved each turn, head for the nearest enemy on one of our extractors or belts within %d tiles of its base; come back when they've gone." % RANGE + " Hurt, it goes to be healed and then back on duty.", true]]
 
 
-## Only with an FOB linked to the hub, to pick the hub or an FOB as its base.
-static func needs_target(player: Player, _kind: String) -> bool:
-	return player != null and not player.fobs.get_bases().is_empty()
+## Stands by at the unit's base: nothing to pick.
+static func needs_target(_player: Player, _kind: String) -> bool:
+	return false
 
 
 static func target_hint(_player: Player, _kind: String) -> String:
-	return "a base for the QRF: your hub, or one of your FOBs"
+	return ""
 
 
 ## Where it stands by: its FOB, or the hub.
 func base_hex() -> Vector2i:
 	return base if base != null else unit.player.hex
-
-
-## Whether `h` can be a QRF base for `player`: the hub, or one of its FOBs
-## linked to the hub by belts.
-static func is_valid_base(player: Player, h: Vector2i) -> bool:
-	return h == player.hex or h in player.fobs.get_bases()
-
-
-func get_invalid_reason(u: Unit) -> String:
-	if base != null and not is_valid_base(u.player, base):
-		return "pick your hub or one of your FOBs linked to it by belts"
-	return ""
 
 
 func get_display_name() -> String:
@@ -133,10 +122,6 @@ func get_completion_text() -> String:
 func prepare() -> void:
 	if turns_left > 0:
 		turns_left -= 1
-	if base != null and not is_valid_base(unit.player, base):
-		unit.player.unit_event.emit("%s: the FOB at (%d, %d) is gone or cut off - back to QRF duty at the hub" % [
-			unit.display_name, base.x, base.y])
-		base = null
 	if unit.hex != base_hex() or unit.engaged:
 		return  # Out chasing (or fighting, or on the way to its base): decides once there.
 	if turns_left == 0:
@@ -161,19 +146,16 @@ func _leave_to_heal() -> void:
 
 
 ## A fresh copy of this duty to take up again after healing (see
-## Unit.rejoin_mission): the same base and turns left.
+## Unit.rejoin_mission): the same turns left (at the unit's base).
 func make_rejoin() -> Mission:
-	var m := QrfMission.new(turns_left, base)
+	var m := QrfMission.new(turns_left)
 	m.unit = unit
 	return m
 
 
-## The unit is back to take this duty up again (see make_rejoin()): it's
-## based at the hub if its FOB has gone meanwhile. Returns false if the duty
-## is over (see RegroupMission).
-func on_rejoin(player: Player) -> bool:
-	if base != null and not is_valid_base(player, base):
-		base = null  # Its FOB has gone meanwhile.
+## The unit is back to take this duty up again (see make_rejoin()). Returns
+## false if the duty is over (see RegroupMission).
+func on_rejoin(_player: Player) -> bool:
 	return true
 
 
@@ -276,7 +258,6 @@ func to_dict() -> Dictionary:
 	var data := super()
 	data["chasing"] = SaveGame.hex_to_data(_chasing) if _chasing != null else null
 	data["turns_left"] = turns_left
-	data["base"] = SaveGame.hex_to_data(base) if base != null else null
 	return data
 
 
@@ -284,4 +265,3 @@ func load_dict(data: Dictionary) -> void:
 	super(data)
 	_chasing = SaveGame.hex_from_data(data["chasing"]) if data["chasing"] != null else null
 	turns_left = int(data["turns_left"])
-	base = SaveGame.hex_from_data(data["base"]) if data["base"] != null else null

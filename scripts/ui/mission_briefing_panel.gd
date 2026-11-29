@@ -75,6 +75,11 @@ func _make_ready_row(unit: Unit) -> HBoxContainer:
 	var name_label := Label.new()
 	name_label.text = unit.display_name
 	name_label.custom_minimum_size.x = 84
+	if not unit.is_in_hub():
+		# Waiting inside the FOB it's based at: its orders set out from there.
+		name_label.text += " (FOB)"
+		name_label.tooltip_text = "Waiting at the FOB at (%d, %d), where it's based - its orders set out from there." % [unit.hex.x, unit.hex.y]
+		name_label.mouse_filter = Control.MOUSE_FILTER_STOP
 	row.add_child(name_label)
 	var u := unit
 	var picker := _make_mission_picker(unit)
@@ -183,9 +188,11 @@ func _make_mission_picker(unit: Unit) -> OptionButton:
 ## why not, if disabled for a reason other than cost), in the order the
 ## dropdown lists them: its missions (MissionRegistry - driven by the unit's
 ## allowed_missions, so a new unit type needs no HUD changes), then the hub
-## orders Heal and Wait.
+## orders Heal and Wait (only for units in the hub, not at an FOB).
 func _mission_choices(unit: Unit) -> Array:
 	var choices := MissionRegistry.menu_choices(player, unit)
+	if not unit.is_in_hub():
+		return choices
 	# Hub orders: move to another room.
 	var healer := _healing_room(unit)
 	if healer and unit.is_injured():

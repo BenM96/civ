@@ -135,8 +135,8 @@ func update_hover_info() -> void:
 		if valid:
 			var line := mission as LineBuildMission
 			var path: Array[Vector2i] = line.plan_route(game.local_player, game.map, game.local_player.hex, hover_hex) if line \
-				else game.map.find_path(game.local_player.hex, mission.get_travel_hex(), game.local_player.id)
-			preview.append(game.local_player.hex)
+				else game.map.find_path(unit.hex, mission.get_travel_hex(), game.local_player.id)  # From where it sets out: the hub or its FOB.
+			preview.append(game.local_player.hex if line else unit.hex)
 			preview.append_array(path)
 			if line:
 				# Line jobs: everything to build and what it all costs.

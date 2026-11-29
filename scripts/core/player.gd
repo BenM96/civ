@@ -846,11 +846,9 @@ func place(p_map: HexMap, p_hex: Vector2i) -> void:
 
 func _on_tile_changed(_h: Vector2i) -> void:
 	update_network()
-	# An FOB gone or cut off from the hub: QRF units inside it are out on
-	# its tile again, straight away.
-	for u in units:
-		if u.mission is QrfMission and (u.mission as QrfMission).base != null and not u.is_animating():
-			u.refresh_visibility()
+	# An FOB gone or cut off from the hub: units based there are based at
+	# the hub again, and any inside it are out on its tile straight away.
+	fobs.check_bases()
 
 
 ## See SupplyNetwork.update_network().
@@ -1240,9 +1238,14 @@ func _on_unit_mission_failed(unit: Unit, _mission: Mission, reason: String) -> v
 
 ## Home: unloads what it harvested, puts back any materials its job didn't
 ## use, and goes to Mission Briefing (or the Med Bay / Garage if it's hurt).
+## Back at its FOB instead (see Unit.base), it waits there for orders (in
+## Mission Briefing, or its quarters if it's in a battle group).
 func _on_unit_returned(unit: Unit) -> void:
 	var quarters := get_quarters_for(unit)
-	if unit.refit_turns > 0 and quarters:
+	var at_fob := unit.hex != hex
+	if at_fob:
+		unit.set_room(get_ready_room(unit))
+	elif unit.refit_turns > 0 and quarters:
 		# Refits in its quarters (repaired at the end), e.g. an aircraft in the Hangar.
 		unit.refit_turns_left = get_refit_turns(unit)
 		unit.set_room(quarters.id)
@@ -1262,7 +1265,8 @@ func _on_unit_returned(unit: Unit) -> void:
 	var returned := take_back_materials(unit)
 	if not returned.is_empty():
 		parts.append("put back %s unused" % Cost.format(returned))
+	var where := "the FOB at (%d, %d)" % [unit.hex.x, unit.hex.y] if at_fob else "the hub"
 	if parts.is_empty():
-		unit_event.emit("%s returned to the hub" % unit.display_name)
+		unit_event.emit("%s returned to %s" % [unit.display_name, where])
 	else:
-		unit_event.emit("%s returned and %s" % [unit.display_name, " and ".join(parts)])
+		unit_event.emit("%s returned to %s and %s" % [unit.display_name, where, " and ".join(parts)])

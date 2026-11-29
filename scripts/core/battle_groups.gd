@@ -155,8 +155,8 @@ func get_join_refusal(unit: Unit, number: int) -> String:
 	var group := get_group(number)
 	if group != null and unit.battle_group_id == group.id:
 		return "%s is already in %s" % [unit.display_name, group.display_name]
-	if not unit.is_in_hub():
-		return "%s isn't in the hub" % unit.display_name
+	if not unit.is_garrisoned():
+		return "%s isn't at home (in the hub or its FOB)" % unit.display_name
 	if unit.mission and not unit.can_cancel_mission():
 		return "%s can't be called off its mission right now" % unit.display_name
 	var refusal := "" if is_away(group) else get_edit_refusal(group)  # It waits for an away group.
@@ -182,7 +182,11 @@ func join(unit: Unit, number: int) -> String:
 		group.set_group_number(number)
 		group.room_id = MissionBriefingRoom.ID
 		player.add_unit(group)
+		group.base = unit.base  # A new group is based where its first unit is.
+		group.hex = group.home_hex()
+		group.global_position = player.map.hex_to_world(group.hex)
 	unit.battle_group_id = group.id
+	unit.base = group.base  # Walks there if it isn't already (see UnitDuties.return_to_bases()).
 	unit.stop_repeats()
 	unit.wait_turns_left = 0
 	if not unit.is_injured() or player.get_healing_room_for(unit) == null:
@@ -202,8 +206,8 @@ func get_leave_refusal(unit: Unit) -> String:
 	var group := get_group_of(unit)
 	if group == null:
 		return "%s isn't in a battle group" % unit.display_name
-	if not unit.is_in_hub():
-		return "%s isn't in the hub" % unit.display_name
+	if not unit.is_garrisoned():
+		return "%s isn't at home (in the hub or its FOB)" % unit.display_name
 	return get_edit_refusal(group)
 
 
@@ -281,7 +285,6 @@ func give_mission(group: BattleGroupUnit, kind: String, target: Vector2i, repeat
 		return "%s can't take that order now" % group.display_name
 	# The main units first (so the star's order reads as theirs), then the
 	# star, then the escorts (who need the star's order to follow it).
-	var base: Variant = (own as QrfMission).base if is_qrf else null
 	var escorts: Array[Unit] = []
 	for u in get_members(group):
 		if not u.can_take(kind):
@@ -290,9 +293,10 @@ func give_mission(group: BattleGroupUnit, kind: String, target: Vector2i, repeat
 		var m := MissionRegistry.create(player, kind, target)
 		if is_qrf:
 			(m as QrfMission).turns_left = turns
-			(m as QrfMission).base = base
 		if not player.assign_mission(u, m):
 			player.unit_event.emit("%s couldn't go with %s" % [u.display_name, group.display_name])
+	if kind == RebaseMission.kind_name():
+		group.base = target if target != player.hex else null  # The star comes home there.
 	player.assign_mission(group, own)
 	for u in escorts:
 		if not player.assign_mission(u, EscortMission.new(group.id)):
@@ -426,12 +430,12 @@ func _send_to_heal(unit: Unit) -> void:
 func _join_qrf(group: BattleGroupUnit) -> void:
 	var qrf := group.mission as QrfMission
 	for u in get_members(group):
-		if not u.is_in_hub() or u.mission != null or u.state != Unit.State.IN_HUB:
+		if not u.is_garrisoned() or u.mission != null or u.state != Unit.State.IN_HUB:
 			continue
 		if u.is_injured() and player.get_healing_room_for(u) != null:
 			continue
 		if not u.can_take(QrfMission.kind_name()):
 			continue
-		var m := QrfMission.new(qrf.turns_left, qrf.base)
+		var m := QrfMission.new(qrf.turns_left)
 		if player.assign_mission(u, m):
 			player.unit_event.emit("%s is back on QRF duty with %s" % [u.display_name, group.display_name])

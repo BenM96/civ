@@ -96,6 +96,13 @@ var id := 0
 var display_name := ""
 var hex: Vector2i
 var player: Player
+## Where this unit is based (see RebaseMission): the hex of one of its
+## colony's FOBs, or null for the hub. It sets out from there, comes back
+## there and waits there for orders (inside the FOB, off the map) - except
+## that hurt or broken it goes to the hub to heal first (see return_hex()).
+## Only ground military units (and battle groups' stars) are ever based at
+## an FOB.
+var base: Variant = null
 var map: HexMap
 var state: State = State.IN_HUB
 var mission: Mission
@@ -285,10 +292,12 @@ func get_short_label() -> String:
 
 ## Whether this unit may take a mission of `kind`. "build:foundation" counts as
 ## "build", so a unit that can build can build any structure. Regroup is for
-## military units that can do QRF duty.
+## military units that can do QRF duty. Rebase is for ground military units.
 func can_take(kind: String) -> bool:
 	if kind == "regroup":
 		return unit_type != UnitType.CIVILIAN and can_take("qrf")
+	if kind == RebaseMission.kind_name():
+		return BattleGroups.can_be_grouped(self)  # Ground military units.
 	return kind.get_slice(":", 0) in allowed_missions
 
 
@@ -307,19 +316,42 @@ func is_in_hub() -> bool:
 	return player != null and hex == player.hex and state != State.RETURNING
 
 
-## On QRF standby inside the FOB it's based at (see QrfMission.base): off
-## the map like a unit in its hub - not drawn, and out of reach of battles
-## next to the FOB (though, like a hub's, it fights an enemy that comes onto
-## the FOB itself) - until it sets off after an intruder. Only QRF units
+## Where this unit's home is: its FOB (see base), or its hub.
+func home_hex() -> Vector2i:
+	return base if base != null else player.hex
+
+
+## Where this unit goes when it heads home: its base - but the hub if it's
+## hurt and the hub can heal it (a Med Bay or Garage), unless its FOB heals
+## it too (Field Medicine, see Fobs.heals()) and it isn't broken. It walks
+## back to its FOB once healed (see UnitDuties.return_to_bases()). With
+## nowhere to heal it, it just goes home to its base.
+func return_hex() -> Vector2i:
+	if base == null or not is_injured() or player.get_healing_room_for(self) == null:
+		return home_hex()
+	if is_broken() or not player.fobs.heals(self):
+		return player.hex
+	return base
+
+
+## At home (not out on the map, nor walking back): in its hub, or inside the
+## FOB it's based at.
+func is_garrisoned() -> bool:
+	return is_in_hub() or is_inside_fob()
+
+
+## Inside the FOB it's based at (see base): waiting for orders or about to
+## set out, or on QRF standby there. Off the map like a unit in its hub -
+## not drawn, and out of reach of battles next to the FOB (though, like a
+## hub's, it fights an enemy that comes onto the FOB itself). Only units
 ## based there go inside; anyone else stopping on the FOB stays outside.
 ## If the FOB is destroyed or cut off from the hub, they're out on its tile
-## again (and head home - see QrfMission.prepare()).
+## again (and head home - see Fobs.check_bases()).
 func is_inside_fob() -> bool:
-	if state != State.ON_MISSION or not mission is QrfMission or map == null:
+	if map == null or base == null or hex != base:
 		return false
-	var base: Variant = (mission as QrfMission).base
-	if base == null or hex != base:
-		return false
+	if state == State.RETURNING or (state == State.ON_MISSION and not mission is QrfMission):
+		return false  # Out on a mission, just passing through.
 	var tile := map.get_tile(hex)
 	return tile != null and tile.structure == Structure.Type.FOB and tile.structure_owner == player.id \
 		and player.is_supply_connected(hex)
@@ -379,6 +411,7 @@ func to_dict() -> Dictionary:
 		"type": unit_name,
 		"name": display_name,
 		"hex": SaveGame.hex_to_data(hex),
+		"base": SaveGame.hex_to_data(base) if base != null else null,
 		"state": State.keys()[state],
 		"room": room_id,
 		"refit_turns_left": refit_turns_left,
@@ -399,6 +432,7 @@ func to_dict() -> Dictionary:
 ## Restores what to_dict() saved. The unit must already be in its hub.
 func load_dict(data: Dictionary) -> void:
 	hex = SaveGame.hex_from_data(data["hex"])
+	base = SaveGame.hex_from_data(data["base"]) if data["base"] != null else null
 	state = State[data["state"]]
 	room_id = data["room"]
 	refit_turns_left = int(data["refit_turns_left"])
@@ -525,7 +559,7 @@ func recall() -> void:
 	repeats_left = 0
 	rejoin_mission = null
 	_path.clear()
-	if hex == player.hex:
+	if hex == return_hex():
 		_arrive_home()
 		return
 	_set_state(State.RETURNING)
@@ -568,7 +602,7 @@ func cancel_mission() -> bool:
 func can_cancel_mission() -> bool:
 	if state == State.DEPLOYING:
 		return true
-	return state == State.ON_MISSION and hex == player.hex and mission.can_cancel_at_hub()
+	return state == State.ON_MISSION and hex == home_hex() and mission.can_cancel_at_hub()
 
 
 # --- Turn steps (run by TurnManager, in this order) ------------------------
@@ -587,8 +621,8 @@ func start_turn() -> void:
 	_check_mission_end()
 	if state == State.RETURNING and flies:
 		fly_to(player.hex)  # Normally home already (see return_from_air()).
-	elif state == State.RETURNING and not has_destination():
-		set_destination(player.hex)  # If cut off from home, try again next turn.
+	elif state == State.RETURNING and (not has_destination() or _path.back() != return_hex()):
+		set_destination(return_hex())  # Home may have changed (healed, base lost); if cut off, try again next turn.
 
 
 ## "Work" step, after movement and combat: a unit that spent the whole turn
@@ -623,14 +657,24 @@ func _end_mission(success: bool) -> void:
 
 func _begin_return() -> void:
 	_path.clear()
-	if hex == player.hex:
+	if hex == return_hex():
 		_arrive_home()
 		return
 	_set_state(State.RETURNING)
 	if flies:
 		fly_to(player.hex)
 	else:
-		set_destination(player.hex)
+		set_destination(return_hex())
+
+
+## Leaves the place it's waiting in and walks home (see return_hex()) - e.g.
+## its FOB was lost under it. Does nothing unless it's at home with no
+## mission somewhere other than home.
+func leave_for_home() -> void:
+	if state != State.IN_HUB or hex == return_hex():
+		return
+	_set_state(State.RETURNING)
+	set_destination(return_hex())
 
 
 ## Jumps straight to `target` (a flying unit; see AirUnit), whatever lies
@@ -756,12 +800,12 @@ func _reached_destination() -> void:
 		# A finished mission (e.g. Move) starts the walk home straight away,
 		# using whatever movement is left this turn.
 		_check_mission_end()
-	elif state == State.RETURNING and hex == player.hex:
+	elif state == State.RETURNING and hex == return_hex():
 		_arrive_home()
 
 
 ## Broke in battle (see Combat): drops its mission and retreats one tile
-## towards its hub, then carries on home like any returning unit. Anything
+## towards its hub (where it heals - see return_hex()), then carries on home like any returning unit. Anything
 ## it carries comes home with it.
 func break_off() -> void:
 	if state == State.ON_MISSION:
@@ -772,13 +816,13 @@ func break_off() -> void:
 		mission = null
 		if battle_group_id != 0:
 			player.battle_groups.on_member_dropped(self)  # The whole group may break.
-	if hex == player.hex:
+	if hex == return_hex():
 		_arrive_home()
 		return
 	_set_state(State.RETURNING)
 	if flies:
 		return  # Flies home in the air return phase (see return_from_air()).
-	if not set_destination(player.hex) or _path.is_empty():
+	if not set_destination(return_hex()) or _path.is_empty():
 		return  # Cut off from home: tries again next turn.
 	hex = _path.pop_front()
 	if _path.is_empty():

@@ -60,12 +60,12 @@ func can_take(kind: String) -> bool:
 	return false
 
 
-## The group broke (see BattleGroups): back at the hub at once, with no
-## mission, to regroup there.
+## The group broke (see BattleGroups): back at its base (the hub, or the
+## group's FOB) at once, with no mission, to regroup there.
 func send_home() -> void:
 	mission = null
 	_path.clear()
-	hex = player.hex
+	hex = home_hex()
 	_anim_steps.clear()
 	if _move_tween and _move_tween.is_valid():
 		_move_tween.kill()
