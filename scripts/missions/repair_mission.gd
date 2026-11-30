@@ -19,10 +19,15 @@ static func create(_player: Player, _kind: String, p_target: Vector2i) -> Missio
 	return RepairMission.new(p_target)
 
 
+## Only on offer while one of our FOBs is damaged (and we can pay).
 static func menu_choices(player: Player, _unit: Unit) -> Array:
+	var damaged := player.fobs.has_damaged()
+	var affordable := player.can_afford(FobRepairBuildable.COST)
+	var why := "" if damaged and affordable else ("None of your FOBs is damaged." if not damaged \
+		else "Can't afford: needs %s." % Cost.format(FobRepairBuildable.COST))
 	return [["repair", "Repair FOB (%s)" % Cost.format(FobRepairBuildable.COST),
 		"Pick one of your damaged FOBs: takes the materials there, works a turn and restores 1 of its %d health, then comes home. Repeat it to restore more." % FobBuildable.MAX_HEALTH,
-		player.can_afford(FobRepairBuildable.COST)]]
+		damaged and affordable, why]]
 
 
 static func needs_target(_player: Player, _kind: String) -> bool:

@@ -727,6 +727,22 @@ func set_destination(target: Vector2i) -> bool:
 	return true
 
 
+## Like set_destination(), but by way of `via` (e.g. a Supply Depot - see
+## LineBuildMission._plan_route()). Returns false, changing nothing, if
+## either leg is unreachable.
+func set_destination_via(via: Vector2i, target: Vector2i) -> bool:
+	if via == hex or via == target:
+		return set_destination(target)
+	var faction := player.id if player else Faction.NONE
+	var first := map.find_path(hex, via, faction)
+	var second := map.find_path(via, target, faction)
+	if first.is_empty() or second.is_empty():
+		return false
+	first.append_array(second)
+	_path = first
+	return true
+
+
 ## Follows `other`'s planned route exactly, if they're on the same tile:
 ## the same steps, so with the same movement they stay together (two routes
 ## of the same length to the same place may differ). Otherwise plans its

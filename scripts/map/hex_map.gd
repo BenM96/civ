@@ -48,6 +48,9 @@ var renderer: HexMapRenderer
 ## Drawing only; the game itself never looks at it.
 var fog_faction := Faction.NONE
 var _seen: Dictionary = {}
+## Hex -> who owned the structure (or hub) there when fog_faction last saw
+## it, for drawing it in the fog (see shown_owner()). Saved.
+var _last_seen_owner: Dictionary = {}
 
 
 
@@ -192,6 +195,8 @@ func set_structure(h: Vector2i, type: Structure.Type, owner_faction := Faction.N
 		_blocking_structures[h] = new_owner
 	else:
 		_blocking_structures.erase(h)
+	if fog_faction != Faction.NONE and not is_fogged(h):
+		_remember_owner(h)  # Seen happening.
 	mark_dirty(h)
 	tile_changed.emit(h)
 	if old_owner != Faction.NONE and new_owner != old_owner and by != old_owner:
@@ -425,9 +430,13 @@ func draw_chunk(chunk: HexMapChunk) -> void:
 ## changed.
 func set_seen(faction: int, seen: Dictionary) -> void:
 	var first := fog_faction != faction
+	if first and fog_faction != Faction.NONE:
+		_last_seen_owner.clear()  # Someone else's view now.
 	var old := _seen
 	fog_faction = faction
 	_seen = seen
+	for h: Vector2i in seen:
+		_remember_owner(h)
 	if first:
 		renderer.redraw_all()
 		return
@@ -450,10 +459,36 @@ func shows_owner(h: Vector2i, faction: int) -> bool:
 	return fog_faction == Faction.NONE or are_allied(faction, fog_faction) or not is_fogged(h)
 
 
-## The colour to draw `faction`'s things on `h` in: its own, or
-## Visibility.NEUTRAL_COLOR in the fog (see shows_owner()).
+## Who the player sees as owning `faction`'s structure (or hub) on `h`:
+## `faction` itself where shows_owner(); in the fog, whoever owned what
+## stood there when the player last saw it (Faction.NONE if never seen).
+func shown_owner(h: Vector2i, faction: int) -> int:
+	if shows_owner(h, faction):
+		return faction
+	return _last_seen_owner.get(h, Faction.NONE)
+
+
+## The colour to draw `faction`'s structure (or hub) on `h` in: its own,
+## or in the fog its last seen owner's (see shown_owner()) -
+## Visibility.NEUTRAL_COLOR if the player has never seen it.
 func owner_color(h: Vector2i, faction: int) -> Color:
-	return Faction.get_color(faction) if shows_owner(h, faction) else Visibility.NEUTRAL_COLOR
+	var shown := shown_owner(h, faction)
+	return Faction.get_color(shown) if shown != Faction.NONE else Visibility.NEUTRAL_COLOR
+
+
+## Notes who owns what stands on `h` (a structure or a hub), for when it's
+## back in the fog (see shown_owner()).
+func _remember_owner(h: Vector2i) -> void:
+	var tile := get_tile(h)
+	if tile == null:
+		return
+	var hub := get_player_at(h)
+	if hub:
+		_last_seen_owner[h] = hub.id
+	elif tile.structure != Structure.Type.NONE and tile.structure_owner != Faction.NONE:
+		_last_seen_owner[h] = tile.structure_owner
+	else:
+		_last_seen_owner.erase(h)
 
 
 ## Whether `unit` is shown standing on `h`: our own and allies' units

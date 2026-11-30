@@ -59,7 +59,8 @@ extends RefCounted
 ##   2. QRF - only at a base with enemies within THREAT_RANGE: one more unit
 ##      than there are enemies. It stands down when they've gone.
 ##   3. Escorts - Builders going to repair or link a line take one if free.
-##   4. Air - half the aircraft that can intercept stand by on Intercept;
+##   4. Air - only at targets in sight (the fog of war - see seen): half
+##      the aircraft that can intercept stand by on Intercept;
 ##      Bombers carpet bomb the nearest rival's structures (or its hub); the
 ##      rest fly sorties at enemies on its structures, then those nearest
 ##      its hub.
@@ -115,6 +116,10 @@ var economy: AiEconomy
 var harvest: AiHarvest
 var military: AiMilitary
 var sites: AiSites
+## What we can see this turn (Visibility.compute(): hex -> true). The AI
+## otherwise sees the whole map, but its aircraft only go for targets in
+## sight.
+var seen: Dictionary = {}
 
 
 func _init(p_player: Player, p_map: HexMap, p_orders: Orders) -> void:
@@ -169,6 +174,7 @@ func take_turn(turn: int) -> void:
 	budget.wants = []
 	budget.needed_first = {}
 	military.escort_requests.clear()
+	seen = Visibility.compute(map, player)
 	# A damaged hub is repaired first (losing it loses the game).
 	if player.get_hub_repair_refusal() == "" and _order(Orders.repair_hub()):
 		budget.spend(Player.HUB_REPAIR_COST)
@@ -186,6 +192,7 @@ func take_turn(turn: int) -> void:
 		military.aim_army()
 		economy.aim_buildings()
 	harvest.plan_harvesting()
+	military.plan_healing()
 	military.plan_attack_wave()
 	military.plan_qrf()
 	military.plan_escorts()

@@ -505,6 +505,10 @@ func _process(delta: float) -> void:
 		hud.set_blockers(_skip_blockers(), "Nothing - idle turns are skipped while something's under way." if turns.auto_skip
 			else "Nothing. (Skip idle turns is off, so every turn waits for you.)")
 	targeting.update_hover(get_global_mouse_position())
+	if hud.unit_popup.is_open():
+		# Keep the unit popup beside its units as the camera and units move.
+		var anchor := map.hex_to_world(hud.unit_popup.get_anchor_hex())
+		hud.unit_popup.place(get_viewport().get_canvas_transform() * anchor)
 
 
 ## What's stopping idle turns being skipped, for the list down the right
@@ -583,6 +587,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif key.keycode == KEY_ESCAPE:
 			if targeting.is_targeting():
 				targeting.cancel()
+			elif hud.unit_popup.is_open():
+				hud.hide_unit_popup()
 			else:
 				hud.hide_hub()
 

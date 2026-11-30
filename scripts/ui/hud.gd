@@ -116,6 +116,8 @@ var top_bar: HudTopBar
 var bottom_bar: HudBottomBar
 ## The popups and event banners (see HudPopups).
 var popups: HudPopups
+## The box beside our units when they're clicked on the map (see UnitPopup).
+var unit_popup: UnitPopup
 
 
 func _ready() -> void:
@@ -198,6 +200,16 @@ func show_fob(player: Player, h: Vector2i) -> void:
 
 func hide_hub() -> void:
 	close_section()
+
+
+## Opens the box beside `units` (ours, out on the map - see UnitPopup).
+func show_unit_popup(player: Player, units: Array[Unit]) -> void:
+	set_player(player)
+	unit_popup.open(units)
+
+
+func hide_unit_popup() -> void:
+	unit_popup.close()
 
 
 func open_section(section: Section) -> void:
@@ -328,6 +340,8 @@ func log_event(message: String) -> void:
 ## if one is open.
 func refresh() -> void:
 	_update_section_buttons()
+	if unit_popup:
+		unit_popup.refresh()
 	if _player == null or _section == Section.NONE:
 		return
 	var panel: HudPanel = _panels[_section]
@@ -524,6 +538,9 @@ func _build() -> void:
 
 	# The open section (e.g. the wide Central Hub) draws over the log and tile info.
 	root.move_child(_section_panel, -1)
+
+	unit_popup = UnitPopup.new(self)
+	root.add_child(unit_popup)
 
 
 ## e.g. "U: units   F: field   T: training   B: buildings"

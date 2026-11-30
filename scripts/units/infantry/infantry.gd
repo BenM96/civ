@@ -19,4 +19,4 @@ func _init() -> void:
 	#                    civilian, infantry, armour, air
 	damage = damage_vs(6, 3, 3, 2)
 	body_color = Color(0.9, 0.35, 0.3)
-	allowed_missions = ["move", "escort", "capture", "demolish", "qrf"]
+	allowed_missions = ["move", "guard", "escort", "capture", "demolish", "qrf"]

@@ -1,7 +1,1 @@
 Below are things I want to change. Read all of the items and lets make a plan to implement
-
-Don't have a pop up for eimy in teritory if it is not connected to the hub
-
-game creshed when i tried to pick taget for fob
-
-Don't double the cost of a fob

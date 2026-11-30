@@ -177,12 +177,40 @@ func plan_escorts() -> void:
 	escort_requests.clear()
 
 
+## Whether `u` is hurt and could be healed - in the hub (a Med Bay or
+## Garage), or inside its FOB (Field Medicine). It shouldn't go out until it is.
+func _can_heal(u: Unit) -> bool:
+	if not u.is_injured():
+		return false
+	if u.is_inside_fob():
+		return true  # At its FOB's Med Bay, or back at the hub's.
+	return ai.player.get_healing_room_for(u) != null
+
+
+## Hurt units waiting for orders go to be healed first: to the hub's Med
+## Bay or Garage, or - inside an FOB - to its Med Bay if Field Medicine
+## treats them there, else back to the hub. They take orders again once
+## healed (their room sends them to Mission Briefing).
+func plan_healing() -> void:
+	for u in ai.player.get_units_needing_orders():
+		if u.unit_type == Unit.UnitType.CIVILIAN or not _can_heal(u):
+			continue
+		if u.is_inside_fob():
+			var room := MedBayRoom.ID if ai.player.fobs.heals(u) else Fobs.RETURN_TO_HUB
+			ai._order(Orders.move_room(u, room))
+		else:
+			ai._order(Orders.move_room(u, ai.player.get_healing_room_for(u).id))
+
+
 ## Our land fighting units at home - idle, or standing by on QRF - that
-## could join a raid (not Guards, which only defend).
+## could join a raid (not Guards, which only defend, nor hurt units that
+## could be healed first).
 func _raid_party() -> Array[Unit]:
 	var party: Array[Unit] = []
 	for u in ai.player.units:
 		if u is GuardUnit or u.flies or u.unit_type == Unit.UnitType.CIVILIAN or u.battle_group_id != 0:
+			continue
+		if _can_heal(u):
 			continue
 		if u.needs_orders() or _standing_by(u):
 			party.append(u)
@@ -285,12 +313,14 @@ func _valid_order(u: Unit, kind: String, h: Vector2i) -> bool:
 
 
 ## `rival`'s structure nearest our hub that `u` could demolish (or, with
-## `kind` "carpet_bomb", bomb), or null.
+## `kind` "carpet_bomb", bomb - only ones in our sight: aircraft don't fly
+## into the fog of war, see AiController.seen), or null.
 func _nearest_structure_of(rival: Player, u: Unit, taken: Dictionary, kind := "demolish") -> Variant:
 	var candidates: Array[Vector2i] = []
 	for h in ai.map.tiles:
 		var tile: HexTile = ai.map.tiles[h]
-		if tile.structure != Structure.Type.NONE and tile.structure_owner == rival.id and not taken.has(h):
+		if tile.structure != Structure.Type.NONE and tile.structure_owner == rival.id and not taken.has(h) \
+				and (kind != "carpet_bomb" or ai.seen.has(h)):
 			candidates.append(h)
 	candidates.sort_custom(func(a: Vector2i, b: Vector2i) -> bool:
 		return Hex.distance(ai.player.hex, a) < Hex.distance(ai.player.hex, b))
@@ -339,7 +369,7 @@ func _plan_carpet_bombing() -> void:
 			if target != null and ai._order(Orders.mission(u, "carpet_bomb", target)):
 				taken[target] = true
 				break
-			if ai._order(Orders.mission(u, "carpet_bomb", rival.hex)):
+			if ai.seen.has(rival.hex) and ai._order(Orders.mission(u, "carpet_bomb", rival.hex)):
 				break
 
 
@@ -356,6 +386,8 @@ func _plan_sorties() -> void:
 	for u in ai.map.get_units_in_world():
 		if u.player == null or not u.fights or ai.player.is_ally(u.player) or ai.map.get_player_at(u.hex) != null or u.is_inside_fob():
 			continue
+		if not ai.seen.has(u.hex):
+			continue  # In the fog of war: our aircraft only go where we can see.
 		if not u.hex in targets:
 			targets.append(u.hex)
 	if targets.is_empty():

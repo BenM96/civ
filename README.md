@@ -130,10 +130,21 @@ walks there and is based there from then on:
   mission. The FOB can't be used as a base until it's linked again.
 
 **Click your FOB** to open its panel: whether it's linked to the hub, and
-the units based there - inside, out on a mission, or away healing at the
-hub. With Field
-Medicine it shows healing like a hub room: the unit being healed in a green
-box, the rest waiting in line; drag one onto another to change the order.
+its rooms, holding the units inside - drag a unit between them like the
+hub's rooms:
+
+- **QRF**: on QRF duty, standing by inside the FOB.
+- **Mission Briefing**: waiting for orders (dragging a unit here from QRF
+  takes it off duty).
+- **Med Bay**: locked until you research **Field Medicine**; then it heals
+  one injured infantry unit at a time like a hub room (the unit being
+  healed in a green box, the rest waiting in line - drag one onto another
+  to change the order), and healed units move on to Mission Briefing.
+  Infantry coming back hurt go straight in.
+- **Return to Hub**: drop a unit here to rebase it to the hub.
+
+Units based there but out on a mission, or away healing at the hub, are
+listed underneath.
 
 An FOB has **5 health** and can't be captured. Like a hub, enemy Infantry
 demolish it from next to it (each demolish, 3 turns, takes 1 health) and each
@@ -419,11 +430,11 @@ Each ground unit's icon shows its short name, e.g. W, I, AA. Aircraft show no la
 | Miner | Civilian | MI | Free (only 1) | 2 | Harvest |
 | Builder | Civilian | BU | 1 Gold, 1 Titanium | 2 | Build |
 | Guard | Infantry | G | Can't be trained (3 at the start, no Biomass) | - | QRF |
-| Infantry | Infantry | I | 1 Gold, 2 Titanium | 3 | Move, escort, capture, demolish, QRF |
+| Infantry | Infantry | I | 1 Gold, 2 Titanium | 3 | Move, guard, escort, capture, demolish, QRF |
 | Assault Infantry | Infantry | AS | 1 Gold, 2 Titanium, 1 Electrum | 3 | As Infantry |
 | AT Infantry | Infantry | AT | 1 Gold, 2 Titanium, 1 Electrum | 3 | As Infantry |
 | Stinger Infantry | Infantry | ST | 1 Gold, 2 Titanium, 1 Electrum | 3 | As Infantry |
-| APC | Armour | APC | 1 Gold, 3 Titanium, 2 Sediment | 4 | Move, escort, QRF |
+| APC | Armour | APC | 1 Gold, 3 Titanium, 2 Sediment | 4 | Move, guard, escort, QRF |
 | Tank Destroyer | Armour | TD | 1 Gold, 3 Titanium, 2 Sediment, 1 Electrum | 5 | As APC |
 | Tank | Armour | T | 1 Gold, 3 Titanium, 2 Sediment, 1 Electrum | 5 | As APC |
 | Anti-Aircraft Gun | Armour | AA | 1 Gold, 3 Titanium, 2 Sediment, 1 Electrum | 5 | As APC |
@@ -474,7 +485,7 @@ otherwise they go for its nearest structure - capturing it if it's within
 5 tiles of their own belts (and then linking it), demolishing it if not.
 Then they come home. A unit whose way to a mission passes one of their
 other bases (an FOB, or the hub) rebases there first.
-Half their aircraft (that can intercept) stand by on Intercept; Bombers carpet bomb the nearest rival's structures (or its hub); the rest fly sorties at enemy units.
+Their aircraft only go for targets they can see (the fog of war): half of those that can intercept stand by on Intercept; Bombers carpet bomb the nearest rival's structures they can see (or its hub); the rest fly sorties at enemy units in sight. Hurt units go to be healed (a Med Bay or Garage, or an FOB's Med Bay with Field Medicine) before they're given anything else to do.
 
 ### Combat
 
@@ -566,10 +577,11 @@ them. A bridge order goes to just the Builder you picked.
 | Mission | Who | What it does |
 |---|---|---|
 | Move | Infantry, armour | Walk to a tile, then come home |
+| Guard | Infantry, armour | Walk to a tile and hold it for 20 turns, fighting any enemy that comes onto it or tries to slip past, then come home |
 | Harvest | Miner | Bring back 1 resource from a deposit |
 | Research | Miner (needs Labwork) | Stay in the hub (Break Room) working in the lab: +0.1 Electrum a turn, with no time limit, until you drag it out. It can't harvest meanwhile |
 | Build | Builder | Foundation, bridge, conveyor belt, extractor, command point, FOB or Supply Depot |
-| Repair FOB | Builder | Take 5 Titanium + 5 Sediment to one of your damaged FOBs and restore 1 of its 5 health (1 turn on the spot) |
+| Repair FOB | Builder | Take 5 Titanium + 5 Sediment to one of your damaged FOBs and restore 1 of its 5 health (1 turn on the spot). Only offered while an FOB is damaged |
 | Escort | Infantry, armour | Follow a unit from the hub wherever it goes, fighting beside it, and come home with it (not aircraft) |
 | Capture | Infantry | Take over an enemy extractor, conveyor belt, command point or Supply Depot (3 turns on the spot) |
 | Demolish | Infantry | Tear down foundations, bridges, belts, extractors or command points (3 turns on the spot), or knock 1 health off an enemy hub or FOB from next to it (see Hub health) |
@@ -657,7 +669,9 @@ it's linked to your hub by belts it's a **new start point for prices**: each
 foundation and belt costs by its distance to the nearest of your hub and your
 linked depots, in the same bands (1 within 5 tiles, 3 within 10, ...). So a
 depot 10 tiles out makes the next 5 tiles cost 1 each instead of 10. Belts
-already built keep their price.
+already built keep their price. When a depot is nearer a job than your hub,
+the line runs from the hub to the depot and on from there, and Builders
+walk out that way (the preview says "Via the Supply Depot at ...").
 
 - The first costs 10 Titanium + 10 Sediment; each one you already own adds
   another 10 of each (20 + 20 for the second, 30 + 30 for the third...).
@@ -676,8 +690,12 @@ chasms.
 ### Fog of war
 
 You only see what your colony can see. Tiles out of sight are greyed out:
-you still see the ground, deposits and structures there, but not whose the
-structures (or hubs) are - they're drawn in grey - and no units at all.
+you still see the ground, deposits and structures there, and no units at
+all. Structures (and hubs) in the fog are drawn in the colour of whoever
+owned them when you last saw them - so a capture you didn't see shows the
+old owner until you look again - or in grey if you've never seen them.
+(This memory isn't saved: after loading a game it fills in again as you
+look around.)
 
 What gives vision:
 
@@ -689,7 +707,8 @@ What gives vision:
 
 **CCTV** (tier 4) lets every structure see 1 tile further. When an enemy
 unit comes into view, an "Enemy sighted" banner tells you where. The
-computer colonies aren't limited by the fog yet.
+computer colonies' aircraft only go for targets they can see; otherwise
+they aren't limited by the fog yet.
 
 ## Controls
 
@@ -697,8 +716,8 @@ computer colonies aren't limited by the fog yet.
 |---|---|
 | WASD / arrow keys | Pan the map |
 | Mouse wheel | Zoom |
-| Left click | Select a target; click your hub to open it |
-| Right click / Esc | Cancel targeting |
+| Left click | Select a target; click your hub or an FOB to open it, or a tile with your units on it for a box showing what they're doing (with Recall) |
+| Right click / Esc | Cancel targeting (Esc also closes the unit box) |
 | H / M / G / F / T / B / R | Central Hub, Mission Briefing, Battle Groups, In the Field, Training, Buildings, Research panels |
 | E | Show or hide the event log (hidden at the start; also the log button at the right end of the bottom bar) |
 | Drag a unit card | Move a unit between the hub's rooms (Central Hub panel) |

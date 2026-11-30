@@ -161,15 +161,46 @@ func count_jobs(player: Player, map: HexMap, route: Array[Vector2i]) -> int:
 ## plus RESOURCE_COST for every resource its missing jobs would take; the
 ## search takes tiles cheapest first (in buckets by cost, so it never has to
 ## scan for the cheapest) and stops as soon as it reaches the target.
+## From the hub, a line whose target is priced by a Supply Depot (see
+## via_depot()) runs from the hub to the depot and on from there.
 func plan_route(player: Player, map: HexMap, from: Vector2i, to: Vector2i) -> Array[Vector2i]:
+	var line_layers := expand(player, buildable.line_of)
+	var target_layers := expand(player, buildable.id)
+	if from == player.hex:
+		var depot: Variant = via_depot(player, to)
+		if depot != null:
+			var to_depot := _search(player, map, from, depot, line_layers)
+			var onward := _search(player, map, depot, to, target_layers)
+			if not to_depot.is_empty() and not onward.is_empty():
+				to_depot.append_array(onward)
+				return to_depot
+	return _search(player, map, from, to, target_layers)
+
+
+## The Supply Depot of `player`'s, linked to its hub, that prices a job at
+## `to` (it's nearer `to` than the hub and any other linked depot - see
+## Player.get_build_distance()), or null if the hub does. Lines to `to` run
+## via it, and Builders setting out from the hub walk via it.
+static func via_depot(player: Player, to: Vector2i) -> Variant:
+	var best: Variant = null
+	var best_distance := Hex.distance(to, player.hex)
+	for depot in player.network.get_linked_depots():
+		var distance := Hex.distance(to, depot)
+		if depot != to and (distance < best_distance or (best != null and distance == best_distance and Hex.less(depot, best))):
+			best = depot
+			best_distance = distance
+	return best
+
+
+## The cheapest line from `from` (not included) to `to`, whose jobs on `to`
+## are `to_layers` (see plan_route()), or [] if there's no way.
+func _search(player: Player, map: HexMap, from: Vector2i, to: Vector2i, to_layers: Array[Buildable]) -> Array[Vector2i]:
 	var route: Array[Vector2i] = []
 	if from == to:
 		return route
 	var line_layers := expand(player, buildable.line_of)
-	var target_layers := expand(player, buildable.id)
-	var hubs := {}
-	for faction in map.players:
-		hubs[map.players[faction].hex] = true
+	var target_layers := to_layers
+	var hubs := hub_tiles(map)
 	var step_cost := {}  # Hex -> cost to enter it, or -1 if the line can't go there.
 	var dist := {from: 0}
 	var parent := {from: from}

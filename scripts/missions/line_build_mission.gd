@@ -156,6 +156,18 @@ func get_travel_hex() -> Variant:
 	return target
 
 
+## Setting out from the hub to a job a Supply Depot prices (one nearer the
+## job than the hub - see LinePlan.via_depot()), the Builder walks there by
+## way of the depot, as the line runs.
+func _plan_route() -> void:
+	var dest: Variant = get_travel_hex()
+	if dest != null and unit.hex == unit.player.hex and dest != unit.player.hex:
+		var depot: Variant = LinePlan.via_depot(unit.player, dest)
+		if depot != null and unit.set_destination_via(depot, dest):
+			return
+	super()
+
+
 ## Turns of work still to do along the whole route, for the HUD's estimate.
 func get_work_turns() -> int:
 	if unit == null:

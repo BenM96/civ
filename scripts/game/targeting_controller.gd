@@ -59,12 +59,25 @@ func on_left_click() -> void:
 				% [unit.display_name, reason])
 		return
 	var tile := game.map.get_tile(hover_hex)
+	game.hud.hide_unit_popup()
 	if hover_hex == game.local_player.hex:
 		game.hud.show_hub(game.local_player)
 	elif tile and tile.structure == Structure.Type.FOB and tile.structure_owner == game.local_player.id:
 		game.hud.show_fob(game.local_player, hover_hex)
 	else:
 		game.hud.hide_hub()
+		var ours := _our_units_at(hover_hex)
+		if not ours.is_empty():
+			game.hud.show_unit_popup(game.local_player, ours)
+
+
+## Our units out on the map at `h` (not inside an FOB), for the unit popup.
+func _our_units_at(h: Vector2i) -> Array[Unit]:
+	var result: Array[Unit] = []
+	for u in game.map.get_units_at(h):
+		if u.player == game.local_player:
+			result.append(u)
+	return result
 
 
 func begin(p_unit: Unit, p_kind: String, p_repeats := 1) -> void:
@@ -74,6 +87,7 @@ func begin(p_unit: Unit, p_kind: String, p_repeats := 1) -> void:
 		var reason := game.submit(Orders.mission(p_unit, p_kind, game.local_player.hex, p_repeats, true))
 		game.hud.set_hint("" if reason == "" else "%s: %s" % [p_unit.display_name, reason])
 		return
+	game.hud.hide_unit_popup()
 	unit = p_unit
 	kind = p_kind
 	repeats = p_repeats
@@ -116,7 +130,9 @@ func update_hover_info() -> void:
 	if player_here and game.map.shows_owner(hover_hex, player_here.id):
 		info += "\n" + player_here.get_info_text()
 	elif player_here:
-		info += "\n%s (whose, you can't see from here)" % Player.HUB_NAME
+		var seen_owner := game.map.shown_owner(hover_hex, player_here.id)
+		info += "\n%s's %s (last seen)" % [Faction.get_display_name(seen_owner), Player.HUB_NAME] if seen_owner != Faction.NONE \
+			else "\n%s (whose, you can't see from here)" % Player.HUB_NAME
 	var units_here := game.map.get_units_at(hover_hex).filter(func(u: Unit) -> bool:
 		return game.map.shows_unit_at(u, hover_hex))
 	if not units_here.is_empty():
@@ -143,6 +159,9 @@ func update_hover_info() -> void:
 				var total := line.get_total_cost(game.local_player, game.map, game.local_player.hex)
 				label = Cost.format(total)
 				info += "\nRoute: %d tiles. To build:" % path.size()
+				var depot: Variant = LinePlan.via_depot(game.local_player, hover_hex)
+				if depot != null and depot in path:
+					info = info.trim_suffix(" To build:") + " Via the Supply Depot at (%d, %d). To build:" % [depot.x, depot.y]
 				for job in line.get_job_counts(game.local_player, game.map, game.local_player.hex):
 					var b: Buildable = job[0]
 					var n: int = job[1]
@@ -170,7 +189,11 @@ func update_hover_info() -> void:
 func _structure_info(tile: HexTile) -> String:
 	var text := Structure.get_display_name(tile.structure)
 	if not game.map.shows_owner(tile.coord, tile.structure_owner):
-		return text + " (whose, you can't see from here)"
+		var seen_owner := game.map.shown_owner(tile.coord, tile.structure_owner)
+		if seen_owner == Faction.NONE:
+			return text + " (whose, you can't see from here)"
+		var whose := "your" if seen_owner == game.local_player.id else "%s's" % Faction.get_display_name(seen_owner)
+		return "%s %s (last seen - in the fog, so it may have changed)" % [whose.capitalize() if whose == "your" else whose, text]
 	if tile.structure_owner != game.local_player.id:
 		text = "%s's %s" % [Faction.get_display_name(tile.structure_owner), text]
 	var owner_player: Player = game.map.players.get(tile.structure_owner)

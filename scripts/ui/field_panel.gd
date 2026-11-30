@@ -50,26 +50,29 @@ func fill() -> void:
 		first = false
 		add_heading("%s (%d)" % [group[1], members.size()])
 		for unit in members:
-			add(_make_row(unit))
+			add(make_unit_row(hud, unit))
 
 
-func _make_row(unit: Unit) -> HBoxContainer:
+## A row for one of our units out on the map: its name and what it's doing,
+## with Cancel (if it can still be called off), or Show and Recall (or
+## Recall to stop its repeats on the way home). Shared with UnitPopup.
+static func make_unit_row(p_hud: Hud, unit: Unit, text_width := 240.0) -> HBoxContainer:
 	var row := HBoxContainer.new()
 	var status := Label.new()
 	status.text = "%s\n  %s" % [unit.display_name, unit.get_status_text()]
 	status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	status.custom_minimum_size.x = 240
+	status.custom_minimum_size.x = text_width
 	status.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(status)
 	var u := unit
 	if unit.battle_group_id != 0:
 		# Its group's star is recalled (or called off) instead.
-		var show_member := UiStyle.make_button("Show", func() -> void: hud.focus_requested.emit(u))
+		var show_member := UiStyle.make_button("Show", func() -> void: p_hud.focus_requested.emit(u))
 		show_member.tooltip_text = "Centre the camera on this unit. It's in a battle group: recall the group's star to bring the whole group home."
 		show_member.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		row.add_child(show_member)
 	elif unit.can_cancel_mission():
-		var cancel := UiStyle.make_button("Cancel", func() -> void: hud.cancel_mission_requested.emit(u))
+		var cancel := UiStyle.make_button("Cancel", func() -> void: p_hud.cancel_mission_requested.emit(u))
 		if unit.state == Unit.State.DEPLOYING:
 			cancel.tooltip_text = "Withdraw the order (refunds any cost)"
 		else:
@@ -77,17 +80,17 @@ func _make_row(unit: Unit) -> HBoxContainer:
 		cancel.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		row.add_child(cancel)
 	else:
-		var show := UiStyle.make_button("Show", func() -> void: hud.focus_requested.emit(u))
+		var show := UiStyle.make_button("Show", func() -> void: p_hud.focus_requested.emit(u))
 		show.tooltip_text = "Centre the camera on this unit"
 		show.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		row.add_child(show)
 		if unit.state == Unit.State.ON_MISSION and not unit.flies:
-			var recall := UiStyle.make_button("Recall", func() -> void: hud.recall_requested.emit(u))
+			var recall := UiStyle.make_button("Recall", func() -> void: p_hud.recall_requested.emit(u))
 			recall.tooltip_text = "Call this unit home: it drops its mission (and any repeats) and heads back to the hub, bringing back anything it carries."
 			recall.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 			row.add_child(recall)
 		elif unit.state == Unit.State.RETURNING and not unit.flies and unit.will_go_out_again():
-			var stop := UiStyle.make_button("Recall", func() -> void: hud.recall_requested.emit(u))
+			var stop := UiStyle.make_button("Recall", func() -> void: p_hud.recall_requested.emit(u))
 			stop.tooltip_text = "Call off its repeats: it carries on home and waits there for new orders."
 			stop.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 			row.add_child(stop)

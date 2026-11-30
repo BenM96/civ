@@ -1,9 +1,10 @@
 class_name Visibility
 extends RefCounted
 ## Fog of war: which tiles a colony can see. Everything else is in the fog,
-## where the player still sees the ground and structures (but not whose they
-## are - they're drawn in NEUTRAL_COLOR) and no units. The map shows the
-## local player's view (HexMap.set_seen(), refreshed by Game every turn).
+## where the player still sees the ground and structures - in the colour of
+## whoever owned them when last seen, or NEUTRAL_COLOR if never seen (see
+## HexMap.shown_owner()) - and no units. The map shows the local player's
+## view (HexMap.set_seen(), refreshed by Game every turn).
 ##
 ## What gives vision (a colony sees what its allies see too):
 ##   - every unit out on the map: its tile and the tiles around it;
@@ -14,7 +15,9 @@ extends RefCounted
 ## CCTV (Tech.vision_bonus, see Player.get_vision_bonus()) adds 1 to the
 ## range of every structure.
 ##
-## Only what the player is shown is fogged: the AI still sees everything.
+## Only what the player is shown is fogged: the AI still sees everything,
+## except that its aircraft only go for targets in its own view (see
+## AiController.seen).
 
 ## How far each thing sees (0 = just its own tile).
 const UNIT_RANGE := 1

@@ -1,15 +1,18 @@
 class_name FobPanel
 extends CentralHubPanel
 ## One of our FOBs, opened by clicking it on the map (no bottom-bar button):
-## its health, whether it's linked to the hub, and the units based there
-## (see Unit.base) - inside, out on a mission, or away healing at the hub -
-## as cards like the Central Hub's.
+## its health, whether it's linked to the hub, and its rooms (see Fobs.ROOMS)
+## holding the units inside, as cards like the Central Hub's: QRF, Mission
+## Briefing, the Med Bay (locked until Field Medicine is researched) and
+## Return to Hub. Drag a unit between rooms to take it off QRF, send it to
+## be healed, or rebase it to the hub (a "move_room" order, via
+## hud.room_move_requested). Units based here but out on a mission or away
+## healing at the hub are listed underneath.
 ##
-## With Field Medicine researched, it heals like a hub room: a green box at
-## the top holds the unit being healed now, and the injured units inside
-## waiting to heal are listed next in healing order. Drag one onto another
-## of them to change the order (a "heal_order" order, via
-## hud.heal_order_requested).
+## The Med Bay heals like a hub room: a green box at the top holds the unit
+## being healed now, and the injured units waiting are listed next in
+## healing order. Drag one onto another of them to change the order (a
+## "heal_order" order, via hud.heal_order_requested).
 
 ## The FOB shown. Set by Hud.show_fob().
 var fob := Vector2i.ZERO
@@ -22,67 +25,109 @@ func _init(p_hud: Hud) -> void:
 	tooltip = ""
 	shortcut = KEY_NONE
 	on_bottom_bar = false
-	panel_width = ROOM_WIDTH + 140
+	panel_width = ROOM_WIDTH * 2 + GAP
 
 
 func fill() -> void:
 	var tile := player.map.get_tile(fob)
 	if tile == null or tile.structure != Structure.Type.FOB or tile.structure_owner != player.id:
-		add_note("This FOB is gone.")
+		_add_wrapped_note("This FOB is gone.")
 		return
 	add(_make_fob_health_row())
 	if player.fobs.get_health(fob) < FobBuildable.MAX_HEALTH:
-		add_note("Damaged: give a Builder Repair FOB (%s each) to restore 1 health." % Cost.format(FobRepairBuildable.COST))
+		_add_wrapped_note("Damaged: give a Builder Repair FOB (%s each) to restore 1 health." % Cost.format(FobRepairBuildable.COST))
 	if player.is_supply_connected(fob):
-		add_note("Linked to the hub by belts: ground units can be based here (give them Rebase).")
+		_add_wrapped_note("Linked to the hub by belts: ground units can be based here (give them Rebase). Drag units between rooms.")
 	else:
-		var warning := UiStyle.note("NOT linked to the hub - it can't be used as a base, and units based here are based at the hub again. Reconnect its belts to use it again.")
+		var warning := _wrapped_note("NOT linked to the hub - it can't be used as a base, and units based here are based at the hub again. Reconnect its belts to use it again.")
 		warning.add_theme_color_override("font_color", CANT_DROP_COLOR)
 		add(warning)
 
+	_room_boxes.clear()
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", GAP)
+	grid.add_theme_constant_override("v_separation", GAP)
+	for room_id: String in Fobs.ROOMS:
+		var box := _make_fob_room(room_id)
+		_room_boxes[room_id] = box
+		grid.add_child(box)
+	add(grid)
+
+	# Based here but not inside: out on a mission, or gone to the hub to heal.
+	var away: Array[Unit] = []
+	for u in player.fobs.get_units(fob):
+		if not u.is_inside_fob():
+			away.append(u)
+	if not away.is_empty():
+		add(UiStyle.heading("Based here, away (%d)" % away.size()))
+		for u in away:
+			var at_hub := u.is_in_hub() or (u.state == Unit.State.RETURNING and u.return_hex() == player.hex)
+			var status := ("Away: %s - back here afterwards" % ("healing at the hub" if u.is_in_hub() else "heading to the hub to heal")) \
+				if at_hub else _fob_status(u)
+			var card := _make_fob_card(u, status)
+			card.modulate = Color(1, 1, 1, 0.6)
+			add(card)
+	if player.fobs.get_units(fob).is_empty():
+		_add_wrapped_note("No units based here. Give a ground unit Rebase (Mission Briefing) and pick this FOB.")
+
+
+## One of the FOB's rooms (see Fobs.ROOMS), as a box the unit cards can be
+## dropped on. The Med Bay is locked until Field Medicine is researched.
+func _make_fob_room(room_id: String) -> PanelContainer:
+	var locked := room_id == MedBayRoom.ID and not player.fobs.is_med_bay_open()
 	var box := PanelContainer.new()
-	box.add_theme_stylebox_override("panel", UiStyle.box_style(ROOM_COLOR, ROOM_BORDER, 1, 6))
+	box.custom_minimum_size = Vector2(ROOM_WIDTH, 110)
+	var border := BRIEFING_BORDER if room_id == MissionBriefingRoom.ID else ROOM_BORDER
+	box.add_theme_stylebox_override("panel", UiStyle.box_style(LOCKED_COLOR if locked else ROOM_COLOR, border, 1, 6))
+	box.tooltip_text = ("Locked: research Field Medicine.\n\n" if locked else "") + Fobs.get_room_description(room_id)
+	box.set_drag_forwarding(Callable(), _can_drop_room.bind(room_id, null), _drop_room.bind(room_id, null))
 	var column := VBoxContainer.new()
+	column.mouse_filter = Control.MOUSE_FILTER_IGNORE  # Drops land on the box.
 	column.add_theme_constant_override("separation", 4)
 	box.add_child(column)
-	add(box)
-
-	var based: Array[Unit] = []
-	var away: Array[Unit] = []  # Gone to the hub to heal; back here afterwards.
-	for u in player.fobs.get_units(fob):
-		var at_hub := u.is_in_hub() or (u.state == Unit.State.RETURNING and u.return_hex() == player.hex)
-		if at_hub:
-			away.append(u)
-		else:
-			based.append(u)
-	var total := based.size() + away.size()
-	column.add_child(UiStyle.heading("Based here" + ("  (%d)" % total if total > 0 else "")))
-
-	var rate := player.fobs.get_heal_rate()
-	var queue := player.fobs.get_healing_queue(fob)
+	var units := player.fobs.get_units_in_room(fob, room_id)
+	var top := HBoxContainer.new()
+	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if locked:
+		var lock := TextureRect.new()
+		lock.texture = UiStyle.svg_texture(PADLOCK_SVG)
+		lock.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
+		lock.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		top.add_child(lock)
+	var heading := UiStyle.heading(Fobs.get_room_name(room_id) + ("  (%d)" % units.size() if not units.is_empty() else ""))
+	if locked:
+		heading.modulate = Color(1, 1, 1, 0.5)
+	top.add_child(heading)
+	column.add_child(top)
+	if locked:
+		column.add_child(_small_text("Locked - research Field Medicine."))
+		return box
+	if room_id == Fobs.RETURN_TO_HUB:
+		column.add_child(_small_text("Drop a unit here to rebase it to the hub."))
+		return box
 	var healing_now: Array[Unit] = []
-	if rate > 0:
-		column.add_child(_small_text("Field Medicine: heals 1 infantry at a time, +%d HP a turn" % rate))
-		if not queue.is_empty():
+	if room_id == MedBayRoom.ID:
+		column.add_child(_small_text("Field Medicine: heals 1 infantry at a time, +%d HP a turn" % player.fobs.get_heal_rate()))
+		var queue := player.fobs.get_healing_queue(fob)
+		if not queue.is_empty() and queue[0] in units:
 			healing_now.append(queue[0])
-		column.add_child(_make_fob_healing_box(healing_now))
-	else:
-		column.add_child(_small_text("Research Field Medicine to heal infantry here."))
-	# Waiting to heal first, in healing order; then everyone else.
-	var shown: Array[Unit] = queue.duplicate()
-	for u in based:
-		if not u in shown:
-			shown.append(u)
-	for u in shown:
+		column.add_child(_make_fob_healing_box(healing_now, room_id))
+		# Waiting to heal first, in healing order.
+		var ordered: Array[Unit] = []
+		for u in queue:
+			if u in units:
+				ordered.append(u)
+		for u in units:
+			if not u in ordered:
+				ordered.append(u)
+		units = ordered
+	for u in units:
 		if not u in healing_now:
-			column.add_child(_make_fob_card(u, _fob_status(u)))
-	for u in away:
-		var where := "healing at the hub" if u.is_in_hub() else "heading to the hub to heal"
-		var card := _make_fob_card(u, "Away: %s - back here afterwards" % where)
-		card.modulate = Color(1, 1, 1, 0.6)
-		column.add_child(card)
-	if shown.is_empty() and away.is_empty():
-		column.add_child(UiStyle.note("No units based here. Give a ground unit Rebase (Mission Briefing) and pick this FOB."))
+			column.add_child(_make_fob_card(u, _fob_status(u), room_id))
+	if units.is_empty():
+		column.add_child(UiStyle.note("Empty"))
+	return box
 
 
 ## The FOB's health (enemy Infantry demolishing it or Bombers take 1 off; at
@@ -117,34 +162,36 @@ func _make_fob_health_row() -> HBoxContainer:
 	return row
 
 
-## The green box: the unit being healed now (or an empty place).
-func _make_fob_healing_box(healing: Array[Unit]) -> PanelContainer:
+## The Med Bay's green box: the unit being healed now (or an empty place).
+func _make_fob_healing_box(healing: Array[Unit], room_id: String) -> PanelContainer:
 	var box := PanelContainer.new()
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE  # Drops land on the room.
 	var style := UiStyle.box_style(Color(0.2, 0.75, 0.3, 0.12), Color(0.35, 1.0, 0.45, 0.9), 2, 6)
 	style.set_content_margin_all(4)
 	box.add_theme_stylebox_override("panel", style)
 	var inner := VBoxContainer.new()
+	inner.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	inner.add_theme_constant_override("separation", CARD_GAP)
 	inner.custom_minimum_size.y = _card_height
 	box.add_child(inner)
 	for u in healing:
-		inner.add_child(_make_fob_card(u, _fob_status(u)))
+		inner.add_child(_make_fob_card(u, _fob_status(u), room_id))
 	return box
 
 
-## What a unit based here is doing, e.g. "Inside - Healing - HP 4/10 (+1 a
-## turn)", "Inside, waiting for orders" or "Out: heading for the enemy at
-## (3, 4)".
+## What a unit based here is doing, e.g. "Healing - HP 4/10 (+1 a turn)",
+## "Waiting for orders" or "Out: heading for the enemy at (3, 4)".
 func _fob_status(u: Unit) -> String:
 	if u.is_inside_fob():
 		var healing := player.fobs.get_healing_text(u)
 		if healing != "":
-			return "Inside - " + healing
+			return healing
 		if u.state == Unit.State.IN_HUB:
-			return "Inside, waiting for orders" if u.needs_orders() else "Inside, waiting for its group's orders"
+			return "Waiting for orders" if u.needs_orders() else ("Waiting to be healed" if u.room_id == MedBayRoom.ID \
+				else "Waiting for its group's orders")
 		if u.state == Unit.State.DEPLOYING:
-			return "Inside, setting out at the end of the turn"
-		return "Inside, standing by"
+			return "Setting out at the end of the turn"
+		return "Standing by"
 	if u.mission:
 		return "Out: " + u.mission.get_progress_text().trim_prefix("QRF: ")
 	if u.state == Unit.State.RETURNING:
@@ -152,16 +199,18 @@ func _fob_status(u: Unit) -> String:
 	return "Rebasing here"
 
 
-## A unit's card: name, HP and `status`. Cards in the healing queue can be
-## dragged onto each other to reorder it.
-func _make_fob_card(u: Unit, status: String) -> PanelContainer:
+## A unit's card: name, HP and `status`. Cards of units inside (in room
+## `room_id`, "" for units away) can be dragged to another room, and in
+## the healing queue onto each other to reorder it.
+func _make_fob_card(u: Unit, status: String, room_id := "") -> PanelContainer:
 	var card := _card(u.body_color)
-	var in_queue := u in player.fobs.get_healing_queue(fob)
 	card.tooltip_text = "%s (%s)\n%s" % [u.display_name, Unit.get_type_name(u.unit_type), u.get_status_text()]
-	if in_queue:
-		card.tooltip_text += "\nDrag onto another injured unit here to move it to that place in the healing queue."
+	if room_id != "":
+		card.tooltip_text += "\nDrag to another room to move it."
+		if u in player.fobs.get_healing_queue(fob):
+			card.tooltip_text += "\nDrag onto another injured unit here to move it to that place in the healing queue."
 		card.mouse_default_cursor_shape = Control.CURSOR_DRAG
-		card.set_drag_forwarding(_drag_unit.bind(u, card), _can_drop_fob.bind(u), _drop_fob.bind(u))
+		card.set_drag_forwarding(_drag_unit.bind(u, card), _can_drop_room.bind(room_id, u), _drop_room.bind(room_id, u))
 	var lines: VBoxContainer = card.get_child(0)
 	var top := HBoxContainer.new()
 	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -182,21 +231,66 @@ func _make_fob_card(u: Unit, status: String) -> PanelContainer:
 	return card
 
 
-func _can_drop_fob(_at: Vector2, data: Variant, onto: Unit) -> bool:
+# --- Drag and drop -------------------------------------------------------------
+
+## Lights up every FOB room `unit` could be dropped in (green) and crosses
+## out the rest.
+func _show_drop_targets(unit: Unit) -> void:
+	for room_id in _room_boxes:
+		var box: PanelContainer = _room_boxes[room_id]
+		if room_id == player.fobs.get_room_of(unit):
+			continue
+		if player.fobs.get_room_move_refusal(unit, room_id) == "":
+			var style: StyleBoxFlat = (box.get_theme_stylebox("panel") as StyleBoxFlat).duplicate()
+			style.border_color = CAN_DROP_COLOR
+			style.set_border_width_all(3)
+			style.bg_color = style.bg_color.lerp(CAN_DROP_COLOR, 0.12)
+			box.add_theme_stylebox_override("panel", style)
+		else:
+			var cross := TextureRect.new()
+			cross.texture = UiStyle.svg_texture(CROSS_SVG)
+			cross.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
+			cross.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			box.add_child(cross)
+
+
+## `onto` is the unit whose card it's over, if any (for reordering healing).
+func _can_drop_room(_at: Vector2, data: Variant, room_id: String, onto: Unit) -> bool:
 	var u := _dragged_unit(data)
-	var index := _fob_swap_index(u, onto)
-	if index < 0:
-		_set_drag_hint("Drop on another injured unit here to reorder healing", false)
+	if u == null:
 		return false
-	_set_drag_hint("Move to %s in the healing queue (%s's place)" % [Words.ordinal(index + 1), onto.display_name], true)
+	var index := _fob_swap_index(u, onto)
+	if index >= 0:
+		_set_drag_hint("Move to %s in the healing queue (%s's place)" % [Words.ordinal(index + 1), onto.display_name], true)
+		return true
+	var name := Fobs.get_room_name(room_id)
+	if player.fobs.get_room_of(u) == room_id:
+		_set_drag_hint("Already in the %s" % name, false)
+		return false
+	var reason := player.fobs.get_room_move_refusal(u, room_id)
+	if reason != "":
+		_set_drag_hint("Can't go to the %s: %s" % [name, reason], false)
+		return false
+	var note := " (calls off its QRF duty)" if u.mission else ""
+	match room_id:
+		QrfRoom.ID:
+			_set_drag_hint("Put on QRF duty here", true)
+		Fobs.RETURN_TO_HUB:
+			_set_drag_hint("Rebase to the hub: walks home%s" % note, true)
+		_:
+			_set_drag_hint("Move to the %s%s" % [name, note], true)
 	return true
 
 
-func _drop_fob(_at: Vector2, data: Variant, onto: Unit) -> void:
+func _drop_room(_at: Vector2, data: Variant, room_id: String, onto: Unit) -> void:
 	var u := _dragged_unit(data)
+	if u == null:
+		return
 	var index := _fob_swap_index(u, onto)
 	if index >= 0:
 		hud.heal_order_requested.emit(u, index)
+	else:
+		hud.room_move_requested.emit(u, room_id, 0)
 
 
 ## Where `u` goes in this FOB's healing queue if dropped on `onto`'s card,
@@ -213,3 +307,16 @@ func _fob_swap_index(u: Unit, onto: Unit) -> int:
 ## No Regroup or RTB here.
 func fill_header(_header: HBoxContainer) -> void:
 	pass
+
+
+## A note wrapped to the width of the rooms (a long one would otherwise
+## stretch the whole panel).
+func _wrapped_note(text: String) -> Label:
+	var label := UiStyle.note(text)
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label.custom_minimum_size.x = panel_width
+	return label
+
+
+func _add_wrapped_note(text: String) -> void:
+	add(_wrapped_note(text))

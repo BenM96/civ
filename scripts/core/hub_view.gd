@@ -58,10 +58,11 @@ func _draw() -> void:
 	draw_colored_polygon(outer, Color(0.32, 0.34, 0.38))
 	var outline := outer.duplicate()
 	outline.append(outer[0])
-	# In the fog of war (see Visibility) a rival's hub shows, but not whose it
-	# is or who's home.
+	# In the fog of war (see Visibility) a rival's hub shows in the colour of
+	# whoever the player last saw it belong to (grey if never seen), and not
+	# who's home.
 	var known := player.map == null or player.map.shows_owner(player.hex, player.id)
-	draw_polyline(outline, player.get_color() if known else Visibility.NEUTRAL_COLOR, 3.0, true)
+	draw_polyline(outline, player.map.owner_color(player.hex, player.id) if player.map else player.get_color(), 3.0, true)
 	# Linked geodesic biome domes, like a chain of bubbles: a big one with
 	# the antenna and door, then a medium and a small one drawn in front.
 	var base_y := size * 0.34

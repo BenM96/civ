@@ -621,6 +621,8 @@ func get_refit_turns(unit: Unit) -> int:
 ## Why the player can't move `unit` into the room `room_id` right now, or ""
 ## if they can (see move_unit_to_room()).
 func get_room_move_refusal(unit: Unit, room_id: String) -> String:
+	if unit.is_inside_fob():
+		return fobs.get_room_move_refusal(unit, room_id)
 	var room := get_room(room_id)
 	if room == null:
 		return "no such room"
@@ -665,6 +667,8 @@ func get_room_move_refusal(unit: Unit, room_id: String) -> String:
 ## turns it goes back to Mission Briefing by itself; 0 keeps it there until
 ## it's moved.
 func move_unit_to_room(unit: Unit, room_id: String, wait_turns := 0) -> String:
+	if unit.is_inside_fob():
+		return fobs.move_unit_to_room(unit, room_id)
 	var reason := get_room_move_refusal(unit, room_id)
 	if reason != "":
 		return reason
@@ -687,6 +691,8 @@ func move_unit_to_room(unit: Unit, room_id: String, wait_turns := 0) -> String:
 ## or the Garage) if it's hurt and the hub has one, otherwise where it waits
 ## for orders (get_ready_room()).
 func _room_for_returning(unit: Unit) -> String:
+	if unit.base != null and unit.hex == unit.base:
+		return fobs.room_for_arriving(unit)  # At its FOB.
 	if unit.is_injured():
 		var healer := get_healing_room_for(unit)
 		if healer:
@@ -1249,7 +1255,7 @@ func _on_unit_returned(unit: Unit) -> void:
 	var quarters := get_quarters_for(unit)
 	var at_fob := unit.hex != hex
 	if at_fob:
-		unit.set_room(get_ready_room(unit))
+		unit.set_room(fobs.room_for_arriving(unit))
 	elif unit.refit_turns > 0 and quarters:
 		# Refits in its quarters (repaired at the end), e.g. an aircraft in the Hangar.
 		unit.refit_turns_left = get_refit_turns(unit)

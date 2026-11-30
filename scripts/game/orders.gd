@@ -18,7 +18,7 @@ extends RefCounted
 ##       (see Player.repeat_orders()).
 ##       group: true (from the HUD) - a Builder's line job becomes the job all
 ##       Builders join (see Player.start_builder_group()).
-##       kind: "move", "harvest", "capture", "demolish", "repair", "qrf", "regroup", "sortie", "intercept", "carpet_bomb",
+##       kind: "move", "guard", "harvest", "capture", "demolish", "repair", "qrf", "regroup", "sortie", "intercept", "carpet_bomb",
 ##       "escort:<unit id>" or "build:<buildable id>" (see MissionRegistry)
 ##       Given to a Battle Group unit, it's the group's order (see
 ##       BattleGroups.give_mission()); groups may repeat any order.
