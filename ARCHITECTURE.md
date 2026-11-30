@@ -74,7 +74,7 @@ What each folder is for:
 | `rooms/` | `Room` base plus one file per hub room. Rooms decide what happens to units at home (healing, refitting, waiting) | `units/`, `core/` |
 | `buildings/` | `Building` base plus hub buildings (Greenhouse, Barracks...). Mostly data; the Greenhouse produces | `core/` |
 | `techs/` | `Tech`, `TechList` (finds every tech by scanning `tier_N/` folders), `TechTrees` (deals them into 3 trees from the map seed) | read through `Player` |
-| `ai/` | `AiController`: plays a colony by sending `Orders`, with its parts `AiBudget`, `AiEconomy`, `AiHarvest` and `AiMilitary` | `game/Orders` and read-only use of everything |
+| `ai/` | `AiController`: plays a colony by sending `Orders`, with its parts `AiBudget`, `AiEconomy`, `AiHarvest`, `AiMilitary` and `AiSites` (what lines would cost) | `game/Orders` and read-only use of everything |
 | `ui/` | `Hud` (frame, section panel, log) with `HudTopBar`, `HudBottomBar` and `HudPopups`, one `HudPanel` per section, `BattleView` (battle replay), `UiStyle`, `TopBarIcon` | reads everything, writes nothing |
 | `disabled/` | Removed units and techs kept for later. Godot ignores it | - |
 
@@ -262,7 +262,7 @@ battle replay were all checked identical before and after.
 * `Game`: `TargetingController` and `TurnEvents`.
 * `Hud`: `HudPopups`, `HudTopBar`, `HudBottomBar`.
 * `Unit`: `UnitIcons` (shared with `BattleView`).
-* `AiController`: `AiBudget`, `AiEconomy`, `AiHarvest`, `AiMilitary`
+* `AiController`: `AiBudget`, `AiEconomy`, `AiHarvest`, `AiMilitary`, `AiSites`
   (each holding the controller weakly, so they're freed together).
 * `LineBuildMission`: `LinePlan` (route and job layers).
 

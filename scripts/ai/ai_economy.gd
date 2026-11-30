@@ -2,8 +2,26 @@ class_name AiEconomy
 extends RefCounted
 ## The AI's economy (AiController.economy): which phase it's in (Builders
 ## first, then extractors in order of need), the project the Builders work
-## on (an extractor, a command point, or a site to capture), hub buildings
-## and research.
+## on, hub buildings and research.
+##
+## The project, most urgent first (see choose_project()):
+##   1. Food   - starving: the cheapest Biomass deposit.
+##   2. Repair - one of our extractors, command points, Supply Depots or
+##               FOBs cut off from the hub, where our own belts still lead
+##               to it: relink it.
+##   3. Link   - one we own that our belts never reached (one our Infantry
+##               captured): link it. If it's recaptured or destroyed before
+##               the line gets there, the Builders are recalled.
+##   4. FOB    - an extractor out of QRF range of the hub and our FOBs, and a
+##               spot on our belts that would cover several things: build an
+##               FOB there (see AiSites.pick_fob_site()).
+##   5. Build  - the cheapest objective for this phase: a deposit, or a
+##               control point once we can build command points. Cheapest
+##               by what its line costs, not by distance - and if a Supply
+##               Depot on the way would make it cheaper overall, the depot
+##               goes up first.
+## Builders sent on repairs and links take an escort if one's free (see
+## AiMilitary.plan_escorts()).
 
 ## The controller this belongs to. Held weakly: the controller holds this
 ## part, and two RefCounted objects holding each other would never be freed.
@@ -15,15 +33,22 @@ var _ai: WeakRef
 var phase := AiController.Phase.WORKFORCE
 ## The extractor phase this turn (phase, ignoring Workforce).
 var extractor_phase := AiController.Phase.CORE
-## The tile the Builders are working on this turn (a deposit, or a control
-## point in phase 5), or null.
+## The tile the Builders are working on this turn, or null.
 var project: Variant = null
-## What they build there: "extractor" or "command_point".
+## What they build there (a Buildable id): "extractor", "command_point",
+## "supply_depot", "fob" - or "conveyor" to relink something already there.
 var project_kind := "extractor"
-## A deposit a rival has an extractor or belt on that's nearer than our
+## Which of the steps in the class description it came from: "food",
+## "repair", "link", "fob" or "build".
+var project_reason := "build"
+## A deposit a rival has an extractor or belt on that's cheaper than our
 ## project (passing the same phase's test): Infantry go to capture it, then
-## the Builders connect it (see _plan_capture()). Or null.
+## the Builders connect it (see plan_capture()). Or null.
 var capture_site: Variant = null
+## Tiles of structures we're linking after capturing them (step 3): hex ->
+## true. Builders still heading for one that's no longer ours are recalled.
+## Not saved: after a load, a link under way just carries on.
+var _capture_links: Dictionary = {}
 
 
 func _init(p_ai: AiController) -> void:
@@ -55,6 +80,8 @@ func aim_workers() -> void:
 func choose_project() -> void:
 	project = null
 	project_kind = "extractor"
+	project_reason = "build"
+	ai.sites.refresh()
 	var producing := {}  # Types we have an extractor online for.
 	for h in ai.player.get_producing_extractors():
 		producing[ai.map.get_tile(h).deposit.type] = true
@@ -68,74 +95,192 @@ func choose_project() -> void:
 		if type == ResourceDeposit.Type.GOLD:
 			return gold_ok
 		return true
+	# Each phase's test: (deposit type, its build distance - see
+	# Player.get_build_distance()).
 	var milestones: Array = [
-		[AiController.Phase.CORE, func(type: ResourceDeposit.Type, distance: int) -> bool:
-			return type in [ResourceDeposit.Type.TITANIUM, ResourceDeposit.Type.SEDIMENT] \
-				and not producing.has(type) and distance <= AiController.MAX_EXTRACTOR_DISTANCE],
-		[AiController.Phase.GOLD, func(type: ResourceDeposit.Type, distance: int) -> bool:
-			return type == ResourceDeposit.Type.GOLD and gold_ok and not producing.has(type) \
-				and distance <= AiController.MAX_EXTRACTOR_DISTANCE],
+		[AiController.Phase.CORE, func(type: ResourceDeposit.Type, _distance: int) -> bool:
+			return type in [ResourceDeposit.Type.TITANIUM, ResourceDeposit.Type.SEDIMENT] and not producing.has(type)],
+		[AiController.Phase.GOLD, func(type: ResourceDeposit.Type, _distance: int) -> bool:
+			return type == ResourceDeposit.Type.GOLD and gold_ok and not producing.has(type)],
 		[AiController.Phase.NEAR, func(type: ResourceDeposit.Type, distance: int) -> bool:
 			return allowed.call(type) and distance <= AiController.NEAR_EXTRACTOR_RADIUS],
-		[AiController.Phase.ELECTRUM, func(type: ResourceDeposit.Type, distance: int) -> bool:
-			return type == ResourceDeposit.Type.ELECTRUM and not producing.has(type) \
-				and distance <= AiController.ELECTRUM_HARVEST_DISTANCE],
-		[AiController.Phase.EXPANSION, func(type: ResourceDeposit.Type, distance: int) -> bool:
-			return allowed.call(type) and distance <= _extractor_range(type)],
+		[AiController.Phase.ELECTRUM, func(type: ResourceDeposit.Type, _distance: int) -> bool:
+			return type == ResourceDeposit.Type.ELECTRUM and not producing.has(type)],
+		[AiController.Phase.EXPANSION, func(type: ResourceDeposit.Type, _distance: int) -> bool:
+			return allowed.call(type)],
 	]
 	extractor_phase = AiController.Phase.EXPANSION
 	var chosen: Callable = milestones[-1][1]
+	var sites: Array[Vector2i] = []
 	for milestone: Array in milestones:
-		var site: Variant = _pick_site(milestone[1])
-		if site != null:
+		sites = _open_sites(milestone[1])
+		if not sites.is_empty():
 			extractor_phase = milestone[0]
-			project = site
 			chosen = milestone[1]
 			break
-	# A rival holds a deposit nearer than the one we're building on: take it
-	# (see _plan_capture()); once it's ours it's reconnected like any site.
+	_choose_build(sites)
+	# A rival holds a deposit cheaper to reach than the one we're building
+	# on: take it (see plan_capture()); once it's ours it gets linked.
 	capture_site = _rival_site_before(chosen, project)
-	# Phase 5: command points before more extractors.
-	if extractor_phase == AiController.Phase.EXPANSION:
-		var point: Variant = _pick_command_point_site()
-		if point != null:
-			project = point
-			project_kind = CommandPointBuildable.ID
-	# Starving: food comes first, whatever the phase.
+	# Steps 4 to 1 override it, most urgent last.
+	var fob: Variant = _pick_fob()
+	if fob != null:
+		_set_project(fob, FobBuildable.ID, "fob")
+	var cut := _cut_off_structures()
+	var link: Variant = _cheapest_relink(cut["captured"])
+	if link != null:
+		_set_project(link, ConveyorBuildable.new().id, "link")
+		_capture_links[link] = true
+	var repair: Variant = _cheapest_relink(cut["repairs"])
+	if repair != null:
+		_set_project(repair, ConveyorBuildable.new().id, "repair")
 	if biomass < 0:
-		var food: Variant = _pick_site(func(type: ResourceDeposit.Type, distance: int) -> bool:
-			return type == ResourceDeposit.Type.BIOMASS and distance <= AiController.MAX_EXTRACTOR_DISTANCE)
+		var food: Variant = _cheapest(_open_sites(func(type: ResourceDeposit.Type, _distance: int) -> bool:
+			return type == ResourceDeposit.Type.BIOMASS), "extractor")
 		if food != null:
-			project = food
-			project_kind = "extractor"
+			_set_project(food, "extractor", "food")
+	_recall_lost_links()
 
 
-## The rival-held deposit passing `wanted` with the shortest walk from the
-## hub, if that walk is shorter than to `project` (or there's no project);
-## else null. Rival-held: their extractor or conveyor belt is on it.
-func _rival_site_before(wanted: Callable, target: Variant) -> Variant:
-	var limit := 1 << 30
-	if target != null:
-		var to_project := ai.map.find_path(ai.player.hex, target, ai.player.id)
-		if not to_project.is_empty():
-			limit = ai.map.get_path_cost(to_project)
+func _set_project(h: Vector2i, kind: String, reason: String) -> void:
+	project = h
+	project_kind = kind
+	project_reason = reason
+
+
+## Step 5: the project among `sites` (deposits passing this phase's test)
+## and, once we can build command points, open control points - one our
+## Builders are already on if there is one (so they finish what they
+## started), else the cheapest. If a Supply Depot on the way makes it
+## cheaper, the depot is the project instead.
+func _choose_build(sites: Array[Vector2i]) -> void:
+	var candidates := {}  # Hex -> buildable id.
+	for h in sites:
+		candidates[h] = "extractor"
+	if ai.player.get_buildable_refusal(ai.player.get_buildable(CommandPointBuildable.ID)) == "":
+		for h in _open_control_points():
+			candidates[h] = CommandPointBuildable.ID
+	# Finish what we started: a line already under way to one of them, or a
+	# Supply Depot already under way.
+	for u in ai.player.units:
+		if not u.mission is LineBuildMission:
+			continue
+		var target: Vector2i = u.mission.target
+		var kind: String = u.mission.get_kind().trim_prefix("build:")
+		if candidates.has(target) and candidates[target] == kind:
+			_set_project(target, kind, "build")
+			return
+		if kind == SupplyDepotBuildable.ID and not _is_done(target, kind):
+			_set_project(target, kind, "build")
+			return
 	var best: Variant = null
+	var best_cost := 0
+	var best_depot := {}
+	for h: Vector2i in candidates:
+		var kind: String = candidates[h]
+		var cost := ai.sites.line_cost(h, kind)
+		if cost < 0:
+			continue
+		var depot := ai.sites.best_depot(h, kind)
+		var effective: int = depot["cost"] if not depot.is_empty() else cost
+		# Electrum lines run far out: only start one (without a depot first)
+		# we can pay for in full.
+		if depot.is_empty() and kind == "extractor" and ai.map.get_tile(h).deposit.type == ResourceDeposit.Type.ELECTRUM:
+			var m: LineBuildMission = MissionRegistry.create(ai.player, "build:extractor", h)
+			if not Cost.fits(m.get_total_cost(ai.player, ai.map, ai.player.hex), ai.player.inventory):
+				continue
+		if best == null or effective < best_cost or (effective == best_cost and Hex.less(h, best)):
+			best = h
+			best_cost = effective
+			best_depot = depot
+	if best == null:
+		return
+	if not best_depot.is_empty():
+		_set_project(best_depot["site"], SupplyDepotBuildable.ID, "build")
+	else:
+		_set_project(best, candidates[best], "build")
+
+
+## Whether `kind` is built and linked at `h`.
+func _is_done(h: Vector2i, kind: String) -> bool:
+	return ai.player.get_buildable(kind).is_built_at(ai.map, h, ai.player.id) and ai.player.is_supply_connected(h)
+
+
+## Of `sites`, the cheapest to build `kind` on, or null.
+func _cheapest(sites: Array[Vector2i], kind: String) -> Variant:
+	var best: Variant = null
+	var best_cost := 0
+	for h in sites:
+		var cost := ai.sites.line_cost(h, kind)
+		if cost >= 0 and (best == null or cost < best_cost):
+			best = h
+			best_cost = cost
+	return best
+
+
+## Step 4: an FOB site (see AiSites.pick_fob_site()) - or one our Builders
+## are already building - if we can build FOBs.
+func _pick_fob() -> Variant:
+	if ai.player.get_buildable_refusal(ai.player.get_buildable(FobBuildable.ID)) != "":
+		return null
+	for u in ai.player.units:
+		if u.mission is LineBuildMission and u.mission.get_kind() == "build:" + FobBuildable.ID \
+				and not _is_done(u.mission.target, FobBuildable.ID):
+			return u.mission.target
+	return ai.sites.pick_fob_site()
+
+
+## Our extractors (still with something to mine), command points, Supply
+## Depots and FOBs that aren't linked to the hub: {"repairs": [...] - our
+## own belts still run up to them (a cut line), "captured": [...] - the
+## rest (ones we took that our belts never reached)}.
+func _cut_off_structures() -> Dictionary:
+	var repairs: Array[Vector2i] = []
+	var captured: Array[Vector2i] = []
+	var kinds := [Structure.Type.EXTRACTOR, Structure.Type.COMMAND_POINT, Structure.Type.SUPPLY_DEPOT, Structure.Type.FOB]
 	for h in ai.map.tiles:
 		var tile: HexTile = ai.map.tiles[h]
-		if not tile.has_deposit() or tile.structure_owner == Faction.NONE or ai.map.are_allied(tile.structure_owner, ai.player.id):
+		if tile.structure_owner != ai.player.id or not tile.structure in kinds or ai.player.is_supply_connected(h):
 			continue
-		if tile.structure != Structure.Type.EXTRACTOR and tile.structure != Structure.Type.CONVEYOR:
+		if tile.structure == Structure.Type.EXTRACTOR and not tile.has_deposit():
+			continue  # Exhausted: nothing to link it for.
+		var on_our_line := false
+		for n in Hex.neighbors(h):
+			var next := ai.map.get_tile(n)
+			if next and next.structure_owner == ai.player.id and Structure.carries_resources(next.structure):
+				on_our_line = true
+				break
+		if on_our_line:
+			repairs.append(h)
+		else:
+			captured.append(h)
+	return {"repairs": repairs, "captured": captured}
+
+
+## Of `sites` (cut-off structures of ours), the one a belt line reaches
+## most cheaply - one our Builders are already on if there is one - or null.
+func _cheapest_relink(sites: Array[Vector2i]) -> Variant:
+	var kind := ConveyorBuildable.new().id
+	for u in ai.player.units:
+		if u.mission is LineBuildMission and u.mission.get_kind() == "build:" + kind and u.mission.target in sites:
+			return u.mission.target
+	return _cheapest(sites, kind)
+
+
+## Builders still heading out to link a structure we captured that's since
+## been recaptured or destroyed are called home (they bring back what
+## they carry).
+func _recall_lost_links() -> void:
+	for h: Vector2i in _capture_links.keys():
+		var tile := ai.map.get_tile(h)
+		if tile.structure_owner == ai.player.id:
+			if ai.player.is_supply_connected(h):
+				_capture_links.erase(h)  # Done.
 			continue
-		if not wanted.call(tile.deposit.type, Hex.distance(ai.player.hex, h)):
-			continue
-		var path := ai.map.find_path(ai.player.hex, h, ai.player.id)
-		if path.is_empty():
-			continue
-		var cost := ai.map.get_path_cost(path)
-		if cost < limit:
-			limit = cost
-			best = h
-	return best
+		_capture_links.erase(h)
+		for u in ai.player.units:
+			if u.mission is LineBuildMission and u.mission.target == h and u.state == Unit.State.ON_MISSION:
+				ai._order(Orders.recall(u))
 
 
 ## Sends Infantry waiting for orders to capture capture_site: one to take
@@ -149,20 +294,48 @@ func plan_capture() -> void:
 			return
 	var taker: Unit = null
 	for u in ai.player.get_units_needing_orders():
-		if u.can_take("capture") and ai._order(Orders.mission(u, "capture", capture_site)):
+		if u.can_take("capture") and ai.send(u, "capture", capture_site):
 			taker = u
 			break
-	if taker == null:
+	if taker == null or not taker.mission is CaptureMission:
 		return
 	for u in ai.player.get_units_needing_orders():
-		if u.can_take("escort") and ai._order(Orders.mission(u, "escort:%d" % taker.id, ai.player.hex)):
+		if u.can_take("escort") and not u is GuardUnit and ai._order(Orders.mission(u, "escort:%d" % taker.id, ai.player.hex)):
 			return
+
+
+## The rival-held deposit passing `wanted` that's cheapest to reach, if it's
+## cheaper than `target` (or there's no project); else null. Rival-held:
+## their extractor or conveyor belt is on it.
+func _rival_site_before(wanted: Callable, target: Variant) -> Variant:
+	var limit := 1 << 30
+	if target != null:
+		var to_project := ai.sites.line_cost(target, project_kind)
+		if to_project >= 0:
+			limit = to_project
+	var best: Variant = null
+	for h in ai.map.tiles:
+		var tile: HexTile = ai.map.tiles[h]
+		if not tile.has_deposit() or tile.structure_owner == Faction.NONE or ai.map.are_allied(tile.structure_owner, ai.player.id):
+			continue
+		if tile.structure != Structure.Type.EXTRACTOR and tile.structure != Structure.Type.CONVEYOR:
+			continue
+		if not wanted.call(tile.deposit.type, ai.player.get_build_distance(h)):
+			continue
+		if ai.map.find_path(ai.player.hex, h, ai.player.id).is_empty():
+			continue
+		# Once ours, the line up to it is what it costs (its own structure is there).
+		var cost := ai.sites.approach_cost(h)
+		if cost >= 0 and cost < limit:
+			limit = cost
+			best = h
+	return best
 
 
 ## Sends idle Builders to the project, one per job we can pay for (the
 ## Builder pays job by job as it goes), then holds back what the rest of it
 ## costs and asks the Miner for what's missing - what its next job needs
-## first.
+## first. Builders sent to a repair or link ask for an escort.
 func aim_extractor() -> void:
 	if project == null:
 		return
@@ -185,6 +358,8 @@ func aim_extractor() -> void:
 		var builder: Unit = idle.pop_front()
 		if ai._order(Orders.mission(builder, order_kind, target)):
 			ai.budget.spend(builder.materials)
+			if project_reason == "repair" or project_reason == "link":
+				ai.military.escort_requests.append(builder)
 	# What's still to pay for: everything left on the line, less what our
 	# Builders are already carrying for it.
 	var left := plan.get_total_cost(ai.player, ai.map, ai.player.hex)
@@ -199,46 +374,18 @@ func aim_extractor() -> void:
 	ai.budget.save_for(left)
 
 
-## The deposit to build on among those passing `wanted` (type, hex distance
-## from the hub), or null: one our Builders are already working on if there
-## is one (so they finish what they started), else the shortest walk from the
-## hub. Only deposits we can run belts to.
-func _pick_site(wanted: Callable) -> Variant:
-	var sites := _open_sites(wanted)
-	if sites.is_empty():
-		return null
-	for u in ai.player.units:
-		if u.mission is LineBuildMission and u.mission.target in sites:
-			return u.mission.target
-	for h in sites:
-		var m: LineBuildMission = MissionRegistry.create(ai.player, "build:extractor", h)
-		if m.plan_route(ai.player, ai.map, ai.player.hex, h).is_empty():
-			continue
-		# Electrum lines run far out, where foundations are dear: only start
-		# one we can pay for in full.
-		if ai.map.get_tile(h).deposit.type == ResourceDeposit.Type.ELECTRUM \
-				and not Cost.fits(m.get_total_cost(ai.player, ai.map, ai.player.hex), ai.player.inventory):
-			continue
-		return h
-	return null
-
-
-## Deposits passing `wanted` that we could put an extractor on (or reconnect
-## ours to), shortest walk from the hub first. Unreachable ones are left out.
+## Deposits passing `wanted` (type, build distance) that we could put an
+## extractor on (or reconnect ours to) and a line can reach.
 func _open_sites(wanted: Callable) -> Array[Vector2i]:
-	var walk := {}
+	var result: Array[Vector2i] = []
 	for h in ai.map.tiles:
 		var tile: HexTile = ai.map.tiles[h]
 		if not tile.has_deposit() or not _is_open_site(h, tile):
 			continue
-		if not wanted.call(tile.deposit.type, Hex.distance(ai.player.hex, h)):
+		if not wanted.call(tile.deposit.type, ai.player.get_build_distance(h)):
 			continue
-		var path := ai.map.find_path(ai.player.hex, h, ai.player.id)
-		if not path.is_empty():
-			walk[h] = ai.map.get_path_cost(path)
-	var result: Array[Vector2i] = []
-	result.assign(walk.keys())
-	result.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return walk[a] < walk[b])
+		if ai.sites.line_cost(h, "extractor") >= 0:
+			result.append(h)
 	return result
 
 
@@ -256,13 +403,10 @@ func _is_open_site(h: Vector2i, tile: HexTile) -> bool:
 	return false
 
 
-## The control point to build a command point on (or relink ours to), or
-## null: none once we can't build them yet. One our Builders are already on
-## if there is one, else the shortest walk from the hub that a line can reach.
-func _pick_command_point_site() -> Variant:
-	if ai.player.get_buildable_refusal(ai.player.get_buildable(CommandPointBuildable.ID)) != "":
-		return null
-	var walk := {}
+## Control points we could build a command point on (or relink ours to)
+## that a line can reach.
+func _open_control_points() -> Array[Vector2i]:
+	var result: Array[Vector2i] = []
 	for h in ai.map.control_points:
 		var tile := ai.map.get_tile(h)
 		var open := false
@@ -273,25 +417,9 @@ func _pick_command_point_site() -> Variant:
 				open = tile.structure_owner == ai.player.id
 			Structure.Type.COMMAND_POINT:
 				open = tile.structure_owner == ai.player.id and not ai.player.is_supply_connected(h)
-		if not open:
-			continue
-		var path := ai.map.find_path(ai.player.hex, h, ai.player.id)
-		if not path.is_empty():
-			walk[h] = ai.map.get_path_cost(path)
-	var sites: Array = walk.keys()
-	sites.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return walk[a] < walk[b])
-	for u in ai.player.units:
-		if u.mission is LineBuildMission and u.mission.target in sites:
-			return u.mission.target
-	for h: Vector2i in sites:
-		var m: LineBuildMission = MissionRegistry.create(ai.player, "build:" + CommandPointBuildable.ID, h)
-		if not m.plan_route(ai.player, ai.map, ai.player.hex, h).is_empty():
-			return h
-	return null
-
-
-func _extractor_range(type: ResourceDeposit.Type) -> int:
-	return AiController.ELECTRUM_HARVEST_DISTANCE if type == ResourceDeposit.Type.ELECTRUM else AiController.MAX_EXTRACTOR_DISTANCE
+		if open and ai.sites.line_cost(h, CommandPointBuildable.ID) >= 0:
+			result.append(h)
+	return result
 
 
 ## Orders every hub building we're allowed (tech researched, under the
@@ -342,9 +470,10 @@ func aim_research(ask_miner: bool) -> void:
 
 
 ## How much we want `tech` (lower first): more Builders and food, then the
-## basic buildings, then units, then Weapons for unit types we have, the rest,
-## and the Command Points tech last - except in phase 5, where it comes first (we
-## build command points then).
+## basic buildings, then units and the structures our Builders use (Command
+## Points and Supply Depots; Forward Bases once an extractor is out of QRF
+## range of the hub), then Weapons for unit types we have, the rest, and
+## other structures last.
 func _research_rank(tech: Tech) -> int:
 	if tech.builder_limit_bonus > 0:
 		return 0
@@ -354,12 +483,14 @@ func _research_rank(tech: Tech) -> int:
 		return 2
 	if tech.unlocks_unit != "":
 		return 3
+	if tech.unlocks_buildable in [CommandPointBuildable.ID, SupplyDepotBuildable.ID]:
+		return 3
+	if tech.unlocks_buildable == FobBuildable.ID:
+		return 3 if ai.sites.wants_fob() else 7
 	# Weapons techs (Civil Defence, for civilians, is just "the rest").
 	if tech.type_damage_attacker >= 0 and tech.type_damage_attacker != Unit.UnitType.CIVILIAN:
 		var have := ai.player.units.any(func(u: Unit) -> bool: return u.unit_type == tech.type_damage_attacker)
 		return 4 if have else 6
-	if tech.unlocks_buildable == CommandPointBuildable.ID:
-		return 0 if extractor_phase == AiController.Phase.EXPANSION else 7
 	if tech.unlocks_buildable != "":
 		return 7
 	return 5

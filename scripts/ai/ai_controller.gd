@@ -15,31 +15,27 @@ extends RefCounted
 ##   1. Core      - a Titanium and a Sediment extractor online.
 ##   2. Gold      - a Gold extractor online.
 ##   3. Near      - an extractor on every deposit within NEAR_EXTRACTOR_RADIUS
-##                  (local production first: foundations further out cost
-##                  far more Sediment - see FoundationBuildable).
+##                  of the hub or a linked Supply Depot (where foundations
+##                  and belts cost 1 - see Player.get_build_distance()).
 ##   4. Electrum  - an Electrum extractor online. An Electrum line is only
-##                  started once the stockpile covers all of it (its
-##                  foundations are far out, so dear); until then the Miner
+##                  started once the stockpile covers all of it (unless a
+##                  Supply Depot goes up first); until then the Miner
 ##                  fetches Electrum by hand.
-##   5. Expansion - an extractor on any deposit within MAX_EXTRACTOR_DISTANCE.
-##      Once the Command Points tech is researched, the Builders build a command
-##      point on every control point they can reach first (nearest first,
-##      including ones we captured that aren't linked to the hub yet), and
-##      only then go back to extractors. The army's attack waves pick at random
-##      between raiding and going for command points (see _plan_attack_wave()).
+##   5. Expansion - an extractor on any deposit.
 ## Phases 1-5 are passed once their milestone is met, or if there's nowhere
-## left to build for them. In each, every Builder works on one extractor at a
-## time (the "project": the nearest site for that phase by walk, sticking with
-## one already under way), laying its foundations and belts on the way. The
-## project gets resources before anything else but the workforce, and the
-## Miner fetches whatever it's still short of - what its next job needs
-## first. Once the project's costs are covered, the Miner fetches Electrum
-## from phase 3 on (for research), or tops up Titanium and Sediment before
-## that.
-## If a rival has an extractor or belt on a deposit nearer than the project
-## (one the same phase would build on), Infantry go to capture it (with an
-## escort if there's one spare); once it's ours, it's an open site like any
-## other and the Builders connect it (see _plan_capture()).
+## left to build for them. In each, every Builder works on one project at a
+## time: the cheapest objective for the phase by what its line would cost
+## (see AiSites) - a deposit, or a control point once the Command Points tech
+## is in - or first a Supply Depot on the way if that makes it cheaper.
+## Before that come, most urgent first: food when starving, relinking our
+## cut-off structures, linking ones we captured, and FOBs where extractors
+## are out of QRF range (see AiEconomy). The project gets resources before
+## anything else but the workforce, and the Miner fetches whatever it's
+## still short of - until a Titanium and a Sediment extractor are online,
+## when it only fetches Electrum, and Labwork, when it only does Research
+## (Gold aside, while there's no Gold extractor - see AiHarvest).
+## If a rival has an extractor or belt on a deposit cheaper to reach than
+## the project, Infantry go to capture it (see plan_capture()).
 ## Biomass extractors are only built while biomass production is below
 ## BIOMASS_TARGET - and while it's below zero, a Biomass extractor is the
 ## project whatever the phase. Gold extractors are only built while the
@@ -54,17 +50,21 @@ extends RefCounted
 ## it (see _save_for()), so lower aims can't spend it.
 ## A damaged hub is repaired (once a turn) before anything else.
 ##
-## Military:
-##   1. QRF - a third of its army stands by on QRF (armour first).
-##   2. Attack - all ready Infantry set off together, escorted by spare
-##      armour. A raid demolishes the nearest rival's structures (each its own
-##      target) or, now and then or with nothing else left, its hub. In phase 5
-##      each wave is a raid or, at random, a command-point wave: capture
-##      rivals' command points (a raid if there are none to take).
-##   3. Air - half the aircraft that can intercept stand by on Intercept;
+## Military (see AiMilitary):
+##   1. Raids - once our land units at home (idle or on QRF, not Guards)
+##      outnumber the nearest rival's units on QRF, they all go: with twice
+##      the defenders at one of its bases, they demolish that base (hub or
+##      FOB); otherwise its nearest structure - captured if it's near our
+##      belts, else demolished.
+##   2. QRF - only at a base with enemies within THREAT_RANGE: one more unit
+##      than there are enemies. It stands down when they've gone.
+##   3. Escorts - Builders going to repair or link a line take one if free.
+##   4. Air - half the aircraft that can intercept stand by on Intercept;
 ##      Bombers carpet bomb the nearest rival's structures (or its hub); the
 ##      rest fly sorties at enemies on its structures, then those nearest
 ##      its hub.
+## A ground unit whose way to its mission passes one of our other bases (an
+## FOB linked to the hub, or the hub) rebases there first (see send()).
 
 enum Phase { WORKFORCE, CORE, GOLD, NEAR, ELECTRUM, EXPANSION }
 
@@ -74,12 +74,8 @@ const MAX_HARVEST_DISTANCE := 12
 
 const ELECTRUM_HARVEST_DISTANCE := 22
 
-## Extractors are only planned on deposits this close to the hub (Electrum:
-## ELECTRUM_HARVEST_DISTANCE).
-const MAX_EXTRACTOR_DISTANCE := 12
-
-## Phase 3 builds on every deposit this close to the hub (where foundations
-## cost 1 Sediment) before going for Electrum.
+## Phase 3 builds on every deposit this close to the hub or a linked Supply
+## Depot (where foundations cost 1 Sediment) before going for Electrum.
 const NEAR_EXTRACTOR_RADIUS := 5
 
 ## Biomass extractors are only built while biomass production is below this.
@@ -95,12 +91,13 @@ const INFANTRY_PER_ARMOUR := 2
 
 const LAND_PER_AIRCRAFT := 3
 
-## One in this many of the army stands by on QRF.
-const QRF_SHARE := 3
+## A base is under threat while enemy ground units are this close to it
+## (QRF range plus a few tiles, so the QRF is ready when they arrive).
+const THREAT_RANGE := 8
 
-## The chance a raid goes straight for the rival's hub (demolishing it)
-## rather than its structures.
-const HUB_RAID_CHANCE := 0.35
+## An FOB is only built where it would cover at least this many of our
+## extractors, deposits, command points and depots (see AiSites).
+const FOB_MIN_COVER := 3
 
 var player: Player
 
@@ -117,6 +114,7 @@ var budget: AiBudget
 var economy: AiEconomy
 var harvest: AiHarvest
 var military: AiMilitary
+var sites: AiSites
 
 
 func _init(p_player: Player, p_map: HexMap, p_orders: Orders) -> void:
@@ -124,6 +122,7 @@ func _init(p_player: Player, p_map: HexMap, p_orders: Orders) -> void:
 	economy = AiEconomy.new(self)
 	harvest = AiHarvest.new(self)
 	military = AiMilitary.new(self)
+	sites = AiSites.new(self)
 	player = p_player
 	map = p_map
 	orders = p_orders
@@ -134,6 +133,33 @@ func _order(order: Dictionary) -> bool:
 	return orders.submit(player.id, order) == ""
 
 
+## Gives `u` a `kind` mission to `target` - unless its way there passes
+## another of our bases (an FOB linked to the hub, or the hub for a unit
+## based at an FOB): then it rebases to the last such base on the way first,
+## and sets out from there next time. Returns true if either order went
+## through.
+func send(u: Unit, kind: String, target: Vector2i) -> bool:
+	var base: Variant = _base_on_the_way(u, target)
+	if base != null:
+		return _order(Orders.mission(u, RebaseMission.kind_name(), base))
+	return _order(Orders.mission(u, kind, target))
+
+
+## The last of our bases (other than `u`'s own) on its way to `target`, or
+## null.
+func _base_on_the_way(u: Unit, target: Vector2i) -> Variant:
+	if not u.can_take(RebaseMission.kind_name()):
+		return null
+	var bases := player.fobs.get_bases()
+	bases.append(player.hex)
+	var home := u.home_hex()
+	var found: Variant = null
+	for h in map.find_path(home, target, player.id):
+		if h != home and h != target and h in bases:
+			found = h
+	return found
+
+
 ## Plans turn `turn`'s orders. Its dice are seeded from the map seed, the
 ## turn and the colony, like the rest of the game (combat, starvation...),
 ## so the same game always plays out the same way.
@@ -142,6 +168,7 @@ func take_turn(turn: int) -> void:
 	budget.left = player.inventory.duplicate()
 	budget.wants = []
 	budget.needed_first = {}
+	military.escort_requests.clear()
 	# A damaged hub is repaired first (losing it loses the game).
 	if player.get_hub_repair_refusal() == "" and _order(Orders.repair_hub()):
 		budget.spend(Player.HUB_REPAIR_COST)
@@ -159,9 +186,10 @@ func take_turn(turn: int) -> void:
 		military.aim_army()
 		economy.aim_buildings()
 	harvest.plan_harvesting()
-	military.plan_qrf()
-	economy.plan_capture()
 	military.plan_attack_wave()
+	military.plan_qrf()
+	military.plan_escorts()
+	economy.plan_capture()
 	military.plan_air()
 
 

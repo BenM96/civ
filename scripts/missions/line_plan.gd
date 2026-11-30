@@ -206,6 +206,19 @@ func plan_route(player: Player, map: HexMap, from: Vector2i, to: Vector2i) -> Ar
 	return route
 
 
+## Every hub on the map: hex -> true (lines never run through one).
+static func hub_tiles(map: HexMap) -> Dictionary:
+	var hubs := {}
+	for faction in map.players:
+		hubs[map.players[faction].hex] = true
+	return hubs
+
+
+## See _step_cost() (for planners like the AI that search many targets at once).
+static func step_cost(player: Player, map: HexMap, h: Vector2i, layers: Array[Buildable], hubs: Dictionary) -> int:
+	return _step_cost(player, map, h, layers, hubs)
+
+
 ## What entering `h` costs a line whose jobs there are `layers` (see
 ## plan_route()), or -1 if the line can't go there.
 static func _step_cost(player: Player, map: HexMap, h: Vector2i, layers: Array[Buildable], hubs: Dictionary) -> int:

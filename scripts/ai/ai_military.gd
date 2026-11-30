@@ -1,8 +1,9 @@
 class_name AiMilitary
 extends RefCounted
 ## The AI's armed forces (AiController.military): which units it trains,
-## the share it keeps on QRF, its attack waves (raids, demolishing,
-## taking command points) and its aircraft (intercepts, bombing, sorties).
+## QRF where a base is threatened, escorts for Builders, raids (on the
+## nearest rival once our party outnumbers its QRF) and its aircraft
+## (intercepts, bombing, sorties).
 
 ## The controller this belongs to. Held weakly: the controller holds this
 ## part, and two RefCounted objects holding each other would never be freed.
@@ -10,9 +11,11 @@ var ai: AiController:
 	get:
 		return _ai.get_ref()
 var _ai: WeakRef
-## What the last attack wave went for: "raid" or "command_points" ("" before
-## the first).
+## What the last raid went for: "base" or "structure" ("" before the first).
 var last_wave := ""
+## Builders sent this turn to repair or link a line, who'd like an escort
+## (see plan_escorts()). Filled by AiEconomy.aim_extractor().
+var escort_requests: Array[Unit] = []
 
 
 func _init(p_ai: AiController) -> void:
@@ -98,121 +101,187 @@ func _best_counter(choices: Array) -> UnitBlueprint:
 	return best
 
 
-## Keeps a third of the army (at least 1 once there is one) on QRF duty,
-## sending armour before Infantry so Infantry are free to attack.
+## Our bases: the hub, then our FOBs linked to it.
+func _bases() -> Array[Vector2i]:
+	var bases: Array[Vector2i] = [ai.player.hex]
+	bases.append_array(ai.player.fobs.get_bases())
+	return bases
+
+
+## How many enemy ground fighting units (not civilians) are within
+## AiController.THREAT_RANGE of `h`.
+func _threat_at(h: Vector2i) -> int:
+	var count := 0
+	for u in ai.map.get_units_in_world():
+		if u.player != null and u.fights and not u.flies and u.unit_type != Unit.UnitType.CIVILIAN and ai.player.is_enemy(u.player) \
+				and Hex.distance(u.hex, h) <= AiController.THREAT_RANGE:
+			count += 1
+	return count
+
+
+## Where a unit on QRF stands by (its base), or null if it isn't on QRF.
+static func _qrf_base(u: Unit) -> Variant:
+	return (u.mission as QrfMission).base_hex() if u.mission is QrfMission else null
+
+
+## Whether `u` is on QRF and standing by at its base (not out chasing), so
+## it can be taken off duty now.
+static func _standing_by(u: Unit) -> bool:
+	return u.mission is QrfMission and u.state == Unit.State.IN_HUB and u.hex == u.home_hex() and not u.engaged
+
+
+## QRF only where it's needed: a base (the hub or one of our FOBs) with
+## enemy ground units within THREAT_RANGE gets one more unit on QRF than
+## there are enemies (Guards count, at the hub). Idle units based there
+## join; others rebase there first. Bases with no threat stand their QRF
+## down (Guards stay on), and so do bases with more than they need.
 func plan_qrf() -> void:
-	var army := 0
-	var on_qrf := 0
-	for u in ai.player.units:
-		if u.can_take("qrf"):
-			army += 1
-			if u.mission is QrfMission:
-				on_qrf += 1
-	var wanted := maxi(1, army / AiController.QRF_SHARE) if army > 0 else 0
-	if on_qrf >= wanted:
-		return
-	var ready: Array[Unit] = []
-	for u in ai.player.get_units_needing_orders():
-		if u.can_take("qrf"):
-			ready.append(u)
-	ready.sort_custom(func(a: Unit, b: Unit) -> bool:
-		return not a.can_take("demolish") and b.can_take("demolish"))
-	for u in ready:
-		if on_qrf >= wanted:
-			return
-		if ai._order(Orders.mission(u, "qrf", ai.player.hex, Orders.REPEAT_FOREVER)):
-			on_qrf += 1
-
-
-## Every ready Infantry sets off together, and spare armour each escort one
-## of them. Before phase 5 every wave is a raid (_raid()); in phase 5 it's a
-## raid or a command-point wave (_take_command_points()), at random - a
-## command-point wave with nothing to go for raids instead.
-func plan_attack_wave() -> void:
-	var infantry: Array[Unit] = []
-	for u in ai.player.get_units_needing_orders():
-		if u.can_take("demolish"):
-			infantry.append(u)
-	if infantry.is_empty():
-		return
-	var wave: Array[Unit] = []
-	if ai.economy.extractor_phase == AiController.Phase.EXPANSION and ai._rng.randf() < 0.5:
-		wave = _take_command_points(infantry)
-		if not wave.is_empty():
-			last_wave = "command_points"
-	if wave.is_empty():
-		wave = _raid(infantry)
-		if not wave.is_empty():
-			last_wave = "raid"
-	if wave.is_empty():
-		return
-	var escort_index := 0
-	for u in ai.player.get_units_needing_orders():
-		if not u.can_take("escort") or u.can_take("demolish"):
-			continue  # Armour only (Infantry are in the wave).
-		var escortee := wave[escort_index % wave.size()]
-		if ai._order(Orders.mission(u, "escort:%d" % escortee.id, ai.player.hex)):
-			escort_index += 1
-
-
-## Raids the nearest rival that has anything to hit. Some waves (one in
-## about 1/HUB_RAID_CHANCE) all go to demolish its hub; otherwise each of
-## `infantry` demolishes one of its structures (nearest to us first), and
-## with none left they demolish the hub. Returns the units sent.
-func _raid(infantry: Array[Unit]) -> Array[Unit]:
-	var taken := ai._targets_in_progress()
-	var wave: Array[Unit] = []
-	var at_hub := ai._rng.randf() < AiController.HUB_RAID_CHANCE
-	for rival in ai._rivals_by_distance():
-		for u in infantry:
-			if u in wave:
-				continue
-			if at_hub and ai._order(Orders.mission(u, "demolish", rival.hex)):
-				wave.append(u)
-				continue
-			var target: Variant = _nearest_structure_of(rival, u, taken)
-			if target != null and ai._order(Orders.mission(u, "demolish", target)):
-				taken[target] = true
-				wave.append(u)
-				continue
-			if ai._order(Orders.mission(u, "demolish", rival.hex)):
-				wave.append(u)
-		if not wave.is_empty():
-			break  # One wave, one rival.
-	return wave
-
-
-## Goes for the control points with `infantry`: each to capture a rival's
-## command point (nearest to us first, one each). Infantry left over escort
-## the others. Returns the units sent (empty if there was nothing to take).
-func _take_command_points(infantry: Array[Unit]) -> Array[Unit]:
-	var taken := ai._targets_in_progress()
-	var captures: Array[Vector2i] = []
-	for h in ai.map.control_points:
-		if taken.has(h):
+	for base in _bases():
+		var threat := _threat_at(base)
+		var wanted := threat + 1 if threat > 0 else 0
+		var on_duty: Array[Unit] = []
+		var heading := 0
+		for u in ai.player.units:
+			if _qrf_base(u) == base:
+				on_duty.append(u)
+			elif u.mission is RebaseMission and u.mission.target == base:
+				heading += 1
+		var have := on_duty.size() + heading
+		if have > wanted:
+			for u in on_duty:
+				if have <= wanted:
+					break
+				if not u is GuardUnit and _standing_by(u) and ai._order(Orders.cancel_mission(u)):
+					have -= 1
 			continue
-		var tile := ai.map.get_tile(h)
-		if tile.structure == Structure.Type.COMMAND_POINT and not ai.map.are_allied(tile.structure_owner, ai.player.id):
-			captures.append(h)
-	var by_distance := func(a: Vector2i, b: Vector2i) -> bool:
-		return Hex.distance(ai.player.hex, a) < Hex.distance(ai.player.hex, b)
-	captures.sort_custom(by_distance)
-	var wave: Array[Unit] = []
-	for u in infantry:
-		for h in captures:
-			if not taken.has(h) and ai._order(Orders.mission(u, "capture", h)):
-				taken[h] = true
-				wave.append(u)
+		for u in ai.player.get_units_needing_orders():
+			if have >= wanted:
 				break
-	if wave.is_empty():
-		return wave
-	var i := 0
-	for u in infantry:
-		if u in wave:
+			if not u.can_take("qrf") or u is GuardUnit:
+				continue
+			if u.home_hex() == base:
+				if ai._order(Orders.mission(u, "qrf", base, Orders.REPEAT_FOREVER)):
+					have += 1
+			elif u.can_take("rebase") and ai._order(Orders.mission(u, "rebase", base)):
+				have += 1
+
+
+## Sends an escort with each Builder in escort_requests (going to repair or
+## link a line): an idle ground fighting unit based at the hub, if any.
+func plan_escorts() -> void:
+	for builder in escort_requests:
+		for u in ai.player.get_units_needing_orders():
+			if u.can_take("escort") and not u.flies and u.home_hex() == ai.player.hex \
+					and ai._order(Orders.mission(u, "escort:%d" % builder.id, ai.player.hex)):
+				break
+	escort_requests.clear()
+
+
+## Our land fighting units at home - idle, or standing by on QRF - that
+## could join a raid (not Guards, which only defend).
+func _raid_party() -> Array[Unit]:
+	var party: Array[Unit] = []
+	for u in ai.player.units:
+		if u is GuardUnit or u.flies or u.unit_type == Unit.UnitType.CIVILIAN or u.battle_group_id != 0:
 			continue
-		if ai._order(Orders.mission(u, "escort:%d" % wave[i % wave.size()].id, ai.player.hex)):
+		if u.needs_orders() or _standing_by(u):
+			party.append(u)
+	return party
+
+
+## How many of `rival`'s units are on QRF duty (at `base`, or anywhere if
+## it's null). Guards count.
+static func _defenders(rival: Player, base: Variant = null) -> int:
+	var count := 0
+	for u in rival.units:
+		if u.mission is QrfMission and (base == null or _qrf_base(u) == base):
+			count += 1
+	return count
+
+
+## A raid on the nearest rival, once our party at home (see _raid_party())
+## outnumbers its units on QRF duty. Everyone goes, off QRF if need be,
+## after one target (see _pick_raid_target()): the Infantry do the work and
+## armour escorts them. They come home afterwards like any mission.
+func plan_attack_wave() -> void:
+	var rival := ai._nearest_rival()
+	if rival == null:
+		return
+	var party := _raid_party()
+	var infantry := party.filter(func(u: Unit) -> bool: return u.can_take("demolish"))
+	if infantry.is_empty() or party.size() <= _defenders(rival):
+		return
+	var target := _pick_raid_target(rival, party.size(), infantry[0])
+	if target.is_empty():
+		return
+	var sent: Array[Unit] = []
+	for u: Unit in infantry:
+		if _standing_by(u) and not ai._order(Orders.cancel_mission(u)):
+			continue
+		if ai.send(u, target["kind"], target["hex"]) and u.mission and u.mission.get_kind() == target["kind"]:
+			sent.append(u)
+	if sent.is_empty():
+		return
+	last_wave = target["what"]
+	var i := 0
+	for u in party:
+		if u in infantry or not u.can_take("escort"):
+			continue
+		if _standing_by(u) and not ai._order(Orders.cancel_mission(u)):
+			continue
+		if ai._order(Orders.mission(u, "escort:%d" % sent[i % sent.size()].id, ai.player.hex)):
 			i += 1
-	return wave
+
+
+## What a raid of `strength` units goes for, checked as an order for
+## `infantry` (one of them): {"hex", "kind" ("demolish" or "capture"),
+## "what" ("base" or "structure")}, or {} if nothing.
+##   - With at least twice the defenders on QRF at one of the rival's bases
+##     (its hub or an FOB), the nearest such base: demolish it.
+##   - Otherwise its nearest structure (not an FOB): captured if it's within
+##     QrfMission.RANGE of our belt network (our Builders can link it up),
+##     else demolished. One that can only be captured (a Supply Depot) is
+##     skipped if it's far from our belts.
+func _pick_raid_target(rival: Player, strength: int, infantry: Unit) -> Dictionary:
+	var by_distance := func(a: Vector2i, b: Vector2i) -> bool:
+		var da := Hex.distance(ai.player.hex, a)
+		var db := Hex.distance(ai.player.hex, b)
+		return da < db or (da == db and Hex.less(a, b))
+	var bases: Array[Vector2i] = [rival.hex]
+	var structures: Array[Vector2i] = []
+	for h in ai.map.tiles:
+		var tile: HexTile = ai.map.tiles[h]
+		if tile.structure_owner != rival.id or tile.structure == Structure.Type.NONE:
+			continue
+		if tile.structure == Structure.Type.FOB:
+			bases.append(h)
+		else:
+			structures.append(h)
+	bases.sort_custom(by_distance)
+	for base in bases:
+		if strength >= 2 * _defenders(rival, base) and _valid_order(infantry, "demolish", base):
+			return {"hex": base, "kind": "demolish", "what": "base"}
+	structures.sort_custom(by_distance)
+	var network := ai.player.get_network_tiles()
+	for h in structures:
+		var near := network.any(func(n: Vector2i) -> bool: return Hex.distance(n, h) <= QrfMission.RANGE)
+		var buildable := Structure.get_buildable(ai.map.get_tile(h).structure)
+		var kind := "capture" if near and buildable.can_be_captured else "demolish"
+		if kind == "demolish" and not buildable.can_be_demolished:
+			continue
+		if _valid_order(infantry, kind, h):
+			return {"hex": h, "kind": kind, "what": "structure"}
+	return {}
+
+
+## Whether `u` could take a `kind` mission to `h` (ignoring that it may be
+## on QRF right now).
+func _valid_order(u: Unit, kind: String, h: Vector2i) -> bool:
+	var m := MissionRegistry.create(ai.player, kind, h)
+	if m == null:
+		return false
+	m.unit = u
+	return m.get_invalid_reason(u) == ""
 
 
 ## `rival`'s structure nearest our hub that `u` could demolish (or, with

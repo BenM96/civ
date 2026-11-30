@@ -436,27 +436,44 @@ The computer colonies (`scripts/ai/ai_controller.gd`) build up in phases,
 each ending at a milestone, and drop back a phase if they lose what got them
 there: first a Miner (if they've lost theirs) and Builders up to their
 limit, then a Titanium and a Sediment extractor, then a Gold one, then one
-on every deposit within 5 tiles (local production first, as foundations
-further out are dear), then an Electrum one - started only once they can
-pay for the whole line, the Miner fetching Electrum by hand until then -
-then any deposit nearest first. If a rival holds a deposit nearer than the
-one they'd build on next, they send Infantry to capture it and then connect
-it. In that last phase they research Command Points first and
-build a command point on every control point they can reach (and relink
-ones they've captured) before going back to extractors. All their
-Builders work on one job at a time and the Miner fetches what it's short
-of - and once that's covered, Electrum (from the 5-tile phase on).
-They only build Biomass extractors while biomass production is below +3,
-and Gold extractors only while they hold less than twice what their next
-military unit costs in Gold. Alongside, they
-train an army to use up their biomass, build what hub buildings they can and research what they can
-afford. A third of their army stays home on QRF; the
-rest attack together, with armour as escorts: Infantry raid the nearest
-rival, demolishing its structures - and sometimes its hub (always once
-nothing else is left). They repair their own hub whenever it's damaged.
-In the last phase each wave picks at
-random between a raid and going for command points - capturing rivals'
-command points (or a raid when there are none to take).
+on every deposit within 5 tiles of their hub or a Supply Depot (where
+foundations and belts cost 1), then an Electrum one - started only once
+they can pay for the whole line, the Miner fetching Electrum by hand until
+then - then any deposit. Within a phase they go for the objective that's
+**cheapest to build** (by what its line would cost, not by distance), with
+no range limit; once they have the Command Points tech, control points
+compete too. If a **Supply Depot** on the way would make it cheaper overall,
+they build the depot first. Before any of that comes, most urgent first:
+food while they're starving, **relinking** their own cut-off extractors,
+command points, depots and FOBs, **linking** structures they captured (they
+give up if it's taken back or destroyed first), and an **FOB** wherever one
+of their extractors is out of QRF range and an FOB could cover at least 3
+of their extractors, deposits, command points and depots. Builders going to
+relink or link a line take an escort if one is free. If a rival holds a
+deposit cheaper to reach than their project, they send Infantry to capture
+it. All their Builders work on one job at a time.
+
+The Miner fetches what they're short of - until a Titanium and a Sediment
+extractor are online, after which it only fetches Electrum, and once they
+have Labwork it only does Research. Either way, while they have no Gold
+extractor it fetches Gold when they're short. They only build Biomass
+extractors while biomass production is below +3, and Gold extractors only
+while they hold less than twice what their next military unit costs in
+Gold. Alongside, they train an army to use up their biomass, build what hub
+buildings they can and research what they can afford. They repair their own
+hub whenever it's damaged.
+
+**QRF** only where it's needed: a base (their hub or an FOB) with enemy
+ground units within 8 tiles gets one more unit on QRF than there are
+enemies (Guards count at the hub), and stands them down once the enemies
+have gone. **Raids**: once their land units at home (idle or on QRF, not
+Guards) outnumber the nearest rival's units on QRF, all of them go
+together, armour escorting the Infantry. With at least twice the defenders
+at one of the rival's bases, they demolish that base (its hub or an FOB);
+otherwise they go for its nearest structure - capturing it if it's within
+5 tiles of their own belts (and then linking it), demolishing it if not.
+Then they come home. A unit whose way to a mission passes one of their
+other bases (an FOB, or the hub) rebases there first.
 Half their aircraft (that can intercept) stand by on Intercept; Bombers carpet bomb the nearest rival's structures (or its hub); the rest fly sorties at enemy units.
 
 ### Combat
