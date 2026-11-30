@@ -13,6 +13,7 @@ enum Type {
 	CONVEYOR,   ## See conveyor_buildable.gd
 	COMMAND_POINT,  ## See command_point_buildable.gd
 	FOB,  ## See fob_buildable.gd
+	SUPPLY_DEPOT,  ## See supply_depot_buildable.gd
 }
 
 ## Every structure kind that can stand on a tile: the buildables that place

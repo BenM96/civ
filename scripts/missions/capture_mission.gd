@@ -1,6 +1,7 @@
 class_name CaptureMission
 extends Mission
-## Travel to another colony's structure (extractor or conveyor belt), spend
+## Travel to another colony's structure (extractor, conveyor belt, command
+## point or Supply Depot), spend
 ## CAPTURE_TURNS turns on it, and it becomes ours. Supply networks update by
 ## themselves: a captured extractor feeds our hub if our belts reach it, and
 ## stops feeding theirs. Foundations and bridges belong to nobody, and hubs can't
@@ -29,7 +30,7 @@ static func create(_player: Player, _kind: String, p_target: Vector2i) -> Missio
 
 static func menu_choices(_player: Player, _unit: Unit) -> Array:
 	return [["capture", "Capture",
-		"Take over another colony's extractor, conveyor belt or command point. Takes %d turns on the spot." % CAPTURE_TURNS, true]]
+		"Take over another colony's extractor, conveyor belt, command point or Supply Depot. Takes %d turns on the spot." % CAPTURE_TURNS, true]]
 
 
 static func needs_target(_player: Player, _kind: String) -> bool:

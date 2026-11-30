@@ -866,6 +866,11 @@ func is_supply_connected(h: Vector2i) -> bool:
 	return network.is_supply_connected(h)
 
 
+## See SupplyNetwork.get_build_distance().
+func get_build_distance(h: Vector2i) -> int:
+	return network.get_build_distance(h)
+
+
 ## See SupplyNetwork.count_linked_command_points().
 func count_linked_command_points() -> int:
 	return network.count_linked_command_points()

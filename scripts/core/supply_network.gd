@@ -9,6 +9,9 @@ var player: Player
 var _network: Dictionary = {}
 ## Extractor hexes that were producing last time the network was checked.
 var _producing: Dictionary = {}
+## Our Supply Depots linked to the hub (see get_build_distance()), as of
+## the last update_network().
+var _depots: Array[Vector2i] = []
 
 
 func _init(p_player: Player) -> void:
@@ -16,7 +19,7 @@ func _init(p_player: Player) -> void:
 
 
 ## Tiles linked to the hub by belts: the hub, and the belts, extractors,
-## FOBs and command points on its network (see update_network()).
+## FOBs, command points and Supply Depots on its network (see update_network()).
 func get_network_tiles() -> Array[Vector2i]:
 	var result: Array[Vector2i] = []
 	for h: Vector2i in _network:
@@ -47,6 +50,10 @@ func update_network() -> void:
 		if not network.has(h):
 			player.map.mark_dirty(h)
 	_network = network
+	_depots.clear()
+	for h: Vector2i in network:
+		if player.map.get_tile(h).structure == Structure.Type.SUPPLY_DEPOT:
+			_depots.append(h)
 
 	var producing := {}
 	for h in get_producing_extractors():
@@ -72,6 +79,21 @@ func get_network_parent(h: Vector2i) -> Vector2i:
 ## Whether `h` is linked to the hub by conveyor belts.
 func is_supply_connected(h: Vector2i) -> bool:
 	return _network.has(h)
+
+
+## The distance foundations and belts at `h` are priced by (see
+## FoundationBuildable.sediment_at()): to the nearest of the hub and our
+## Supply Depots linked to it - each depot is a new start point.
+func get_build_distance(h: Vector2i) -> int:
+	var best := Hex.distance(h, player.hex)
+	for depot in _depots:
+		best = mini(best, Hex.distance(h, depot))
+	return best
+
+
+## Our Supply Depots linked to the hub.
+func get_linked_depots() -> Array[Vector2i]:
+	return _depots.duplicate()
 
 
 ## How many of the map's control points have one of our command points on

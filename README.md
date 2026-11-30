@@ -80,7 +80,7 @@ Every map has one **control point** per colony, 5 to 10 tiles from its hub
 To win you need a **Command Point** on all of them - yours and every
 rival's.
 
-- Once you've researched **Command Doctrine** (see Research), a Builder
+- Once you've researched **Command Points** (tier 3 - see Research), a Builder
   builds one with **Build Command Point** in Mission Briefing: pick
   a control point and, like an extractor, it lays foundations and conveyor
   belts from the hub out to it, then builds the command point on the end.
@@ -90,14 +90,14 @@ rival's.
   a belt on the way stops it counting until the link is restored.
 - Infantry can **capture** another colony's command point (it then needs
   your belts to count) or **demolish** it, freeing the control point.
-- Nobody can walk through another colony's command point, FOB or hub
+- Nobody can walk through another colony's command point, FOB, Supply Depot or hub
   (allies' included): units route round them. They can stop on a command
   point to capture or demolish it, but never on another colony's hub or FOB -
   those are demolished from a tile next to them.
 
 ### Forward Operating Bases (FOBs)
 
-Once you've researched **Forward Bases** (tier 2), a Builder can build an
+Once you've researched **Forward Bases** (tier 3), a Builder can build an
 **FOB** - a small fort - on one of your conveyor belts (not on a deposit,
 control point or hub; ordering one lays the belt line out to it, like an
 extractor). Each one costs 10 Sediment + 20 Titanium.
@@ -177,8 +177,8 @@ shows it by the Biomass icon, e.g. "+2/turn".
 |---|---|
 | Biomass | Feeding your units (production per turn, not stored - see above) |
 | Gold | Training units (rising with each military unit), command points |
-| Titanium | Training units, conveyor belts, extractors, bridges, hub buildings, command points |
-| Sediment | Foundations, extractors, bridges, hub buildings, command points |
+| Titanium | Training units, conveyor belts, extractors, bridges, hub buildings, command points, Supply Depots |
+| Sediment | Foundations, extractors, bridges, hub buildings, command points, Supply Depots |
 | Electrum | Research, specialist units, aircraft |
 
 Every hub has at least one deposit of each resource within 4 tiles (but none
@@ -374,8 +374,8 @@ same. Your work is split between two civilians:
 - The **Miner** harvests deposits. You start with one and can never have
   more. If it dies, a new one costs no resources (only its biomass), so you
   can never be left with no way to gather anything.
-- **Builders** build foundations, bridges, conveyor belts, extractors and
-  command points, paying from your stockpile. You start with none and may
+- **Builders** build foundations, bridges, conveyor belts, extractors,
+  command points, FOBs and Supply Depots, paying from your stockpile. You start with none and may
   have 1 (raised by the Workforce techs); each costs 1 Gold + 1 Titanium.
 
 Give the Miner a repeating harvest order (see Missions) and it gathers on
@@ -441,7 +441,7 @@ further out are dear), then an Electrum one - started only once they can
 pay for the whole line, the Miner fetching Electrum by hand until then -
 then any deposit nearest first. If a rival holds a deposit nearer than the
 one they'd build on next, they send Infantry to capture it and then connect
-it. In that last phase they research Command Doctrine first and
+it. In that last phase they research Command Points first and
 build a command point on every control point they can reach (and relink
 ones they've captured) before going back to extractors. All their
 Builders work on one job at a time and the Miner fetches what it's short
@@ -551,10 +551,10 @@ them. A bridge order goes to just the Builder you picked.
 | Move | Infantry, armour | Walk to a tile, then come home |
 | Harvest | Miner | Bring back 1 resource from a deposit |
 | Research | Miner (needs Labwork) | Stay in the hub (Break Room) working in the lab: +0.1 Electrum a turn, with no time limit, until you drag it out. It can't harvest meanwhile |
-| Build | Builder | Foundation, bridge, conveyor belt, extractor, command point or FOB |
+| Build | Builder | Foundation, bridge, conveyor belt, extractor, command point, FOB or Supply Depot |
 | Repair FOB | Builder | Take 5 Titanium + 5 Sediment to one of your damaged FOBs and restore 1 of its 5 health (1 turn on the spot) |
 | Escort | Infantry, armour | Follow a unit from the hub wherever it goes, fighting beside it, and come home with it (not aircraft) |
-| Capture | Infantry | Take over an enemy extractor, conveyor belt or command point (3 turns on the spot) |
+| Capture | Infantry | Take over an enemy extractor, conveyor belt, command point or Supply Depot (3 turns on the spot) |
 | Demolish | Infantry | Tear down foundations, bridges, belts, extractors or command points (3 turns on the spot), or knock 1 health off an enemy hub or FOB from next to it (see Hub health) |
 | QRF | Infantry, armour | Stand by at its base - the Quick Reaction Force room, or inside its FOB - and defend your extractors, belts and hub (see below) |
 | Regroup | Infantry, armour | Gather the whole ground army at home (units out finish their mission first; QRF units keep their job) and stand by like the QRF until every unit is home and healed, then the whole army goes to Mission Briefing (see The central hub's rooms) |
@@ -613,9 +613,10 @@ Harvesting by hand brings back 1 resource per trip (not Biomass - only
 extractors get that). For a steady income:
 
 1. Lay **foundations** from your hub out to a deposit, and on the deposit.
-   Each costs Sediment by its distance from your hub: 1 within 5 tiles, 3
-   within 10, 10 within 20 and 20 beyond - so far-off lines (like the ones
-   to Electrum) are a big investment.
+   Each costs Sediment by its distance from your hub - or from your nearest
+   **Supply Depot** linked to it (see below): 1 within 5 tiles, 3 within 10,
+   10 within 20 and 20 beyond - so far-off lines (like the ones to Electrum)
+   are a big investment unless a depot is near.
 2. Build **conveyor belts** on the foundations, including on the deposit.
    Each costs Titanium in the same distance bands (1, 3, 10 or 20).
 3. Build an **extractor** on top of the belt on the deposit. A Biomass
@@ -629,6 +630,25 @@ own file in `scripts/resources/`.
 
 Belts can only go on foundations (or bridges), and extractors only on belts.
 Ordering a Build Extractor does all three steps for you.
+
+### Supply Depots
+
+Once you've researched **Supply Depots** (tier 2), a Builder can build a
+**Supply Depot** on one of your conveyor belts (not on a deposit, control
+point or hub; ordering one lays the belt line out to it, like an FOB). While
+it's linked to your hub by belts it's a **new start point for prices**: each
+foundation and belt costs by its distance to the nearest of your hub and your
+linked depots, in the same bands (1 within 5 tiles, 3 within 10, ...). So a
+depot 10 tiles out makes the next 5 tiles cost 1 each instead of 10. Belts
+already built keep their price.
+
+- The first costs 10 Titanium + 10 Sediment; each one you already own adds
+  another 10 of each (20 + 20 for the second, 30 + 30 for the third...).
+- Its light is green while it's linked and red while it's cut off - then it
+  doesn't lower any prices until the link is restored.
+- Enemy Infantry can **capture** it (it then works for them, if linked to
+  their hub), but nothing can destroy it: it can't be demolished or bombed.
+  Enemy units can't walk through it, but can stop on it to capture it.
 
 ### Movement
 
@@ -650,7 +670,7 @@ What gives vision:
 - every extractor linked to your hub: its tile and the six around it;
 - every belt linked to your hub: its own tile.
 
-**CCTV** (tier 3) lets every structure see 1 tile further. When an enemy
+**CCTV** (tier 4) lets every structure see 1 tile further. When an enemy
 unit comes into view, an "Enemy sighted" banner tells you where. The
 computer colonies aren't limited by the fog yet.
 

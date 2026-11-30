@@ -10,6 +10,12 @@
 # Removed: too many Builder techs.
 #	techs.append(_workforce(3, "III"))
 
+# --- Workforce III again (was tier 4, id workforce_5): +1 Builder limit ----
+# Removed: tier 4 had one too many once CCTV moved there (to make room in
+# tier 3 for Command Points, which made room in tier 2 for Supply Depots).
+# The file is workforce_5.gd here. Workforce IV (workforce_6) is now shown
+# as Workforce III.
+
 # --- Per-unit Weapons techs (were tiers 5-7): one unit +1 damage to everything
 # Removed: replaced by Infantry, Armour and Air Weapons (whole unit type, T5).
 # They used Tech.damage_bonus_unit, which no longer exists; to bring one back,

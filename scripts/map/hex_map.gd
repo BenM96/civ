@@ -25,7 +25,7 @@ signal structure_lost(h: Vector2i, type: Structure.Type, owner_faction: int, by_
 var tiles: Dictionary = {}
 
 var _astar := AStar2D.new()
-## Command point and FOB hex -> owner faction (other colonies route round
+## Command point, FOB and Supply Depot hex -> owner faction (other colonies route round
 ## them, and round each other's hubs - see find_path()).
 var _blocking_structures: Dictionary = {}
 var _point_ids: Dictionary = {}  # Vector2i -> int
@@ -169,7 +169,7 @@ func set_terrain(h: Vector2i, terrain: Terrain.Type) -> void:
 
 
 ## Places (or clears, with Structure.Type.NONE) a structure on a tile,
-## owned by the faction whose hub built it. Only command points and FOBs affect
+## owned by the faction whose hub built it. Only command points, FOBs and depots affect
 ## movement: other colonies' units can't pass through them (see find_path()).
 ## `by_faction`: who did it, when clearing (demolishing) - defaults to the
 ## new owner (building or capturing). See structure_lost.

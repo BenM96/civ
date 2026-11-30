@@ -186,6 +186,10 @@ func _structure_info(tile: HexTile) -> String:
 		if connected:
 			return text + " on a control point - linked to the hub, counts towards victory"
 		return text + " on a control point - NOT linked to the hub, doesn't count towards victory"
+	if tile.structure == Structure.Type.SUPPLY_DEPOT:
+		if connected:
+			return text + " - linked to the hub: foundations and belts near it cost as if next to the hub"
+		return text + " - NOT linked to the hub, so it doesn't make building near it cheaper"
 	text += " - connected to the hub" if connected else " - not connected to the hub"
 	if tile.structure == Structure.Type.FOB and owner_player:
 		text += "\nHealth %d/%d" % [owner_player.fobs.get_health(tile.coord), FobBuildable.MAX_HEALTH]

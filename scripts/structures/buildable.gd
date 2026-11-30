@@ -43,6 +43,9 @@ var blocks_movement := false
 var max_health := 0
 ## Whether another colony's Infantry can capture it (see CaptureMission).
 var can_be_captured := false
+## Whether it can be demolished or bombed (see DemolitionBuildable). A
+## Supply Depot can only be captured.
+var can_be_demolished := true
 ## Ids of buildables that must be on the same tile first, e.g. a conveyor
 ## needs a "foundation". Builders build them automatically.
 var requires: Array[String] = []

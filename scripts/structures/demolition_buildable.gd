@@ -10,6 +10,8 @@ extends Buildable
 ## demolition knocks 1 off its health (see Hub.damage()), and at 0 the
 ## colony is knocked out. So can an enemy FOB, the same way: it has
 ## FobBuildable.MAX_HEALTH (5), and at 0 it's flattened (see Player.fobs.damage()).
+## A Supply Depot can't be demolished at all (Buildable.can_be_demolished),
+## nor anything under it - only captured.
 ## Used by DemolishMission and CarpetBombMission; Infantry do this, not
 ## Builders.
 
@@ -57,6 +59,9 @@ func get_invalid_reason(map: HexMap, h: Vector2i) -> String:
 	var tile := map.get_tile(h)
 	if tile == null or not is_man_made(tile):
 		return "nothing man-made to demolish"
+	var buildable := Structure.get_buildable(tile.structure)
+	if buildable and not buildable.can_be_demolished:
+		return "%ss can't be destroyed (capture it instead)" % buildable.display_name
 	return ""
 
 

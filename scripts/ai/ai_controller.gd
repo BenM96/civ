@@ -22,7 +22,7 @@ extends RefCounted
 ##                  foundations are far out, so dear); until then the Miner
 ##                  fetches Electrum by hand.
 ##   5. Expansion - an extractor on any deposit within MAX_EXTRACTOR_DISTANCE.
-##      Once Command Doctrine is researched, the Builders build a command
+##      Once the Command Points tech is researched, the Builders build a command
 ##      point on every control point they can reach first (nearest first,
 ##      including ones we captured that aren't linked to the hub yet), and
 ##      only then go back to extractors. The army's attack waves pick at random

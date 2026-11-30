@@ -2,10 +2,10 @@ class_name FoundationBuildable
 extends Buildable
 ## Lays a Foundation: prepared ground that is cheap to move across (like a
 ## road) and that conveyor belts and extractors must be built on. It costs
-## Sediment, more the further it is from the colony's hub (see
-## SEDIMENT_BY_DISTANCE).
+## Sediment, more the further it is from the colony's hub or nearest linked
+## Supply Depot (see SEDIMENT_BY_DISTANCE and Player.get_build_distance()).
 
-## [furthest distance from the hub, Sediment] bands, nearest first; anything
+## [furthest distance from the hub (or a linked Supply Depot), Sediment] bands, nearest first; anything
 ## beyond the last band costs FAR_SEDIMENT.
 const SEDIMENT_BY_DISTANCE := [[5, 1], [10, 3], [20, 10]]
 const FAR_SEDIMENT := 20
@@ -28,11 +28,11 @@ static func sediment_at(distance: int) -> int:
 
 
 func get_cost_at(player: Player, h: Vector2i) -> Dictionary:
-	return {ResourceDeposit.Type.SEDIMENT: sediment_at(Hex.distance(h, player.hex))}
+	return {ResourceDeposit.Type.SEDIMENT: sediment_at(player.get_build_distance(h))}
 
 
 func get_cost_text() -> String:
-	return "1-20 Sediment, more the further from the hub"
+	return "1-20 Sediment, more the further from the hub or a Supply Depot"
 
 
 func get_invalid_reason(map: HexMap, h: Vector2i) -> String:

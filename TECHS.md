@@ -25,15 +25,15 @@ Techs are researched with Electrum from **Research (R)**. Each game deals every 
 | **Labwork** | Your Miner can do Research in the hub: +0.1 Electrum a turn while it's on it. | - |
 | **Workforce II** | +1 Builder limit. | - |
 | **Assault Infantry** | Lets you train Assault Infantry. | Barracks (tier 1) |
-| **Command Doctrine** | Lets Builders build Command Points. | - |
 | **Garage** | Lets you build a Garage. | - |
+| **Supply Depots** | Lets Builders build Supply Depots. | - |
 
 ## Tier 3 (5-6 Electrum)
 
 | Tech | What it does | Also needs |
 |---|---|---|
-| **CCTV** | Your hub, FOBs, extractors and belts see 1 tile further through the fog of war. | - |
 | **AT Infantry** | Lets you train AT Infantry. | Barracks (tier 1) |
+| **Command Points** | Lets Builders build Command Points. | - |
 | **Forward Bases** | Lets Builders build FOBs. | - |
 | **Hangar** | Lets you build a Hangar. | - |
 | **Tank** | Lets you train Tank. | Garage (tier 2) |
@@ -43,9 +43,9 @@ Techs are researched with Electrum from **Research (R)**. Each game deals every 
 
 | Tech | What it does | Also needs |
 |---|---|---|
+| **CCTV** | Your hub, FOBs, extractors and belts see 1 tile further through the fog of war. | - |
 | **Field Medicine** | Each FOB heals one injured infantry unit on QRF duty inside it 1 HP a turn. | Forward Bases (tier 3) |
 | **Rapid Recovery** | Lets you build the Regen Lab, Surgical Ward, Machine Shop and Repair Bay. | - |
-| **Workforce III** | +1 Builder limit. | - |
 | **Anti-Aircraft Gun** | Lets you train Anti-Aircraft Gun. | Garage (tier 2) |
 | **Fighter** | Lets you train Fighter. | Hangar (tier 3) |
 | **Stinger Infantry** | Lets you train Stinger Infantry. | Barracks (tier 1) |
@@ -70,4 +70,4 @@ Techs are researched with Electrum from **Research (R)**. Each game deals every 
 | **Flight Crews** | Lets you build a Flight Crew Quarters. | Hangar (tier 3) |
 | **Hydroponics II** | +1 Greenhouse limit. | Hydroponics I (tier 1) |
 | **Initiative III** | +1 initiative (whoever has the most fires first in battle). | Initiative II (tier 2) |
-| **Workforce IV** | +1 Builder limit. | - |
+| **Workforce III** | +1 Builder limit. | - |

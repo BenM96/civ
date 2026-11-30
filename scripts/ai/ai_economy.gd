@@ -343,7 +343,7 @@ func aim_research(ask_miner: bool) -> void:
 
 ## How much we want `tech` (lower first): more Builders and food, then the
 ## basic buildings, then units, then Weapons for unit types we have, the rest,
-## and Command Doctrine last - except in phase 5, where it comes first (we
+## and the Command Points tech last - except in phase 5, where it comes first (we
 ## build command points then).
 func _research_rank(tech: Tech) -> int:
 	if tech.builder_limit_bonus > 0:

@@ -3,7 +3,8 @@ extends Buildable
 ## One tile of conveyor belt. A continuous line of belts from an extractor to
 ## the hub carries the extractor's output home every turn. Must be built on a
 ## foundation (or a bridge). Extractors are built on top of a belt. Costs
-## Titanium, more the further from the hub (see get_cost_at()).
+## Titanium, more the further from the hub or nearest linked Supply Depot
+## (see get_cost_at()).
 
 
 func _init() -> void:
@@ -18,17 +19,18 @@ func _init() -> void:
 	line_of = "conveyor"
 
 
-## Titanium for a belt: more the further from the hub, in the same bands as
+## Titanium for a belt: more the further from the hub (or the nearest Supply
+## Depot linked to it - see Player.get_build_distance()), in the same bands as
 ## foundations' Sediment (see FoundationBuildable.SEDIMENT_BY_DISTANCE) -
 ## so far-off lines are a big investment.
 func get_cost_at(player: Player, h: Vector2i) -> Dictionary:
 	if player == null:
 		return cost
-	return {ResourceDeposit.Type.TITANIUM: FoundationBuildable.sediment_at(Hex.distance(h, player.hex))}
+	return {ResourceDeposit.Type.TITANIUM: FoundationBuildable.sediment_at(player.get_build_distance(h))}
 
 
 func get_cost_text() -> String:
-	return "1-20 Titanium, more the further from the hub"
+	return "1-20 Titanium, more the further from the hub or a Supply Depot"
 
 
 func get_invalid_reason(map: HexMap, h: Vector2i) -> String:

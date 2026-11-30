@@ -24,7 +24,7 @@ static func create(_player: Player, _kind: String, p_target: Vector2i) -> Missio
 
 static func menu_choices(_player: Player, _unit: Unit) -> Array:
 	return [["demolish", "Demolish",
-		"Tear down foundations, bridges, extractors, conveyors or command points on a tile, leaving rubble - or, from next to an enemy hub or FOB, knock 1 off its health (at 0 that colony is out, or the FOB destroyed). Takes %d turns on the spot." % DemolitionBuildable.new().build_turns, true]]
+		"Tear down foundations, bridges, extractors, conveyors or command points on a tile, leaving rubble - or, from next to an enemy hub or FOB, knock 1 off its health (at 0 that colony is out, or the FOB destroyed). Supply Depots can't be demolished, only captured. Takes %d turns on the spot." % DemolitionBuildable.new().build_turns, true]]
 
 
 static func needs_target(_player: Player, _kind: String) -> bool:

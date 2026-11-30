@@ -1,6 +1,6 @@
 extends Tech
 ## FLEXIBLE: can be moved to another tier or used as filler without asking.
-## +1 Builder limit (Workforce III). Its id keeps the tier it was first in (saves use it).
+## +1 Builder limit (Workforce III). Removed: tier 4 had one too many when CCTV moved there.
 
 
 func _init() -> void:

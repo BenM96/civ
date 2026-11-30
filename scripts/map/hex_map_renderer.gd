@@ -196,6 +196,8 @@ func _draw_features(hexes: Array[Vector2i]) -> void:
 			Structure.get_buildable(Structure.Type.EXTRACTOR).draw(_canvas, map, h)
 		elif map.tiles[h].structure == Structure.Type.FOB:
 			Structure.get_buildable(Structure.Type.FOB).draw(_canvas, map, h)
+		elif map.tiles[h].structure == Structure.Type.SUPPLY_DEPOT:
+			Structure.get_buildable(Structure.Type.SUPPLY_DEPOT).draw(_canvas, map, h)
 	for h in hexes:
 		if not map.tiles[h].control_point:
 			continue

@@ -35,7 +35,7 @@ static func rooms() -> Array[GDScript]:
 ## Structure.Type stand on a tile as a structure).
 static func buildables() -> Array[GDScript]:
 	return [FoundationBuildable, BridgeBuildable, ExtractorBuildable, ConveyorBuildable,
-		CommandPointBuildable, FobBuildable]
+		CommandPointBuildable, FobBuildable, SupplyDepotBuildable]
 
 
 ## Resources (each a ResourceType script). Deposits are placed in this

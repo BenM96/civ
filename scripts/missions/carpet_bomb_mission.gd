@@ -30,7 +30,7 @@ static func create(_player: Player, _kind: String, p_target: Vector2i) -> Missio
 
 static func menu_choices(player: Player, unit: Unit) -> Array:
 	return [["carpet_bomb", "Carpet Bomb",
-		"Pick a tile with something man-made on it, or an enemy hub. Before anyone on the ground moves, flies straight there; if it comes through the battle, it flattens everything man-made on the tile (leaving rubble) or knocks 1 off the hub's or FOB's health, then flies home that turn and refits for %d turns." % player.get_refit_turns(unit), true]]
+		"Pick a tile with something man-made on it, or an enemy hub. Before anyone on the ground moves, flies straight there; if it comes through the battle, it flattens everything man-made on the tile (leaving rubble) or knocks 1 off the hub's or FOB's health (Supply Depots can't be bombed), then flies home that turn and refits for %d turns." % player.get_refit_turns(unit), true]]
 
 
 static func needs_target(_player: Player, _kind: String) -> bool:
