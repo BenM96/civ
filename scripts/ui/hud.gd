@@ -62,8 +62,14 @@ signal research_requested(tech_id: String)
 ## Asks to call off research paid for this turn.
 signal cancel_research_requested(tech_id: String)
 signal auto_end_toggled(enabled: bool)
-## TESTING ONLY - remove before release. The "+50 all" button was pressed.
+## TESTING ONLY - remove before release. The menu's "+50 of every
+## resource" button was pressed.
 signal debug_resources_requested
+## The menu's Save game / Load game buttons (see GameMenu).
+signal save_requested
+signal load_requested
+## The menu's tutorial tips button turned tips on or off (see Tutorials).
+signal tips_toggled(on: bool)
 ## The player closed the winner popup with Keep Playing.
 signal popup_closed
 
@@ -118,6 +124,8 @@ var bottom_bar: HudBottomBar
 var popups: HudPopups
 ## The box beside our units when they're clicked on the map (see UnitPopup).
 var unit_popup: UnitPopup
+## The Escape menu (see GameMenu).
+var game_menu: GameMenu
 
 
 func _ready() -> void:
@@ -141,7 +149,7 @@ func _make_panels() -> void:
 
 func _unhandled_key_input(event: InputEvent) -> void:
 	var key := event as InputEventKey
-	if key == null or not key.pressed or key.echo or popups.game_over or popups.popup != null:
+	if key == null or not key.pressed or key.echo or popups.game_over or is_popup_open():
 		return
 	for section in _panels:
 		if not _panels[section].on_bottom_bar:
@@ -282,9 +290,10 @@ func show_colony_destroyed(other: String) -> void:
 	popups.show_colony_destroyed(other)
 
 
-## True while a popup (winner or game over) is covering the screen.
+## True while a popup (winner, game over, a tutorial tip...) or the menu is
+## covering the screen.
 func is_popup_open() -> bool:
-	return popups.is_popup_open()
+	return popups.is_popup_open() or (game_menu != null and game_menu.is_open())
 
 
 ## Replays a battle (see Combat) on a screen of its own and waits for it to
@@ -541,6 +550,9 @@ func _build() -> void:
 
 	unit_popup = UnitPopup.new(self)
 	root.add_child(unit_popup)
+
+	game_menu = GameMenu.new(self)
+	add_child(game_menu)
 
 
 ## e.g. "U: units   F: field   T: training   B: buildings"

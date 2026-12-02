@@ -38,6 +38,10 @@ static func write_file(data: Dictionary, path := FILE) -> Error:
 	return OK
 
 
+static func has_file(path := FILE) -> bool:
+	return FileAccess.file_exists(path)
+
+
 ## The saved game, or {} if there isn't a readable one.
 static func read_file(path := FILE) -> Dictionary:
 	if not FileAccess.file_exists(path):

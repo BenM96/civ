@@ -1,4 +1,4 @@
-# Civ (working title)
+# Extracting Mars
 
 A turn-based colony strategy game on Mars, played on a hex map. You run one
 colony against computer-controlled rivals: gather resources, build a

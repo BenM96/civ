@@ -72,11 +72,6 @@ func _init(p_hud: Hud, shortcuts_text: String) -> void:
 	auto_end.tooltip_text = "Move straight on to the next turn when every unit is already busy at the start of a turn.\nTurns where you give orders are never ended for you."
 	auto_end.toggled.connect(func(on: bool) -> void: hud.auto_end_toggled.emit(on))
 	top_row.add_child(auto_end)
-	# TESTING ONLY - remove before release (with Orders.debug_resources()).
-	var debug_give := UiStyle.make_button("+%d (test)" % Orders.DEBUG_RESOURCE_AMOUNT,
-		func() -> void: hud.debug_resources_requested.emit())
-	debug_give.tooltip_text = "Testing only: give your colony %d of every resource." % Orders.DEBUG_RESOURCE_AMOUNT
-	top_row.add_child(debug_give)
 	end_turn_button = UiStyle.make_button(Hud.END_TURN_TEXT, func() -> void: hud.end_turn_requested.emit())
 	end_turn_button.custom_minimum_size.x = 140
 	top_row.add_child(end_turn_button)

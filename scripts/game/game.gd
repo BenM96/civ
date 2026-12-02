@@ -8,7 +8,8 @@ extends Node2D
 ## resolved lives in TurnManager. Nothing here assumes which colony is the
 ## local one, or how many colonies there are - see local_player.
 ##
-## F5 saves the game, F9 loads it (see SaveGame).
+## F5 saves the game, F9 loads it (see SaveGame); so does the Escape menu
+## (see GameMenu).
 
 ## A saved game to load instead of starting a new one. Set it, then reload
 ## the scene (see load_game()).
@@ -173,6 +174,10 @@ func _ready() -> void:
 	hud.debug_resources_requested.connect(func() -> void:
 		if submit(Orders.debug_resources()) == "":
 			hud.log_event("Testing: added %d of every resource." % Orders.DEBUG_RESOURCE_AMOUNT))
+	hud.save_requested.connect(save_game)
+	hud.load_requested.connect(load_game)
+	hud.game_menu.visibility_changed.connect(func() -> void:
+		turns.paused = hud.game_menu.is_open())  # No turns skipped behind the menu.
 	local_player.inventory_changed.connect(_update_inventory)
 	local_player.network_changed.connect(_update_inventory)
 	# Unit count changes biomass upkeep, so the per-turn figure must refresh.
@@ -589,8 +594,10 @@ func _unhandled_input(event: InputEvent) -> void:
 				targeting.cancel()
 			elif hud.unit_popup.is_open():
 				hud.hide_unit_popup()
-			else:
+			elif hud.get_open_section() != Hud.Section.NONE:
 				hud.hide_hub()
+			else:
+				hud.game_menu.open()
 
 
 # --- Targeting -------------------------------------------------------------

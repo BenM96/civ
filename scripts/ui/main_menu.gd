@@ -1,6 +1,6 @@
 class_name MainMenu
 extends Control
-## The first screen: the title and Single player. Single player opens the
+## The first screen: the title, Single player and Load game. Single player opens the
 ## game setup screen - the map size, and a list of the colonies with each
 ## one's colour and team - and Start game hands that setup to Game (see
 ## GameSetup, Game.pending_setup) and switches to the game scene.
@@ -60,7 +60,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func show_title_screen() -> void:
 	_clear()
-	var title := UiStyle.heading("Civ")
+	var title := UiStyle.heading("Extracting Mars")
 	title.add_theme_font_size_override("font_size", TITLE_SIZE)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_panel.add_child(title)
@@ -71,6 +71,12 @@ func show_title_screen() -> void:
 	var single := UiStyle.make_button("Single player", show_setup_screen)
 	single.custom_minimum_size = Vector2(260, 44)
 	_panel.add_child(single)
+	var load_button := UiStyle.make_button("Load game", load_game)
+	load_button.custom_minimum_size = Vector2(260, 44)
+	load_button.disabled = not SaveGame.has_file()
+	if load_button.disabled:
+		load_button.tooltip_text = "No saved game yet."
+	_panel.add_child(load_button)
 
 
 ## The game setup screen, rebuilt from `setup` after every change.
@@ -147,6 +153,15 @@ func start_game() -> void:
 	if setup.problem() != "":
 		return
 	Game.pending_setup = setup
+	get_tree().change_scene_to_file(GAME_SCENE)
+
+
+## Continues the saved game (see SaveGame), if there is a readable one.
+func load_game() -> void:
+	var data := SaveGame.read_file()
+	if data.is_empty():
+		return
+	Game.pending_load = data
 	get_tree().change_scene_to_file(GAME_SCENE)
 
 
