@@ -177,8 +177,11 @@ func finish_research() -> void:
 		researched.append(tech_id)
 		player.unit_event.emit("Research complete: %s - %s" % [
 			TechList.get_tech(tech_id).display_name, TechList.get_tech(tech_id).get_effect_text()])
+	var done := research_queue.duplicate()
 	research_queue.clear()
 	player.research_changed.emit()
+	for tech_id in done:
+		player.tech_researched.emit(tech_id)
 
 
 ## Whether we have the tech (if any) that unlocks `blueprint`.

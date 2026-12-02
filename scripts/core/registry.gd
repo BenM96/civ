@@ -1,7 +1,7 @@
 class_name Registry
 extends RefCounted
 ## Every list of game content in one place: when you add a unit, building,
-## room, structure, resource or mission, write its file and add its script
+## room, structure, resource, mission or tutorial tip, write its file and add its script
 ## here. Each list is in the order the game shows or uses it (see the
 ## functions that read them: Player._init(), Building.create_all(),
 ## Room.create_all(), Buildable.create_all(), ResourceDeposit, MissionRegistry).
@@ -51,3 +51,22 @@ static func missions() -> Array[GDScript]:
 	return [MoveMission, GuardMission, EscortMission, SortieMission, InterceptMission, CarpetBombMission,
 		QrfMission, RegroupMission, RebaseMission, CaptureMission, HarvestMission, ResearchMission, BuildMission,
 		RepairMission, DemolishMission, BattleGroupMission]
+
+
+## Every tutorial tip (see Tutorials). When several are triggered at once
+## they show in this order.
+static func tutorials() -> Array[GDScript]:
+	return [
+		# The opening, one after another.
+		WelcomeTip, TrainBuilderTip, BuilderTip, ResearchTip,
+		# Unit types, as each is first trained.
+		InfantryTip, ArmourTip, AirTip, BattleGroupsTip,
+		# Specialist units, as each is unlocked.
+		AssaultInfantryTip, AtInfantryTip, StingerInfantryTip,
+		TankTip, TankDestroyerTip, AaGunTip,
+		FighterTip, FighterBomberTip, BomberTip,
+		# Structures, buildings and missions, as each is unlocked.
+		SupplyDepotTip, CommandPointTip, FobTip, LabworkTip,
+		BarracksTip, GarageTip, HangarTip, MedBayTip, RapidRecoveryTip, FlightCrewTip,
+		# Events.
+		FoodTip, EnemySightedTip, BattleTip, HubDamagedTip, HowToWinTip]

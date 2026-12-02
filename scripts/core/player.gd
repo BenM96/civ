@@ -31,6 +31,12 @@ signal buildings_changed
 ## Emitted when research is started, cancelled or finished.
 signal research_changed
 
+## A tech has just been researched (by its id).
+signal tech_researched(tech_id: String)
+
+## A unit has just finished training and joined the colony.
+signal unit_trained(unit: Unit)
+
 ## A newly linked extractor started delivering (lets the game report rivals).
 signal extractor_connected(h: Vector2i, type: ResourceDeposit.Type)
 

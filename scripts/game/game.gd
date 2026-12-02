@@ -56,6 +56,10 @@ var attention: Attention
 var targeting := TargetingController.new(self)
 ## What the player is told happened each turn (see TurnEvents).
 var events := TurnEvents.new(self)
+## The tutorial tips (see Tutorials).
+var tutorials: Tutorials
+## Whether a new game starts with tutorial tips on (from its GameSetup).
+var _tips_on_start := true
 ## Seconds between refreshes of the Next button and the blockers list.
 const BLOCKERS_REFRESH := 0.2
 var _blockers_wait := 0.0
@@ -176,6 +180,20 @@ func _ready() -> void:
 			hud.log_event("Testing: added %d of every resource." % Orders.DEBUG_RESOURCE_AMOUNT))
 	hud.save_requested.connect(save_game)
 	hud.load_requested.connect(load_game)
+	tutorials = Tutorials.new(self)
+	if save.is_empty():
+		tutorials.set_enabled(_tips_on_start)
+	else:
+		tutorials.load_dict(save["tutorials"])
+	hud.tips_toggled.connect(tutorials.set_enabled)
+	local_player.unit_trained.connect(func(unit: Unit) -> void:
+		tutorials.on_event(Tutorials.UNIT_TRAINED, {"unit": unit}))
+	local_player.tech_researched.connect(func(tech_id: String) -> void:
+		tutorials.on_event(Tutorials.TECH_RESEARCHED, {"tech": TechList.get_tech(tech_id)}))
+	local_player.extractor_connected.connect(func(_h: Vector2i, type: ResourceDeposit.Type) -> void:
+		tutorials.on_event(Tutorials.EXTRACTOR_CONNECTED, {"type": type}))
+	local_player.hub_damaged.connect(func(_attacker: Player, health: int) -> void:
+		tutorials.on_event(Tutorials.HUB_DAMAGED, {"health": health}))
 	hud.game_menu.visibility_changed.connect(func() -> void:
 		turns.paused = hud.game_menu.is_open())  # No turns skipped behind the menu.
 	local_player.inventory_changed.connect(_update_inventory)
@@ -194,6 +212,7 @@ func _ready() -> void:
 	events.check_sightings(false)  # Enemies already in view aren't news.
 	if save.is_empty():
 		hud.log_event("Your colony hub has landed on Mars. Open Mission Briefing (bottom bar) to give orders, or Central Hub to see its rooms.")
+		tutorials.on_event(Tutorials.GAME_START)
 	else:
 		hud.log_event("Game loaded (turn %d)." % turns.turn)
 
@@ -220,7 +239,7 @@ func save_game() -> void:
 	if _game_over:
 		hud.log_event("The game is over - nothing to save.")
 		return
-	var data := SaveGame.capture(map, players, turns.turn, turns.win_goal_reached_already)
+	var data := SaveGame.capture(map, players, turns.turn, turns.win_goal_reached_already, tutorials.to_dict())
 	var err := SaveGame.write_file(data)
 	hud.log_event("Game saved (turn %d)." % turns.turn if err == OK else "Couldn't save the game (error %d)." % err)
 
@@ -259,6 +278,7 @@ func _load_world(data: Dictionary) -> int:
 func _new_world() -> void:
 	var setup := pending_setup if pending_setup != null else GameSetup.default_setup()
 	pending_setup = null
+	_tips_on_start = setup.tutorial_tips
 	map.width = MapSize.width(setup.map_size)
 	map.height = MapSize.height(setup.map_size)
 	var generator := MapGenerator.new(map)
@@ -316,6 +336,7 @@ func _setup_turns(start_turn: int) -> void:
 		events.update_fog()
 		events.check_sightings()
 		events.show_notices.call_deferred()  # After any battles start (see there).
+		tutorials.on_event(Tutorials.TURN_STARTED, {"turn": turn})
 		_update_inventory()
 		_refresh_markers())
 	turns.battles_fought.connect(_show_battles)
@@ -336,6 +357,7 @@ func _show_battles(reports: Array[Dictionary]) -> void:
 	if ours.is_empty():
 		_reveal_battle_results()
 		return
+	tutorials.on_event(Tutorials.BATTLE)  # Shown once the replays are over.
 	# Keep the results (health, the dead) off the map until the replays.
 	Unit.hold_battle_results = true
 	turns.showing_battles = true
@@ -509,6 +531,7 @@ func _process(delta: float) -> void:
 		hud.set_next_turn_hint(issue != Attention.Issue.NONE, attention.describe(issue))
 		hud.set_blockers(_skip_blockers(), "Nothing - idle turns are skipped while something's under way." if turns.auto_skip
 			else "Nothing. (Skip idle turns is off, so every turn waits for you.)")
+	tutorials.update()
 	targeting.update_hover(get_global_mouse_position())
 	if hud.unit_popup.is_open():
 		# Keep the unit popup beside its units as the camera and units move.

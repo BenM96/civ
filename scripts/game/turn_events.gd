@@ -89,6 +89,7 @@ func check_sightings(announce := true) -> void:
 		who = "%d enemy units" % newcomers.size()
 		where = "- the nearest %s" % where
 	notify(Notices.Kind.ENEMY_SIGHTED, {"who": who, "where": where}, first.hex)
+	game.tutorials.on_event(Tutorials.ENEMY_SIGHTED)
 	game.hud.log_event("Enemy sighted: %s %s" % [who, where])
 
 

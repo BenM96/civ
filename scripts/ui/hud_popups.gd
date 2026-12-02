@@ -37,6 +37,14 @@ const WARNING_SVG := """<svg xmlns="http://www.w3.org/2000/svg" width="64" heigh
 <rect x="28" y="20" width="8" height="22" rx="2" fill="#fff"/>
 <circle cx="32" cy="50" r="4" fill="#fff"/>
 </svg>"""
+## Tutorial tips (see show_tip()).
+const TIP_COLOR := Color(0.55, 0.85, 1.0)
+## A light bulb, for tutorial tips.
+const TIP_SVG := """<svg xmlns="http://www.w3.org/2000/svg" width="36" height="36">
+<path d="M18 3a11 11 0 0 0-6 20c1.5 1 2 2.5 2 4h8c0-1.5.5-3 2-4a11 11 0 0 0-6-20z" fill="#2a4a5a" stroke="#8cd9ff" stroke-width="2"/>
+<path d="M14 30h8M15 33h6" stroke="#8cd9ff" stroke-width="2" stroke-linecap="round"/>
+<path d="M15 17l3 4 3-4" fill="none" stroke="#fff1b8" stroke-width="1.6"/>
+</svg>"""
 var game_over := false
 ## The popup covering the screen, or null.
 var popup: Control = null
@@ -346,6 +354,86 @@ func show_colony_destroyed(other: String) -> void:
 	tween.parallel().tween_property(panel, "modulate:a", 1.0, 0.2)
 	tween.parallel().tween_property(panel, "scale", Vector2.ONE, 0.5) \
 		.set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
+
+
+## Shows a tutorial tip (see Tutorials): its title, picture (if it has one)
+## and text, with Got it and Turn off tips. `on_closed(turn_off: bool)` is
+## called when it's closed, before `popup_closed`. Blocks the map until then.
+func show_tip(tip: Tutorial, on_closed: Callable) -> void:
+	if game_over:
+		return
+	if popup:
+		_waiting_popups.append(show_tip.bind(tip, on_closed))
+		return
+	var shade := ColorRect.new()
+	shade.set_anchors_preset(Control.PRESET_FULL_RECT)
+	shade.color = Color(0, 0, 0, 0.0)
+	shade.mouse_filter = Control.MOUSE_FILTER_STOP  # Block clicks to the map.
+	hud.add_child(shade)
+	popup = shade
+	var center := CenterContainer.new()
+	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	shade.add_child(center)
+	var panel := PanelContainer.new()
+	var style := UiStyle.box_style(Color(0.08, 0.1, 0.12, 0.98), TIP_COLOR, 2, 10)
+	style.set_content_margin_all(20)
+	panel.add_theme_stylebox_override("panel", style)
+	center.add_child(panel)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 12)
+	panel.add_child(box)
+	var header := HBoxContainer.new()
+	header.add_theme_constant_override("separation", 10)
+	box.add_child(header)
+	var icon := TextureRect.new()
+	icon.texture = UiStyle.svg_texture(TIP_SVG)
+	icon.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
+	header.add_child(icon)
+	var title := Label.new()
+	title.text = tip.title
+	title.add_theme_font_size_override("font_size", 26)
+	title.add_theme_color_override("font_color", TIP_COLOR)
+	header.add_child(title)
+	var picture := tip.make_illustration()
+	if picture:
+		var frame := CenterContainer.new()
+		frame.add_child(picture)
+		box.add_child(frame)
+	var body := Label.new()
+	body.text = tip.message
+	body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	body.custom_minimum_size.x = 520
+	body.add_theme_font_size_override("font_size", 17)
+	box.add_child(body)
+	var buttons := HBoxContainer.new()
+	buttons.add_theme_constant_override("separation", 12)
+	box.add_child(buttons)
+	var close := func(turn_off: bool) -> void:
+		if popup != shade:
+			return  # Already closed.
+		var out := shade.create_tween()
+		out.tween_property(shade, "modulate:a", 0.0, 0.15)
+		out.tween_callback(shade.queue_free)
+		on_closed.call(turn_off)
+		close_popup()
+	var off := UiStyle.make_button("Turn off tips", close.bind(true))
+	off.tooltip_text = "No more tutorial tips this game. (You can turn them back on from the menu - Esc.)"
+	off.modulate = Color(1, 1, 1, 0.7)
+	buttons.add_child(off)
+	var gap := Control.new()
+	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	buttons.add_child(gap)
+	var ok := UiStyle.make_button("Got it", close.bind(false))
+	ok.custom_minimum_size.x = 140
+	buttons.add_child(ok)
+
+	# Fade the shade in and slide the panel up into place.
+	panel.modulate.a = 0.0
+	var fade := shade.create_tween().set_parallel()
+	fade.tween_property(shade, "color:a", 0.45, 0.2)
+	fade.tween_property(panel, "modulate:a", 1.0, 0.25)
+	center.position.y = 30
+	fade.tween_property(center, "position:y", 0.0, 0.3).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 
 
 ## A popup that can be closed was closed: show the next one waiting, or

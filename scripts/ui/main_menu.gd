@@ -127,6 +127,16 @@ func show_setup_screen() -> void:
 	_panel.add_child(add)
 	_panel.add_child(_spacer(4))
 
+	# Tutorial tips.
+	var tips := CheckBox.new()
+	tips.text = "Tutorial tips"
+	tips.button_pressed = setup.tutorial_tips
+	tips.focus_mode = Control.FOCUS_NONE
+	tips.tooltip_text = "Popups that explain things the first time they come up. (You can turn them off in game from the menu - Esc.)"
+	tips.toggled.connect(func(on: bool) -> void: setup.tutorial_tips = on)
+	_panel.add_child(tips)
+	_panel.add_child(_spacer(4))
+
 	# Back / Start.
 	var problem := setup.problem()
 	if problem != "":

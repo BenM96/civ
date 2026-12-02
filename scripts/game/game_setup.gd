@@ -24,6 +24,8 @@ class Entry:
 var map_size := MapSize.DEFAULT
 ## The colonies, the human at this computer first.
 var players: Array[Entry] = []
+## Whether tutorial tips are on (see Tutorials).
+var tutorial_tips := true
 
 
 ## A new game's starting setup: a Large map, you alone on team 1 against

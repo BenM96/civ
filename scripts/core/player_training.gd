@@ -107,4 +107,5 @@ func process_training() -> void:
 		var unit := order.blueprint.create_unit()
 		player.add_unit(unit)
 		player.unit_event.emit("%s has finished training and is ready for orders" % unit.display_name)
+		player.unit_trained.emit(unit)
 	player.training_changed.emit()

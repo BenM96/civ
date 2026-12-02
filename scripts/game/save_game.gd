@@ -13,11 +13,12 @@ extends RefCounted
 
 const FILE := "user://savegame.json"
 ## Bump when the format changes in a way old saves can't be loaded.
-const VERSION := 1
+const VERSION := 2
 
 
 ## The whole game as plain data.
-static func capture(map: HexMap, players: Array[Player], turn: int, win_goal_reached := false) -> Dictionary:
+## `tutorials`: Tutorials.to_dict() (which tips are on and have been seen).
+static func capture(map: HexMap, players: Array[Player], turn: int, win_goal_reached := false, tutorials: Dictionary = {}) -> Dictionary:
 	var player_data := []
 	for player in players:
 		player_data.append(player.to_dict())
@@ -25,6 +26,7 @@ static func capture(map: HexMap, players: Array[Player], turn: int, win_goal_rea
 		"version": VERSION,
 		"turn": turn,
 		"win_goal_reached": win_goal_reached,
+		"tutorials": tutorials,
 		"map": map.to_dict(),
 		"players": player_data,
 	}
