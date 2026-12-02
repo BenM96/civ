@@ -22,8 +22,8 @@ Techs are researched with Electrum from **Research (R)**. Each game deals every 
 | Tech | What it does | Also needs |
 |---|---|---|
 | **Initiative II** | +1 initiative (whoever has the most fires first in battle). | Initiative I (tier 1) |
-| **Labwork** | Your Miner can do Research in the hub: +0.1 Electrum a turn while it's on it. | - |
 | **Workforce II** | +1 Builder limit. | - |
+| **Forward Bases** | Lets Builders build FOBs. | - |
 | **Assault Infantry** | Lets you train Assault Infantry. | Barracks (tier 1) |
 | **Garage** | Lets you build a Garage. | - |
 | **Supply Depots** | Lets Builders build Supply Depots. | - |
@@ -34,8 +34,8 @@ Techs are researched with Electrum from **Research (R)**. Each game deals every 
 |---|---|---|
 | **AT Infantry** | Lets you train AT Infantry. | Barracks (tier 1) |
 | **Command Points** | Lets Builders build Command Points. | - |
-| **Forward Bases** | Lets Builders build FOBs. | - |
 | **Hangar** | Lets you build a Hangar. | - |
+| **Labwork** | Your Miner can do Research in the hub: +0.1 Electrum a turn while it's on it. | - |
 | **Tank** | Lets you train Tank. | Garage (tier 2) |
 | **Tank Destroyer** | Lets you train Tank Destroyer. | Garage (tier 2) |
 
@@ -44,7 +44,7 @@ Techs are researched with Electrum from **Research (R)**. Each game deals every 
 | Tech | What it does | Also needs |
 |---|---|---|
 | **CCTV** | Your hub, FOBs, extractors and belts see 1 tile further through the fog of war. | - |
-| **Field Medicine** | Each FOB heals one injured infantry unit on QRF duty inside it 1 HP a turn. | Forward Bases (tier 3) |
+| **Field Medicine** | Each FOB heals one injured infantry unit on QRF duty inside it 1 HP a turn. | Forward Bases (tier 2) |
 | **Rapid Recovery** | Lets you build the Regen Lab, Surgical Ward, Machine Shop and Repair Bay. | - |
 | **Anti-Aircraft Gun** | Lets you train Anti-Aircraft Gun. | Garage (tier 2) |
 | **Fighter** | Lets you train Fighter. | Hangar (tier 3) |
