@@ -9,7 +9,8 @@ Made with [Godot 4.7](https://godotengine.org/).
 
 ## Starting a game
 
-The game opens on the main menu. **Single player** leads to the game setup:
+The game opens on the main menu. **Load game** continues your saved game (see
+Controls); **Single player** leads to the game setup:
 
 - **Map size**: Small, Medium, Large (the default) or Huge. Each says how
   many colonies it suits and the most it holds:
@@ -30,6 +31,9 @@ The game opens on the main menu. **Single player** leads to the game setup:
 
 **Start game** needs at least two teams, and no more colonies than the map
 holds.
+
+- **Tutorial tips** (on by default): popups that explain things the first
+  time they come up (see Tutorial tips).
 
 ## How to play
 
@@ -710,6 +714,20 @@ unit comes into view, an "Enemy sighted" banner tells you where. The
 computer colonies' aircraft only go for targets they can see; otherwise
 they aren't limited by the fog yet.
 
+### Tutorial tips
+
+With tutorial tips on, a popup explains each thing the first time it comes
+up, and holds the turn until you close it. The first few walk you through
+the opening: training a Builder, connecting a Titanium and a Sediment
+extractor, then fetching Electrum for research. After that come tips for
+each unit type (and battle groups) as you first train one, each specialist
+unit, structure and building as its tech is researched (Supply Depots with
+an animated price diagram), and events: food running out, the first enemy
+sighted, the first battle, your hub being hit, and how to win. Each tip
+shows once per game. **Turn off tips** on any tip, or the menu, turns them
+off; the menu turns them back on. Every tip is its own file in
+`scripts/tutorials/`.
+
 ## Controls
 
 | Key / mouse | Action |
@@ -717,13 +735,16 @@ they aren't limited by the fog yet.
 | WASD / arrow keys | Pan the map |
 | Mouse wheel | Zoom |
 | Left click | Select a target; click your hub or an FOB to open it, or a tile with your units on it for a box showing what they're doing (with Recall) |
-| Right click / Esc | Cancel targeting (Esc also closes the unit box) |
+| Right click / Esc | Cancel targeting (Esc also closes the unit box, then the open panel; with nothing open it opens the menu) |
 | H / M / G / F / T / B / R | Central Hub, Mission Briefing, Battle Groups, In the Field, Training, Buildings, Research panels |
 | E | Show or hide the event log (hidden at the start; also the log button at the right end of the bottom bar) |
 | Drag a unit card | Move a unit between the hub's rooms (Central Hub panel) |
 | Space | End turn (or Next) |
 | Enter | End turn (skips Next) |
-| F5 / F9 | Save / load |
+| F5 / F9 | Save / load (also in the Esc menu) |
+
+**The menu** (Esc with nothing else open): Resume, Save game, Load game,
+Tutorial tips on/off, the testing resources button, Main menu and Quit.
 
 The bottom bar's buttons are icons only. Hover over one and the info box
 (bottom right) shows its name, key and what it's for. A number on a button's
@@ -787,5 +808,5 @@ Open the project folder in Godot 4.7 and press Play (F5 in the editor).
   `*_panel.gd` file, and shared button/box styles live in `ui_style.gd`.
 - Saves are JSON in Godot's user folder; each part of the game saves itself
   with `to_dict()` / `load_dict()`.
-- The **+50 all (test)** button is for testing only. Search for
+- The menu's **+50 of every resource (test)** button is for testing only. Search for
   `TESTING ONLY` to find and remove it before release.

@@ -32,7 +32,7 @@ Main (Node2D)          scripts/game/game.gd         Game: builds the world, wire
 └── TurnManager (Node) scripts/game/turn_manager.gd added by Game in _setup_turns()
 ```
 
-`Orders`, `AiController` (and its parts), `Attention`, `Movement`, `Combat`,
+`Orders`, `AiController` (and its parts), `Attention`, `Tutorials` and every tip, `Movement`, `Combat`,
 `SaveGame`, `Player`'s and `Game`'s parts (below), and every mission,
 room, building, buildable and tech are `RefCounted` objects, not nodes.
 
@@ -65,7 +65,7 @@ What each folder is for:
 | Folder | What's in it | Depends on |
 |---|---|---|
 | `core/` | `Player` (a colony) and the parts it holds - `PlayerResearch`, `PlayerEconomy`, `SupplyNetwork`, `PlayerTraining`, `UnitDuties`, `Fobs`, `Hub`, `BattleGroups`, `HubView` - plus `Registry` (every content list), `Hex` (axial hex maths), `Faction` (the colour palette, and each colony's name/colour), and small helpers: `Cost`, `SeededRandom`, `Words` | almost everything |
-| `game/` | `Game` (setup and glue), `GameSetup` (the new game the main menu hands it) with `TargetingController` (hover info, picking targets) and `TurnEvents` (sightings, hub hits, banners, fog), `TurnManager` (the turn loop), `Orders` (the only way to change state), `Movement` and `Combat` (the movement phase and battles), `Attention` (what's waiting on the player), `Notices` (banner texts), `SaveGame`, `CameraController` | everything |
+| `game/` | `Game` (setup and glue), `GameSetup` (the new game the main menu hands it) with `TargetingController` (hover info, picking targets) and `TurnEvents` (sightings, hub hits, banners, fog), `TurnManager` (the turn loop), `Orders` (the only way to change state), `Movement` and `Combat` (the movement phase and battles), `Attention` (what's waiting on the player), `Notices` (banner texts), `Tutorials` (shows the tutorial tips), `SaveGame`, `CameraController` | everything |
 | `map/` | `HexMap` (tiles, pathfinding, saving), `MapGenerator` (new maps and worlds), `MapSize` (the map sizes and how many colonies each holds), `HexMapRenderer` (drawing), `Visibility` (fog of war), `HexTile`, `Terrain`, `ResourceDeposit`, `UnitStackLayout`, `HexOverlay`, `HexMapChunk` | `core/`, `structures/`, `resources/` |
 | `resources/` | One `ResourceType` per resource: where it spawns, what it yields, its icon | `map/` |
 | `structures/` | `Structure` (the list of tile structure types) and a `Buildable` per thing a Builder makes (foundation, bridge, belt, extractor, command point, FOB, Supply Depot, plus the demolition and FOB-repair "buildables"). Each holds its own data (`blocks_movement`, `max_health`, `can_be_captured`, `can_be_demolished`...) and draws itself (`draw()`) | `map/`, `core/` |
@@ -75,7 +75,8 @@ What each folder is for:
 | `buildings/` | `Building` base plus hub buildings (Greenhouse, Barracks...). Mostly data; the Greenhouse produces | `core/` |
 | `techs/` | `Tech`, `TechList` (finds every tech by scanning `tier_N/` folders), `TechTrees` (deals them into 3 trees from the map seed) | read through `Player` |
 | `ai/` | `AiController`: plays a colony by sending `Orders`, with its parts `AiBudget`, `AiEconomy`, `AiHarvest`, `AiMilitary` and `AiSites` (what lines would cost) | `game/Orders` and read-only use of everything |
-| `ui/` | `Hud` (frame, section panel, log) with `HudTopBar`, `HudBottomBar` and `HudPopups`, one `HudPanel` per section, `BattleView` (battle replay), `UiStyle`, `TopBarIcon` | reads everything, writes nothing |
+| `ui/` | `Hud` (frame, section panel, log) with `HudTopBar`, `HudBottomBar` and `HudPopups` (popups, banners and tutorial tips), `GameMenu` (the Esc menu), one `HudPanel` per section, `BattleView` (battle replay), `UiStyle`, `TopBarIcon` | reads everything, writes nothing |
+| `tutorials/` | `Tutorial` (one tip: its trigger, text and optional picture) and one file per tip, in folders by kind; `SupplyDepotDiagram` (the Supply Depot tip's animation). `Registry.tutorials()` lists them | `core/`, `units/`, `techs/` |
 | `disabled/` | Removed units and techs kept for later. Godot ignores it | - |
 
 ### The rules the code follows
