@@ -87,8 +87,7 @@ func choose_project() -> void:
 		producing[ai.map.get_tile(h).deposit.type] = true
 	var biomass := ai.player.get_biomass_production()
 	var biomass_ok := biomass < AiController.BIOMASS_TARGET
-	var unit_gold: int = ai.player.get_training_cost(ai.player.get_blueprint("Infantry")).get(ResourceDeposit.Type.GOLD, 0)
-	var gold_ok := ai.player.get_resource(ResourceDeposit.Type.GOLD) < AiController.GOLD_RESERVE * unit_gold
+	var gold_ok := ai.player.get_resource(ResourceDeposit.Type.GOLD) < ai.player.get_gold_cap()  # Not full.
 	var allowed := func(type: ResourceDeposit.Type) -> bool:
 		if type == ResourceDeposit.Type.BIOMASS:
 			return biomass_ok

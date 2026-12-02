@@ -97,12 +97,18 @@ func _add_icon_item(row: HBoxContainer, icon: TopBarIcon, label: Label, tooltip 
 		label.tooltip_text = tooltip
 
 
+## Gold at its cap (more is lost - see Player.get_gold_cap()).
+const FULL_COLOR := Color(1.0, 0.55, 0.3)
+
+
 ## Shows every resource type, including ones the hub has none of yet, plus
 ## the net change per turn, e.g. "5 (+1)" by the Titanium icon. Resources
 ## that aren't stored show only their production, e.g. "+2/turn" by the
 ## Biomass icon (red below zero, when units are starving). The names are in
-## the hover text.
-func set_inventory(inventory: Dictionary, income: Dictionary = {}) -> void:
+## the hover text. `gold_cap`: the most Gold the stockpile holds
+## (Player.get_gold_cap()), shown after it, e.g. "3/4" (orange when full);
+## -1 for no cap.
+func set_inventory(inventory: Dictionary, income: Dictionary = {}, gold_cap := -1) -> void:
 	for type in _inventory_labels:
 		var label: Label = _inventory_labels[type]
 		var type_name := ResourceDeposit.get_type_name(type)
@@ -116,12 +122,21 @@ func set_inventory(inventory: Dictionary, income: Dictionary = {}) -> void:
 			label.tooltip_text = "%s: %s a turn\n%s" % [type_name, ResourceDeposit.format_change(rate), label.tooltip_text]
 			_set_icon_tooltip(label)
 			continue
+		var capped: bool = type == ResourceDeposit.Type.GOLD and gold_cap >= 0
 		label.text = str(inventory.get(type, 0))
+		if capped:
+			label.text += "/%d" % gold_cap
 		if not is_zero_approx(income.get(type, 0.0)):
 			label.text += " (%s)" % ResourceDeposit.format_change(income[type])
 		label.tooltip_text = "%s: %d in the stockpile" % [type_name, inventory.get(type, 0)]
 		if not is_zero_approx(income.get(type, 0.0)):
 			label.tooltip_text += ", %s a turn" % ResourceDeposit.format_change(income[type])
+		var full: bool = capped and inventory.get(type, 0) >= gold_cap
+		label.add_theme_color_override("font_color", FULL_COLOR if full else ResourceDeposit.get_type_color(type))
+		if capped:
+			label.tooltip_text += "\nGold is only used to train units, so the stockpile holds at most %d - the most a new unit costs (1, plus 1 for every military unit you've trained). Gold past that is lost." % gold_cap
+			if full:
+				label.tooltip_text += "\nFull: train a unit to make room."
 		_set_icon_tooltip(label)
 
 

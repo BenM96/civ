@@ -803,6 +803,11 @@ func get_resource(type: ResourceDeposit.Type) -> int:
 	return economy.get_resource(type)
 
 
+## See PlayerEconomy.get_gold_cap().
+func get_gold_cap() -> int:
+	return economy.get_gold_cap()
+
+
 ## See PlayerEconomy.pay().
 func pay(cost: Dictionary) -> bool:
 	return economy.pay(cost)

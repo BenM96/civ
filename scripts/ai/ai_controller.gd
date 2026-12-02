@@ -38,9 +38,9 @@ extends RefCounted
 ## the project, Infantry go to capture it (see plan_capture()).
 ## Biomass extractors are only built while biomass production is below
 ## BIOMASS_TARGET - and while it's below zero, a Biomass extractor is the
-## project whatever the phase. Gold extractors are only built while the
-## stockpile holds less than GOLD_RESERVE times the Gold the next military
-## unit costs (it rises with every one trained); above it, phase 2 is passed.
+## project whatever the phase. Gold extractors are only built while the Gold
+## stockpile isn't full (Player.get_gold_cap(), the most a new unit costs);
+## when it is, phase 2 is passed.
 ##
 ## Alongside the economy it trains an army while there's biomass to feed it
 ## (see _next_army_unit()) and researches what it can afford: first the
@@ -85,10 +85,6 @@ const NEAR_EXTRACTOR_RADIUS := 5
 
 ## Biomass extractors are only built while biomass production is below this.
 const BIOMASS_TARGET := 3.0
-
-## Gold extractors are only built while the stockpile holds less than this
-## many times the Gold the next military unit costs.
-const GOLD_RESERVE := 2
 
 ## Army mix: this many Infantry per armour unit, and this many land units
 ## per aircraft.

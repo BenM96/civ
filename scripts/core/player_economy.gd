@@ -45,16 +45,31 @@ func take_back_materials(unit: Unit) -> Dictionary:
 
 
 ## Adds to the stockpile. Resources that aren't stored (Biomass - see
-## ResourceType.stored) are ignored: they count as production instead.
+## ResourceType.stored) are ignored: they count as production instead. Gold
+## stops at get_gold_cap(): anything past it is lost (Gold already over the
+## cap, e.g. after a cancelled unit, is kept).
 func add_resource(type: ResourceDeposit.Type, amount: int) -> void:
 	if not ResourceDeposit.get_info(type).stored:
 		return
-	inventory[type] = get_resource(type) + amount
+	var total := get_resource(type) + amount
+	if type == ResourceDeposit.Type.GOLD and amount > 0:
+		total = mini(total, maxi(get_gold_cap(), get_resource(type)))
+	inventory[type] = total
 	player.inventory_changed.emit()
 
 
 func get_resource(type: ResourceDeposit.Type) -> int:
 	return inventory.get(type, 0)
+
+
+## The most Gold the stockpile holds: the most Gold any unit costs to train
+## next (1, plus 1 for every military unit trained - see
+## PlayerTraining.get_training_cost()). Gold is only spent on units.
+func get_gold_cap() -> int:
+	var most := 0
+	for bp in player.blueprints:
+		most = maxi(most, player.get_training_cost(bp).get(ResourceDeposit.Type.GOLD, 0))
+	return most
 
 
 ## Takes `cost` from the stockpile if the colony can afford it. Returns

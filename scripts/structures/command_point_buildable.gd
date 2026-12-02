@@ -10,7 +10,7 @@ extends Buildable
 ## requires "conveyor"). Other colonies' Infantry can capture or demolish it.
 
 const ID := "command_point"
-## What it costs of each of Titanium, Sediment and Gold (no Electrum).
+## What it costs of each of Titanium and Sediment (Gold is only for units).
 const COST_EACH := 10
 
 
@@ -20,7 +20,6 @@ func _init() -> void:
 	cost = {
 		ResourceDeposit.Type.TITANIUM: COST_EACH,
 		ResourceDeposit.Type.SEDIMENT: COST_EACH,
-		ResourceDeposit.Type.GOLD: COST_EACH,
 	}
 	build_turns = 1
 	structure_type = Structure.Type.COMMAND_POINT

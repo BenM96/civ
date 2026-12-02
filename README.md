@@ -88,7 +88,7 @@ rival's.
   builds one with **Build Command Point** in Mission Briefing: pick
   a control point and, like an extractor, it lays foundations and conveyor
   belts from the hub out to it, then builds the command point on the end.
-  It costs 10 Titanium, 10 Sediment and 10 Gold.
+  It costs 10 Titanium and 10 Sediment.
 - A command point only counts while it's linked to your hub by belts. Its
   light shows green when it is and red when it isn't. Cutting or capturing
   a belt on the way stops it counting until the link is restored.
@@ -191,10 +191,16 @@ shows it by the Biomass icon, e.g. "+2/turn".
 | Resource | Used for |
 |---|---|
 | Biomass | Feeding your units (production per turn, not stored - see above) |
-| Gold | Training units (rising with each military unit), command points |
+| Gold | Training units only (rising with each military unit). The stockpile holds at most the most a new unit costs - see below |
 | Titanium | Training units, conveyor belts, extractors, bridges, hub buildings, command points, Supply Depots |
 | Sediment | Foundations, extractors, bridges, hub buildings, command points, Supply Depots |
 | Electrum | Research, specialist units, aircraft |
+
+**Gold** is only used to train units, so the stockpile holds at most what
+the most expensive new unit costs in Gold: 1, plus 1 for every military unit
+you've trained (see Units). Gold harvested or extracted past that is lost.
+The top bar shows the limit after your Gold, e.g. "3/4", in orange when it's
+full. (Gold you get back from a cancelled unit is kept even if it's over.)
 
 Every hub has at least one deposit of each resource within 4 tiles (but none
 right next to it), except Electrum: its deposits are only found more than
@@ -476,8 +482,7 @@ extractor are online, after which it only fetches Electrum, and once they
 have Labwork it only does Research. Either way, while they have no Gold
 extractor it fetches Gold when they're short. They only build Biomass
 extractors while biomass production is below +3, and Gold extractors only
-while they hold less than twice what their next military unit costs in
-Gold. Alongside, they train an army to use up their biomass and research what
+while their Gold isn't full (see Resources). Alongside, they train an army to use up their biomass and research what
 they can afford: first the Barracks and Med Bay techs (and any tech before
 them on their trees), with the Miner fetching the Electrum for them once a
 Titanium and a Sediment extractor are online, then whatever is cheapest. Hub buildings come first of all (after repairing their hub

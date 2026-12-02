@@ -58,7 +58,7 @@ static func missions() -> Array[GDScript]:
 static func tutorials() -> Array[GDScript]:
 	return [
 		# The opening, one after another.
-		WelcomeTip, TrainBuilderTip, BuilderTip, ResearchTip,
+		WelcomeTip, TrainBuilderTip, BuilderTip, ResearchTip, GoldTip,
 		# Unit types, as each is first trained.
 		InfantryTip, ArmourTip, AirTip, BattleGroupsTip,
 		# Specialist units, as each is unlocked.

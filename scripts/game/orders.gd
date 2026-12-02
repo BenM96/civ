@@ -253,7 +253,8 @@ func submit(faction: int, order: Dictionary) -> String:
 			return "" if player.cancel_training(int(order.get("index", -1))) else "nothing to cancel"
 		"debug_resources":  # TESTING ONLY - remove before release.
 			for type in ResourceDeposit.Type.values():
-				player.add_resource(type, DEBUG_RESOURCE_AMOUNT)
+				if ResourceDeposit.get_info(type).stored:
+					player.change_resources({type: DEBUG_RESOURCE_AMOUNT}, 1)  # Past the Gold cap too.
 			return ""
 	return "unknown order"
 

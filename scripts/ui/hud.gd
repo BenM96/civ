@@ -257,8 +257,8 @@ func set_turn(turn: int) -> void:
 
 ## The top bar's resources, command points and End Turn button: see
 ## HudTopBar.
-func set_inventory(inventory: Dictionary, income: Dictionary = {}) -> void:
-	top_bar.set_inventory(inventory, income)
+func set_inventory(inventory: Dictionary, income: Dictionary = {}, gold_cap := -1) -> void:
+	top_bar.set_inventory(inventory, income, gold_cap)
 
 
 func set_command_points(held: int, total: int, initiative: int) -> void:

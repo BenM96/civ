@@ -626,7 +626,7 @@ func _unhandled_input(event: InputEvent) -> void:
 # --- Targeting -------------------------------------------------------------
 
 func _update_inventory() -> void:
-	hud.set_inventory(local_player.inventory, local_player.get_net_income())
+	hud.set_inventory(local_player.inventory, local_player.get_net_income(), local_player.get_gold_cap())
 	hud.set_command_points(local_player.count_linked_command_points(), map.control_points.size(), local_player.get_initiative())
 
 
