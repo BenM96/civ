@@ -43,12 +43,16 @@ extends RefCounted
 ## unit costs (it rises with every one trained); above it, phase 2 is passed.
 ##
 ## Alongside the economy it trains an army while there's biomass to feed it
-## (see _next_army_unit()), builds every hub building it's allowed and
-## researches what it can afford, useful techs first. In phases 1-4 these
-## get what the project leaves over; in phase 5 they come before the project.
+## (see _next_army_unit()) and researches what it can afford: first the
+## techs on the way to a Barracks and a Med Bay (the Miner fetching their
+## Electrum from the start), then the cheapest on offer. In phases 1-4 these get what the project leaves over; in phase 5
+## they come before the project. Hub buildings come before all of it: every
+## one it's allowed is ordered as soon as it's unlocked and affordable, and
+## until then it saves up and the Miner fetches the rest.
 ## An aim that can't afford something yet holds back what there is towards
 ## it (see _save_for()), so lower aims can't spend it.
-## A damaged hub is repaired (once a turn) before anything else.
+## A damaged hub is repaired (once a turn) before anything else, even
+## buildings.
 ##
 ## Military (see AiMilitary):
 ##   1. Raids - once our land units at home (idle or on QRF, not Guards)
@@ -178,19 +182,20 @@ func take_turn(turn: int) -> void:
 	# A damaged hub is repaired first (losing it loses the game).
 	if player.get_hub_repair_refusal() == "" and _order(Orders.repair_hub()):
 		budget.spend(Player.HUB_REPAIR_COST)
+	# Then every hub building it's allowed, as soon as it's unlocked (saving
+	# up and sending the Miner for any it can't afford yet).
+	economy.aim_buildings()
 	economy.choose_project()
 	economy.phase = Phase.WORKFORCE if economy.wants_workforce() else economy.extractor_phase
 	economy.aim_workers()
 	if economy.extractor_phase == Phase.EXPANSION:
 		military.aim_army()
-		economy.aim_buildings()
 		economy.aim_extractor()
 		economy.aim_research(true)
 	else:
 		economy.aim_extractor()
 		economy.aim_research(economy.extractor_phase >= Phase.NEAR)
 		military.aim_army()
-		economy.aim_buildings()
 	harvest.plan_harvesting()
 	military.plan_healing()
 	military.plan_attack_wave()

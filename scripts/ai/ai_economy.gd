@@ -424,7 +424,8 @@ func _open_control_points() -> Array[Vector2i]:
 
 ## Orders every hub building we're allowed (tech researched, under the
 ## limit, anything it needs built), in list order (Greenhouses first). Saves
-## up for the first one we can't afford yet.
+## up for the first one we can't afford yet. Runs before every other aim
+## but the hub repair, so buildings go up as soon as they're unlocked.
 func aim_buildings() -> void:
 	for type in ai.player.building_types:
 		var reason := ai.player.get_building_refusal(type.id)
@@ -437,11 +438,19 @@ func aim_buildings() -> void:
 		ai.budget.save_for(cost)
 		return
 
+## Hub buildings the AI pushes for before anything else in research: their
+## techs (and any tech before them on the same tree) come first, and the
+## Miner fetches the Electrum for them whatever the phase. Once every one
+## of these is built, research goes back to the cheapest techs on offer.
+const PRIORITY_BUILDINGS: Array[String] = [BarracksBuilding.ID, MedBayBuilding.ID]
 
-## Researches the techs on offer (the next on each tree) that we can afford,
-## most useful first (_research_rank()), cheapest on a tie. If the most
-## useful one is out of reach and `ask_miner`, asks the Miner for the
-## Electrum.
+
+## Researches the techs on offer (the next on each tree) that we can afford.
+## While a PRIORITY_BUILDINGS tech is still to come, the techs on the way to
+## it go first (_on_priority_path()) and the Miner is asked for their
+## Electrum; otherwise it's cheapest first. If the first one is out of
+## reach and `ask_miner` (or it's on a priority path), asks the Miner for
+## the Electrum.
 func aim_research(ask_miner: bool) -> void:
 	if ai.player.tech_trees == null:
 		return
@@ -453,10 +462,9 @@ func aim_research(ask_miner: bool) -> void:
 					offered.append(tech_id)
 				break
 	offered.sort_custom(func(a: String, b: String) -> bool:
-		var rank_a := _research_rank(TechList.get_tech(a))
-		var rank_b := _research_rank(TechList.get_tech(b))
-		if rank_a != rank_b:
-			return rank_a < rank_b
+		var push_a := _on_priority_path(a)
+		if push_a != _on_priority_path(b):
+			return push_a
 		return ai.player.tech_trees.get_cost_of(a) < ai.player.tech_trees.get_cost_of(b))
 	var asked := false
 	for tech_id in offered:
@@ -465,33 +473,24 @@ func aim_research(ask_miner: bool) -> void:
 		if reason == "" and ai.budget.affordable(cost) and ai._order(Orders.research(tech_id)):
 			ai.budget.spend(cost)
 		elif reason.begins_with("need ") and not asked:
-			if ask_miner:
+			if ask_miner or _on_priority_path(tech_id):
 				ai.budget.save_for(cost)
 			asked = true
 
 
-## How much we want `tech` (lower first): more Builders and food, then the
-## basic buildings, then units and the structures our Builders use (Command
-## Points and Supply Depots; Forward Bases once an extractor is out of QRF
-## range of the hub), then Weapons for unit types we have, the rest, and
-## other structures last.
-func _research_rank(tech: Tech) -> int:
-	if tech.builder_limit_bonus > 0:
-		return 0
-	if tech.building_limit_bonus.has(Greenhouse.ID):
-		return 1
-	if tech.unlocks_buildings.any(func(b: String) -> bool: return b in [BarracksBuilding.ID, MedBayBuilding.ID, GarageBuilding.ID, HangarBuilding.ID]):
-		return 2
-	if tech.unlocks_unit != "":
-		return 3
-	if tech.unlocks_buildable in [CommandPointBuildable.ID, SupplyDepotBuildable.ID]:
-		return 3
-	if tech.unlocks_buildable == FobBuildable.ID:
-		return 3 if ai.sites.wants_fob() else 7
-	# Weapons techs (Civil Defence, for civilians, is just "the rest").
-	if tech.type_damage_attacker >= 0 and tech.type_damage_attacker != Unit.UnitType.CIVILIAN:
-		var have := ai.player.units.any(func(u: Unit) -> bool: return u.unit_type == tech.type_damage_attacker)
-		return 4 if have else 6
-	if tech.unlocks_buildable != "":
-		return 7
-	return 5
+## Whether `tech_id` is a tech we still need for one of PRIORITY_BUILDINGS
+## we haven't built: that building's tech, or one before it on its tree.
+func _on_priority_path(tech_id: String) -> bool:
+	var trees := ai.player.tech_trees
+	for building_id in PRIORITY_BUILDINGS:
+		if ai.player.count_buildings(building_id) > 0:
+			continue
+		var target := TechList.unlocking_building(building_id)
+		if target == null or ai.player.has_tech(target.id):
+			continue
+		var step := target.id
+		while step != "":
+			if step == tech_id:
+				return true
+			step = trees.get_previous(step)
+	return false

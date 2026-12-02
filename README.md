@@ -477,9 +477,12 @@ have Labwork it only does Research. Either way, while they have no Gold
 extractor it fetches Gold when they're short. They only build Biomass
 extractors while biomass production is below +3, and Gold extractors only
 while they hold less than twice what their next military unit costs in
-Gold. Alongside, they train an army to use up their biomass, build what hub
-buildings they can and research what they can afford. They repair their own
-hub whenever it's damaged.
+Gold. Alongside, they train an army to use up their biomass and research what
+they can afford: first the Barracks and Med Bay techs (and any tech before
+them on their trees), with the Miner fetching the Electrum for them from the
+start, then whatever is cheapest. Hub buildings come first of all (after repairing their hub
+whenever it's damaged): they order every building they're allowed as soon as
+it's unlocked, saving up and sending the Miner for any they can't afford yet.
 
 **QRF** only where it's needed: a base (their hub or an FOB) with enemy
 ground units within 8 tiles gets one more unit on QRF than there are
