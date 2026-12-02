@@ -101,10 +101,12 @@ rival's.
 
 ### Forward Operating Bases (FOBs)
 
-Once you've researched **Forward Bases** (tier 3), a Builder can build an
+Once you've researched **Forward Bases** (tier 2), a Builder can build an
 **FOB** - a small fort - on one of your conveyor belts (not on a deposit,
 control point or hub; ordering one lays the belt line out to it, like an
-extractor). Each one costs 10 Sediment + 20 Titanium.
+extractor). FOBs and Supply Depots share one price: the first costs 5
+Titanium + 5 Sediment, and every FOB or depot you build adds 5 of each
+(captured depots don't count, and losing one doesn't lower the price).
 
 **Rebasing.** While at least one FOB is linked to your hub by belts, you
 can give a ground military unit (infantry or armour, not Guards) **Rebase**
@@ -238,7 +240,7 @@ after changing techs, run:
 Godot_v4.7.2-stable_win64_console.exe --headless --path . -s tools/generate_tech_doc.gd
 ```
 
-**Labwork** (tier 2) gives the Miner the Research mission (see Missions).
+**Labwork** (tier 3) gives the Miner the Research mission (see Missions).
 Each **Workforce** tech raises your Builder limit by 1 (you start limited to
 1 Builder, counting any in training). **Infantry, Armour and Air Weapons** each
 give every unit of that type +1 damage against everything; **Civil Defence**
@@ -287,8 +289,13 @@ to set out, the QRF and Builders waiting at the hub for resources are stood
 down at once (getting back what they were given for the job); units out on
 the map turn for home with whatever they carry. Units off duty stay put.
 To call just one unit home, press **Recall** next to it in **Field** (this also
-calls off its repeats). A unit in a battle group can't be recalled on its
-own: recall its group's star to bring the whole group home.
+calls off its repeats). A Builder back at the hub between jobs stops there
+and then. A unit already heading home (aircraft too) still has Recall: it
+carries on home but won't go out again - no repeats, and no duty (QRF,
+Intercept) taken up again after healing or refitting. A recalled unit waits in Mission Briefing for your next order: it
+doesn't pick up the Builders' shared line job by itself, and if it was the
+last Builder on that job, the job ends. A unit in a battle group can't be
+recalled on its own: recall its group's star to bring the whole group home.
 
 Next to it, **Regroup** gathers the ground army (infantry and armour -
 never aircraft). Nobody's mission is called off: units waiting to set out
@@ -688,8 +695,9 @@ already built keep their price. When a depot is nearer a job than your hub,
 the line runs from the hub to the depot and on from there, and Builders
 walk out that way (the preview says "Via the Supply Depot at ...").
 
-- The first costs 10 Titanium + 10 Sediment; each one you already own adds
-  another 10 of each (20 + 20 for the second, 30 + 30 for the third...).
+- It shares the FOB's price: the first costs 5 Titanium + 5 Sediment, and
+  every FOB or depot you build adds 5 of each (10 + 10 for the second,
+  15 + 15 for the third...).
 - Its light is green while it's linked and red while it's cut off - then it
   doesn't lower any prices until the link is restored.
 - Enemy Infantry can **capture** it (it then works for them, if linked to
@@ -778,9 +786,11 @@ The **Waiting on you** list down the right of the screen, under Events,
 always shows what's stopping turns being skipped: click an entry to open
 its panel, or, for units in enemy territory, to centre the map on them.
 
-Units waiting in Mission Briefing are a **hard stop**: the turn can't end
-(not even with Enter) until each has an order - or Wait, to park it off
-duty. Units about to repeat an order don't count.
+Units waiting in Mission Briefing work the same way: closing Mission
+Briefing with units still in it lets the turn end, and it only stops you
+again when another unit arrives there. Units about to repeat an order
+don't count. (Wait parks a unit off duty in its quarters, so it doesn't
+count either.)
 
 Some events also stop Skip idle turns and show a banner at the top of the
 screen (the full list is in `scripts/game/notices.gd`): your hub being

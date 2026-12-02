@@ -1,31 +1,17 @@
 Below are things I want to change. Read all of the items and lets make a plan to implement
 
-Update the name of the game from CIV to 'Extracting Mars'
+Lets make the battle groups look samller in the hub/room view. If a battle group and a battle group unit is in the same room can we make the units much smaller have have them as a list within the battle group.
 
-Add a menu that can be access with the escape button if all popups are closed.
-In the menue allow the user to save and load the game.
-Toggle tutorial tips
-move the test button to give the user 50 resources to the menue
 
-Titorials:
-I want to add tutorial tips to the game. These will be popups that appear at key moments to give the user information.
-To implement ths I think we need a new class called tutorials. Each tutorial will have a trigger, a message and maybe an animation
+Show me what it looks like before commiting.
 
-Here are some I would like, feel free to flesh them out as you see fit and add more if you think they are needed:
-	at games start 'Welcome to Extracting Mars, the aim of teh game s to become the dominant colerny on mars by etracting resources, building units and hindering your foes. \nThroughout the game you can use the space bar to skip turns and to open any panels that require your attention'
-	After first popup 'Lets start by training a builder. Use your miner to harvest 1 gold and 1 titainium. Then you will be able to afford a builder'
-	After first builder is recruted 'A builder is used to bild structures. The first three avalable are foundations, convayer belts and extractrs. Foundations increase the movement speed of all units, belts connect the hub to other scrutures and extractors mine resources as long as they are connected to the hub. Lets start by connecting a titainium and sediment resource deposit to the hub'
-	After titainium and sediment are connected 'Well done. it is now time to start thinking about technolergy. To reseach a tech you will need electrum, send your miner to harvest some'
-	After an infentry unit has been trained. explain what an infantry unit can do
-	After an armour unit has been trained. Explain what it does and how it differs
-	After air unit has been trained. explain what it does and how it differs
-	After a second unit has been trained. explain battle groups
-	After suppy depots has been researched. explain what it does and how it saves resources. Have an animation/diagram that shows this
-	
-I think we can have a tutorial for all structurs that exaplins what they do
+Any questions?s
 
-The first time the reseasch a specialised unit explain what they do and how they differ
+Lets update the cost of fob and suply depots. Have them cost 5titainium and 5 sediment and increase in cost by 5 with each one that has been built. Add them together so building one increases the other
 
-When creating a game allow player to selecet if they want tutorial tips.
 
-Create a plan and let me know your thougths.
+When a unit is returning to hub it doesn't have an option to cancel a reuring mission, have it still have a recall button to stop it leaving again
+
+in combat do all air units go first? I would just like air units to go to the top of their respective player lists. so if p1 has 5 choppers and p2 has 5 infatry they still take in in turns
+
+when a click on a battle group on a map don't list the indiviual units.

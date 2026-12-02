@@ -9,22 +9,19 @@ extends Buildable
 ##
 ## Built like an FOB: on top of one of our conveyor belts, which it replaces
 ## (and still carries resources like one). Ordering one also lays the
-## foundations and belts from the hub to it. The first costs BASE_COST, and
-## each one the colony already owns adds COST_STEP. Other colonies' Infantry
+## foundations and belts from the hub to it. It shares the FOB's price (see
+## FobBuildable.cost_after()), which goes up with every FOB or depot the
+## colony has built. Other colonies' Infantry
 ## can capture it (it then works for them, if linked to their hub), but
 ## nothing can destroy it: demolition and bombing don't touch it.
 
 const ID := "supply_depot"
-## What the first one costs.
-const BASE_COST := {ResourceDeposit.Type.TITANIUM: 10, ResourceDeposit.Type.SEDIMENT: 10}
-## Added to the cost for every depot the colony already owns.
-const COST_STEP := {ResourceDeposit.Type.TITANIUM: 10, ResourceDeposit.Type.SEDIMENT: 10}
 
 
 func _init() -> void:
 	id = ID
 	display_name = "Supply Depot"
-	cost = BASE_COST.duplicate()
+	cost = FobBuildable.cost_after(0)
 	build_turns = 1
 	structure_type = Structure.Type.SUPPLY_DEPOT
 	blocks_movement = true
@@ -36,30 +33,12 @@ func _init() -> void:
 	site_name = "a tile on one of your belts"
 
 
-## What the next depot costs a colony that owns `owned` already.
-static func cost_after(owned: int) -> Dictionary:
-	var result := {}
-	for type: ResourceDeposit.Type in BASE_COST:
-		result[type] = BASE_COST[type] + COST_STEP.get(type, 0) * owned
-	return result
-
-
-## How many depots `player` owns (linked or not, built or captured).
-static func count_owned(player: Player) -> int:
-	var count := 0
-	for h in player.map.tiles:
-		var tile: HexTile = player.map.tiles[h]
-		if tile.structure == Structure.Type.SUPPLY_DEPOT and tile.structure_owner == player.id:
-			count += 1
-	return count
-
-
 func get_cost_at(player: Player, _h: Vector2i) -> Dictionary:
-	return cost_after(count_owned(player)) if player else cost
+	return FobBuildable.cost_after(player.forward_built) if player else cost
 
 
 func get_cost_text() -> String:
-	return "%s, +%s for each one you own" % [Cost.format(BASE_COST), Cost.format(COST_STEP)]
+	return FobBuildable.shared_cost_text()
 
 
 func get_invalid_reason(map: HexMap, h: Vector2i) -> String:
@@ -95,6 +74,7 @@ func is_built_at(map: HexMap, h: Vector2i, faction: int) -> bool:
 
 func apply(map: HexMap, h: Vector2i, owner_faction: int) -> void:
 	map.set_structure(h, Structure.Type.SUPPLY_DEPOT, owner_faction)
+	FobBuildable.count_built(map, owner_faction)
 
 
 ## A Supply Depot: a squat storage shed with a ridged roof in its owner's

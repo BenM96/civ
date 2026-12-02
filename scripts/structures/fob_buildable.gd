@@ -6,14 +6,18 @@ extends Buildable
 ##
 ## Built like a command point: on top of one of our conveyor belts, which it
 ## replaces (and still carries resources like one). Ordering one also lays
-## the foundations and belts from the hub to it. Every one costs BASE_COST,
-## however many the colony has built. It has MAX_HEALTH (5, kept on its tile): enemies demolish it
+## the foundations and belts from the hub to it. FOBs and Supply Depots share
+## one price (cost_after()): BASE_COST Titanium and Sediment, plus COST_STEP of
+## each for every FOB or depot the colony has built (Player.forward_built).
+## It has MAX_HEALTH (5, kept on its tile): enemies demolish it
 ## (from next door) or bomb it 1 health at a time, but can't capture it;
 ## Builders repair it (RepairMission).
 
 const ID := "fob"
-## What each one costs.
-const BASE_COST := {ResourceDeposit.Type.SEDIMENT: 10, ResourceDeposit.Type.TITANIUM: 20}
+## Titanium and Sediment the first FOB or Supply Depot costs.
+const BASE_COST := 5
+## Added to each for every FOB or Supply Depot built before.
+const COST_STEP := 5
 ## Health a new FOB has (see Fobs.damage()).
 const MAX_HEALTH := 5
 
@@ -21,7 +25,7 @@ const MAX_HEALTH := 5
 func _init() -> void:
 	id = ID
 	display_name = "FOB"
-	cost = BASE_COST.duplicate()
+	cost = cost_after(0)
 	build_turns = 1
 	structure_type = Structure.Type.FOB
 	blocks_movement = true
@@ -30,6 +34,33 @@ func _init() -> void:
 	requires = ["conveyor"]
 	line_of = "conveyor"
 	site_name = "a tile on one of your belts"
+
+
+## What the next FOB or Supply Depot costs a colony that has built `built`
+## of them already.
+static func cost_after(built: int) -> Dictionary:
+	var amount := BASE_COST + COST_STEP * maxi(built, 0)
+	return {ResourceDeposit.Type.TITANIUM: amount, ResourceDeposit.Type.SEDIMENT: amount}
+
+
+## The shared FOB / Supply Depot description of the price.
+static func shared_cost_text() -> String:
+	return "%s, +%d of each for every FOB or Supply Depot you've built" % [Cost.format(cost_after(0)), COST_STEP]
+
+
+## Counts a newly built FOB or Supply Depot towards the next one's price.
+static func count_built(map: HexMap, owner_faction: int) -> void:
+	var player: Player = map.players.get(owner_faction)
+	if player:
+		player.forward_built += 1
+
+
+func get_cost_at(player: Player, _h: Vector2i) -> Dictionary:
+	return cost_after(player.forward_built) if player else cost
+
+
+func get_cost_text() -> String:
+	return shared_cost_text()
 
 
 func get_invalid_reason(map: HexMap, h: Vector2i) -> String:
@@ -65,6 +96,7 @@ func is_built_at(map: HexMap, h: Vector2i, faction: int) -> bool:
 
 func apply(map: HexMap, h: Vector2i, owner_faction: int) -> void:
 	map.set_structure(h, Structure.Type.FOB, owner_faction)
+	count_built(map, owner_faction)
 
 
 ## The FOB is drawn this much bigger than a tile (see draw()).

@@ -582,14 +582,8 @@ func _on_end_turn_pressed() -> void:
 	hud.open_section(Attention.SECTIONS[issue])
 
 
-## Enter: ends the turn without stopping at Next - except that units
-## waiting for orders always stop it (a hard stop): Mission Briefing opens.
+## Enter: ends the turn without stopping at Next.
 func _end_turn_skipping_next() -> void:
-	if attention and attention.blocks_end_turn():
-		targeting.cancel()
-		hud.open_section(Hud.Section.BRIEFING)
-		hud.log_event(attention.describe(Attention.Issue.ORDERS))
-		return
 	turns.end_turn()
 
 

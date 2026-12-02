@@ -3,7 +3,8 @@ extends PanelContainer
 ## A small box beside our units on the map (Hud.unit_popup), opened by
 ## clicking a tile with some of them on it (see TargetingController): each
 ## one's name and what it's doing, with Recall (or Cancel, if it hasn't set
-## off yet) - the same rows as the Field panel. It follows those units as
+## off yet) - the same rows as the Field panel. A battle group is one row (its
+## star's), without its units listed. It follows those units as
 ## the camera moves and the turns pass, drops any that get home or die, and
 ## closes once none are left, on a click elsewhere on the map, or on Esc.
 
@@ -62,8 +63,14 @@ func refresh() -> void:
 	for child in _list.get_children():
 		_list.remove_child(child)
 		child.queue_free()
+	# A battle group shows as its star alone, not unit by unit.
+	var stars := {}
 	for u in units:
-		_list.add_child(FieldPanel.make_unit_row(hud, u, TEXT_WIDTH))
+		if u is BattleGroupUnit:
+			stars[u.id] = true
+	for u in units:
+		if not stars.has(u.battle_group_id):
+			_list.add_child(FieldPanel.make_unit_row(hud, u, TEXT_WIDTH))
 	reset_size()
 
 

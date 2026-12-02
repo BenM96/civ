@@ -212,9 +212,20 @@ func _make_room(room: Room) -> PanelContainer:
 		for i in mini(slots, queue.size()):
 			healing_now.append(queue[i])
 		column.add_child(_make_healing_box(slots, healing_now, room))
+	# A battle group's star and units here share one compact block (in the
+	# place of the first of them); units waiting to heal keep their own cards
+	# so the healing queue can still be reordered.
+	var queue := room.get_healing_queue(player)
+	var groups_shown := {}
 	for unit in units:
-		if not unit in healing_now:
+		if unit in healing_now:
+			continue
+		var group := _group_of(unit)
+		if group == null or unit in queue:
 			column.add_child(_make_unit_card(unit, room))
+		elif not groups_shown.has(group.id):
+			groups_shown[group.id] = true
+			column.add_child(_make_group_block(group, room, units))
 	for i in training:
 		column.add_child(_make_training_card(i, room))
 	if units.is_empty() and training.is_empty():
@@ -312,6 +323,91 @@ func _make_unit_card(unit: Unit, room: Room) -> PanelContainer:
 	top.add_child(hp)
 	lines.add_child(_small_text(_activity_text(unit)))
 	return card
+
+
+## The battle group `unit` leads (its star) or belongs to, or null.
+func _group_of(unit: Unit) -> BattleGroupUnit:
+	if unit is BattleGroupUnit:
+		return unit as BattleGroupUnit
+	if unit.battle_group_id != 0:
+		return player.battle_groups.get_group_of(unit)
+	return null
+
+
+## A battle group's block in `room` (whose units are `in_room`): a heading
+## for the group, then a small one-line row for each of its units here
+## (name and HP). It drags as a whole - as the star, when the star is here;
+## without the star it can't be dragged (its units go where the group does).
+func _make_group_block(group: BattleGroupUnit, room: Room, in_room: Array[Unit]) -> PanelContainer:
+	var card := _card(group.body_color)
+	var star_here := group in in_room
+	var members := player.battle_groups.get_members(group)
+	var here: Array[Unit] = []
+	var queue := room.get_healing_queue(player)
+	for u in members:
+		if u in in_room and not u in queue:
+			here.append(u)
+	var lines: VBoxContainer = card.get_child(0)
+	var top := HBoxContainer.new()
+	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	lines.add_child(top)
+	var name_label := Label.new()
+	name_label.text = group.display_name
+	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	top.add_child(name_label)
+	var count := Label.new()
+	count.text = "%d unit%s" % [members.size(), "" if members.size() == 1 else "s"]
+	count.add_theme_font_size_override("font_size", 12)
+	count.modulate = Color(1, 1, 1, 0.6)
+	top.add_child(count)
+	if star_here:
+		lines.add_child(_small_text(_activity_text(group)))
+	for u in here:
+		lines.add_child(_make_member_row(u))
+	var away := members.size() - here.size()
+	if away > 0:
+		lines.add_child(_small_text("+%d elsewhere" % away if not here.is_empty() or star_here else "Its units are elsewhere"))
+	var tip := PackedStringArray([group.display_name + (": " + group.get_status_text() if star_here else "")])
+	for u in members:
+		tip.append("  %s (HP %d/%d) - %s" % [u.display_name, u.health, u.max_health, u.get_status_text()])
+	if star_here:
+		tip.append("Drag to another room to move the group.")
+		card.mouse_default_cursor_shape = Control.CURSOR_DRAG
+		card.set_drag_forwarding(_drag_unit.bind(group, card), _can_drop.bind(room, null), _drop.bind(room, null))
+	else:
+		tip.append("Its star is in the %s - drag the star to move the group." % player.get_room(group.room_id).display_name
+			if group.state == Unit.State.IN_HUB else "Its star is out on the map.")
+		card.set_drag_forwarding(Callable(), _can_drop.bind(room, null), _drop.bind(room, null))
+	card.tooltip_text = "\n".join(tip)
+	return card
+
+
+## One small line in a battle group's block: a dot in the unit's colour, its
+## name and its HP (red when hurt).
+func _make_member_row(unit: Unit) -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_theme_constant_override("separation", 5)
+	var dot := ColorRect.new()
+	dot.color = unit.body_color
+	dot.custom_minimum_size = Vector2(6, 6)
+	dot.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(dot)
+	var name_label := Label.new()
+	name_label.text = unit.display_name
+	name_label.add_theme_font_size_override("font_size", 12)
+	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(name_label)
+	var hp := Label.new()
+	hp.text = "%d/%d" % [unit.health, unit.max_health]
+	hp.add_theme_font_size_override("font_size", 11)
+	if unit.is_injured():
+		hp.add_theme_color_override("font_color", Color(1.0, 0.45, 0.35))
+	else:
+		hp.modulate = Color(1, 1, 1, 0.6)
+	row.add_child(hp)
+	return row
 
 
 ## A greyed-out card for a unit in training (can't be dragged).

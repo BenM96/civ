@@ -4,9 +4,7 @@ extends RefCounted
 ## button, auto-skip (see TurnManager) and the blockers list down the right
 ## of the screen (see Hud):
 ##   ORDERS    - units are waiting in Mission Briefing for orders (not ones
-##               about to repeat an order). This one is a hard stop: it
-##               can't be dismissed, and the turn can't end until every
-##               one has an order (see blocks_end_turn());
+##               about to repeat an order);
 ##   TRAINING  - a unit can be trained (allowed, affordable and feedable);
 ##   BUILDINGS - a hub building can be ordered right now (unlocked, room
 ##               under its limit, and affordable) - not just unlocked;
@@ -85,18 +83,13 @@ func is_active(issue: Issue) -> bool:
 ## Whether `issue` has things on offer but the player has dismissed them all
 ## (shown greyed out in the blockers list; it doesn't stop auto-skip).
 func is_dismissed(issue: Issue) -> bool:
-	return issue != Issue.ORDERS and not _items(issue).is_empty() and _new_items(issue).is_empty()
-
-
-## Units waiting for orders: the turn can't end until they have some.
-func blocks_end_turn() -> bool:
-	return not _items(Issue.ORDERS).is_empty()
+	return not _items(issue).is_empty() and _new_items(issue).is_empty()
 
 
 ## The player closed `section`: dismiss the issue it's for, as it stands now.
 func dismiss_section(section: Hud.Section) -> void:
 	for issue: Issue in SECTIONS:
-		if SECTIONS[issue] == section and issue != Issue.ORDERS:
+		if SECTIONS[issue] == section:
 			for item: Variant in _items(issue):
 				_dismissed[issue][item] = true
 
@@ -106,7 +99,7 @@ func dismiss_section(section: Hud.Section) -> void:
 func describe(issue: Issue) -> String:
 	match issue:
 		Issue.ORDERS:
-			return "%d unit(s) in Mission Briefing need orders - give each one an order (or Wait) before ending the turn" % _items(issue).size()
+			return "%d unit(s) in Mission Briefing need orders" % _items(issue).size()
 		Issue.TRAINING:
 			return "Unit training available"
 		Issue.BUILDINGS:

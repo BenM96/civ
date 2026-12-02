@@ -9,7 +9,7 @@ func _init() -> void:
 		"Foundations and belts cost more the further they are from your hub. A Supply Depot, built " +
 		"by a Builder on one of your belts, is a new starting point for those prices while it is " +
 		"linked to the hub - build one on the way to far-off deposits like Electrum and save a lot.\n\n" +
-		"The first costs 10 Titanium + 10 Sediment, and each one after 10 more of each. Enemy " +
+		"The first costs 5 Titanium + 5 Sediment, and every FOB or depot you build adds 5 of each. Enemy " +
 		"Infantry can capture a depot, but nothing can destroy it.")
 	unlocks = SupplyDepotBuildable.ID
 

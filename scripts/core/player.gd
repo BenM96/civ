@@ -124,6 +124,12 @@ var building_queue: Array[String] = []
 ## get_building_cost()). Part of the saved game.
 var buildings_built := 0
 
+## FOBs and Supply Depots this colony has built (finished; ones it captured
+## don't count, and losing one doesn't take it off). They share one price,
+## which goes up with each (see FobBuildable.cost_after()). Part of the saved
+## game.
+var forward_built := 0
+
 ## One of every building type, for looking up names, costs and limits.
 var building_types: Array[Building] = Building.create_all()
 
@@ -1166,6 +1172,7 @@ func to_dict() -> Dictionary:
 		"collapsed": collapsed,
 		"military_trained": military_trained,
 		"buildings_built": buildings_built,
+		"forward_built": forward_built,
 		"regroup_active": regroup_active,
 		"inventory": SaveGame.resources_to_data(inventory),
 		"units_named": _units_ever_had.duplicate(),
@@ -1230,6 +1237,7 @@ func load_dict(data: Dictionary) -> void:
 			room.healing_order.append(int(unit_id))
 	military_trained = int(data["military_trained"])
 	buildings_built = int(data["buildings_built"])
+	forward_built = int(data["forward_built"])
 	regroup_active = bool(data["regroup_active"])
 	fobs.load_dict(data)
 	hub.load_dict(data)

@@ -32,7 +32,7 @@ func start_builder_group(kind: String, target: Vector2i, more: int) -> void:
 
 
 ## Gives the group job (builder_group_order) to idle Builders that aren't
-## repeating something of their own - but never more Builders than the job
+## repeating something of their own, or recalled (Unit.stood_down) - but never more Builders than the job
 ## has tiles left to work on, so the rest stay free for other orders. Ends
 ## the group once there's nothing left to build, or the job can't be given
 ## any more.
@@ -50,7 +50,7 @@ func _join_builder_group() -> void:
 		if u.mission is LineBuildMission and u.mission.get_kind() == kind and u.mission.target == target:
 			room_for -= 1
 	for u in player.units:
-		if not u is Builder or not u.needs_orders() or u.repeats_left != 0:
+		if not u is Builder or not u.needs_orders() or u.repeats_left != 0 or u.stood_down:
 			continue
 		if room_for <= 0:
 			return  # Enough Builders on it already.
@@ -70,10 +70,12 @@ func _join_builder_group() -> void:
 ## battle group can't be recalled on its own: recalling its group's star
 ## brings the whole group home (and stops the group's repeats). Returns ""
 ## or why it can't.
-## A unit already heading home just has its repeats called off.
+## A unit already heading home (aircraft too) just has its repeats - and any
+## duty it would take up again - called off, so it stays home. A unit at
+## the hub partway through its mission (a Builder between jobs) stops there,
+## or is stood down if it's waiting there (see Unit.can_cancel_mission()).
+## Either way it then waits for new orders (Unit.stood_down).
 func recall_unit(u: Unit) -> String:
-	if u.flies:
-		return "aircraft come home by themselves"
 	if u.battle_group_id != 0:
 		return "%s is in %s - recall the group's star to bring the whole group home" % [
 			u.display_name, player.battle_groups.get_group_of(u).display_name]
@@ -82,16 +84,41 @@ func recall_unit(u: Unit) -> String:
 		player.unit_event.emit("%s and its units were recalled to the hub" % u.display_name)
 		return ""
 	if u.state == Unit.State.RETURNING and not u.is_in_hub():
-		if not u.will_go_out_again():
+		if not u.will_go_out_again() and u.stood_down:
 			return "it's already heading home"
 		u.stop_repeats()
+		u.stood_down = true
 		player.unit_event.emit("%s will stand down when it gets home" % u.display_name)
 		return ""
-	if u.state != Unit.State.ON_MISSION or u.is_in_hub():
+	if u.flies:
+		return "aircraft come home by themselves"
+	if u.state != Unit.State.ON_MISSION:
 		return "it isn't out on a mission"
+	_leave_builder_group(u)
+	if u.can_cancel_mission():
+		player.cancel_mission(u)  # Waiting at home (e.g. for resources).
+		player.unit_event.emit("%s's mission was called off" % u.display_name)
+		return ""
+	# Out on the map - or back at the hub partway through (a Builder between
+	# jobs), when it stops there and then.
 	u.recall()
 	player.unit_event.emit("%s was recalled to the hub" % u.display_name)
 	return ""
+
+
+## `u` is being recalled: if it was the last Builder on the group job
+## (builder_group_order), the job ends, so no Builder takes it up later.
+func _leave_builder_group(u: Unit) -> void:
+	if builder_group_order.is_empty() or not u.mission is LineBuildMission:
+		return
+	var kind: String = builder_group_order["kind"]
+	var target := Vector2i(int(builder_group_order["target"][0]), int(builder_group_order["target"][1]))
+	if u.mission.get_kind() != kind or u.mission.target != target:
+		return
+	for other in player.units:
+		if other != u and other.mission is LineBuildMission and other.mission.get_kind() == kind and other.mission.target == target:
+			return
+	builder_group_order = {}
 
 
 ## RTB (return to base): every unit drops what it's doing and comes home.

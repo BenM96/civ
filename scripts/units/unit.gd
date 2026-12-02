@@ -133,6 +133,11 @@ var wait_turns_left := 0
 ## Player.repeat_orders()): a fresh copy of the mission, made by the mission
 ## itself (QrfMission.make_rejoin()), or null.
 var rejoin_mission: Mission = null
+## Recalled (Recall / RTB) or had its mission called off: it waits in
+## Mission Briefing for the player's next order, and isn't put back on the
+## Builders' group job by itself (see UnitDuties._join_builder_group()).
+## Cleared when it is given a mission.
+var stood_down := false
 ## Resources being carried home: ResourceDeposit.Type -> int.
 ## The hub unloads this when the unit returns.
 var cargo: Dictionary = {}
@@ -420,6 +425,7 @@ func to_dict() -> Dictionary:
 		"repeat_target": SaveGame.hex_to_data(repeat_target),
 		"wait_turns_left": wait_turns_left,
 		"rejoin": rejoin_mission.to_dict() if rejoin_mission else null,
+		"stood_down": stood_down,
 		"battle_group": battle_group_id,
 		"health": health,
 		"cargo": SaveGame.resources_to_data(cargo),
@@ -446,6 +452,7 @@ func load_dict(data: Dictionary) -> void:
 		rejoin_mission = MissionRegistry.create(player, r_data["kind"], SaveGame.hex_from_data(r_data["target"]))
 		rejoin_mission.unit = self
 		rejoin_mission.load_dict(r_data)
+	stood_down = data["stood_down"]
 	battle_group_id = int(data["battle_group"])
 	health = int(data["health"])
 	cargo = SaveGame.resources_from_data(data["cargo"])
@@ -544,6 +551,7 @@ func can_accept_mission(m: Mission) -> bool:
 ## Use Player.assign_mission() rather than calling this directly.
 func assign_mission(m: Mission) -> void:
 	mission = m
+	stood_down = false
 	last_mission_kind = m.get_kind()
 	m.unit = self
 	_set_state(State.DEPLOYING)
@@ -551,13 +559,14 @@ func assign_mission(m: Mission) -> void:
 
 ## RTB: drops the mission of a unit out on the map and heads home with
 ## whatever it carries (walking units set off next turn; aircraft fly home
-## at the start of it). Use Player.recall_all().
+## at the start of it). It then waits for new orders (stood_down). Use
+## Player.recall_all() / recall_unit().
 func recall() -> void:
 	if state != State.ON_MISSION:
 		return
 	mission = null
-	repeats_left = 0
-	rejoin_mission = null
+	stop_repeats()
+	stood_down = true
 	_path.clear()
 	if hex == return_hex():
 		_arrive_home()
@@ -591,6 +600,7 @@ func cancel_mission() -> bool:
 	mission = null
 	repeats_left = 0  # Calling it off stops any repeats too.
 	rejoin_mission = null
+	stood_down = true  # Waits for the player's next order.
 	_path.clear()
 	_set_state(State.IN_HUB)
 	return true

@@ -86,12 +86,17 @@ static func make_unit_row(p_hud: Hud, unit: Unit, text_width := 240.0) -> HBoxCo
 		row.add_child(show)
 		if unit.state == Unit.State.ON_MISSION and not unit.flies:
 			var recall := UiStyle.make_button("Recall", func() -> void: p_hud.recall_requested.emit(u))
-			recall.tooltip_text = "Call this unit home: it drops its mission (and any repeats) and heads back to the hub, bringing back anything it carries."
+			recall.tooltip_text = "Call this unit home: it drops its mission (and any repeats) and heads back to the hub, bringing back anything it carries. There it waits in Mission Briefing for new orders."
 			recall.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 			row.add_child(recall)
-		elif unit.state == Unit.State.RETURNING and not unit.flies and unit.will_go_out_again():
+		elif unit.state == Unit.State.RETURNING:
+			# Already heading home: Recall makes sure it stays there.
 			var stop := UiStyle.make_button("Recall", func() -> void: p_hud.recall_requested.emit(u))
-			stop.tooltip_text = "Call off its repeats: it carries on home and waits there for new orders."
+			if unit.stood_down and not unit.will_go_out_again():
+				stop.disabled = true
+				stop.tooltip_text = "Already recalled: it waits in Mission Briefing for new orders when it gets home."
+			else:
+				stop.tooltip_text = "Stop it going out again: it carries on home, drops any repeats or duty it would take up again, and waits in Mission Briefing for new orders."
 			stop.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 			row.add_child(stop)
 	return row
