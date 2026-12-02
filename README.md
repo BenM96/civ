@@ -248,8 +248,11 @@ Buildings live inside your hub rather than on the map. Open **Buildings** on
 the bottom bar (or press B) to see what you can build and what your hub
 has. Each needs its tech first (see Research). A building is paid for when
 you order it and is ready at the end of the turn (you can cancel it before
-then for a full refund). Every building costs 5 Sediment and 2 Titanium for
-now.
+then for a refund). Buildings cost more the more you have built: your first
+costs 5 Titanium + 5 Sediment, and each one after costs 5 more of each (10 +
+10, then 15 + 15...), whatever the type. The Greenhouse you start with
+doesn't count. Cancelling one gives back what the latest one cost, and the
+next costs that again.
 
 | Building | Tech | Needs | Most | What it does |
 |---|---|---|---|---|

@@ -119,6 +119,11 @@ var buildings: Array[Building] = []
 ## (see run_hub()).
 var building_queue: Array[String] = []
 
+## Buildings this colony has ordered (cancelled ones aside; the Greenhouse it
+## starts with doesn't count). Each makes the next cost more (see
+## get_building_cost()). Part of the saved game.
+var buildings_built := 0
+
 ## One of every building type, for looking up names, costs and limits.
 var building_types: Array[Building] = Building.create_all()
 
@@ -329,6 +334,18 @@ func has_building_tech(building_id: String) -> bool:
 	return research.has_building_tech(building_id)
 
 
+## What the next building costs (any type): 5 Titanium and 5 Sediment, and 5
+## more of each for every building ordered before (see Building.cost_after()).
+func get_building_cost() -> Dictionary:
+	return Building.cost_after(buildings_built)
+
+
+## What cancelling a building under construction gives back: what the
+## latest one ordered cost.
+func get_building_refund() -> Dictionary:
+	return Building.cost_after(buildings_built - 1)
+
+
 ## Why the hub can't order a `building_id` right now, or "" if it can.
 func get_building_refusal(building_id: String) -> String:
 	var type := get_building_type(building_id)
@@ -342,8 +359,8 @@ func get_building_refusal(building_id: String) -> String:
 		return "the hub already has the most it can (%d)" % limit
 	if type.requires != "" and count_buildings(type.requires) == 0:
 		return "needs a %s first" % Building.get_name_for(type.requires)
-	if not can_afford(type.cost):
-		return "need %s" % Cost.format(type.cost)
+	if not can_afford(get_building_cost()):
+		return "need %s" % Cost.format(get_building_cost())
 	return ""
 
 
@@ -354,21 +371,27 @@ func order_building(building_id: String) -> String:
 	if reason != "":
 		return reason
 	var type := get_building_type(building_id)
-	change_resources(type.cost, -1)
+	var cost := get_building_cost()
+	change_resources(cost, -1)
+	buildings_built += 1
 	building_queue.append(building_id)
-	unit_event.emit("Started building a %s (%s) - ready at the end of the turn" % [type.display_name, Cost.format(type.cost)])
+	unit_event.emit("Started building a %s (%s) - ready at the end of the turn" % [type.display_name, Cost.format(cost)])
 	buildings_changed.emit()
 	return ""
 
 
-## Calls off a building still under construction, refunding it in full.
+## Calls off a building still under construction. The refund is what the
+## latest building ordered cost (get_building_refund()), so the next one
+## costs that again.
 func cancel_building(index: int) -> bool:
 	if index < 0 or index >= building_queue.size():
 		return false
 	var type := get_building_type(building_queue[index])
+	var refund := get_building_refund()
 	building_queue.remove_at(index)
-	change_resources(type.cost, 1)
-	unit_event.emit("Cancelled the %s (refunded %s)" % [type.display_name, Cost.format(type.cost)])
+	buildings_built -= 1
+	change_resources(refund, 1)
+	unit_event.emit("Cancelled the %s (refunded %s)" % [type.display_name, Cost.format(refund)])
 	buildings_changed.emit()
 	return true
 
@@ -1137,6 +1160,7 @@ func to_dict() -> Dictionary:
 		"hex": SaveGame.hex_to_data(hex),
 		"collapsed": collapsed,
 		"military_trained": military_trained,
+		"buildings_built": buildings_built,
 		"regroup_active": regroup_active,
 		"inventory": SaveGame.resources_to_data(inventory),
 		"units_named": _units_ever_had.duplicate(),
@@ -1200,6 +1224,7 @@ func load_dict(data: Dictionary) -> void:
 		for unit_id in data["healing_order"].get(room.id, []):
 			room.healing_order.append(int(unit_id))
 	military_trained = int(data["military_trained"])
+	buildings_built = int(data["buildings_built"])
 	regroup_active = bool(data["regroup_active"])
 	fobs.load_dict(data)
 	hub.load_dict(data)

@@ -14,11 +14,10 @@ extends RefCounted
 ## name, description and whatever else it needs in _init(), and add it to
 ## Registry.buildings().
 
-## What every building costs for now.
-const STANDARD_COST := {
-	ResourceDeposit.Type.SEDIMENT: 5,
-	ResourceDeposit.Type.TITANIUM: 2,
-}
+## The first building a colony builds costs this much Titanium and this much
+## Sediment; each one after costs COST_STEP more of each (see cost_after()).
+const BASE_COST := 5
+const COST_STEP := 5
 
 ## Saved in save files - never change one once it's in use.
 var id := ""
@@ -27,13 +26,18 @@ var description := ""
 ## Resources this building adds to the hub's stockpile every turn:
 ## ResourceDeposit.Type -> int.
 var output: Dictionary = {}
-## What building one costs: ResourceDeposit.Type -> int.
-var cost: Dictionary = STANDARD_COST
 ## How many a hub may have (finished and under construction).
 var max_count := 1
 ## A building the hub must have first (its id), or "" for none - e.g. a
 ## Regen Lab needs a Med Bay.
 var requires := ""
+
+
+## What a building costs once the colony has built `built` (see
+## Player.buildings_built): the same for every type.
+static func cost_after(built: int) -> Dictionary:
+	var amount := BASE_COST + COST_STEP * maxi(built, 0)
+	return {ResourceDeposit.Type.TITANIUM: amount, ResourceDeposit.Type.SEDIMENT: amount}
 
 
 ## One of every building type, in the order the Buildings panel lists them.

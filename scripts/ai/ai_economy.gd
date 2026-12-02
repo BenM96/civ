@@ -430,10 +430,11 @@ func aim_buildings() -> void:
 		var reason := ai.player.get_building_refusal(type.id)
 		if reason != "" and not reason.begins_with("need "):
 			continue  # Locked, or at its limit.
-		if reason == "" and ai.budget.affordable(type.cost) and ai._order(Orders.build_building(type.id)):
-			ai.budget.spend(type.cost)
+		var cost := ai.player.get_building_cost()  # Rises with each one ordered.
+		if reason == "" and ai.budget.affordable(cost) and ai._order(Orders.build_building(type.id)):
+			ai.budget.spend(cost)
 			continue
-		ai.budget.save_for(type.cost)
+		ai.budget.save_for(cost)
 		return
 
 

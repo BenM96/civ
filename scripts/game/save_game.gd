@@ -13,7 +13,7 @@ extends RefCounted
 
 const FILE := "user://savegame.json"
 ## Bump when the format changes in a way old saves can't be loaded.
-const VERSION := 2
+const VERSION := 3
 
 
 ## The whole game as plain data.
