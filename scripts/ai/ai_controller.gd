@@ -45,7 +45,7 @@ extends RefCounted
 ## Alongside the economy it trains an army while there's biomass to feed it
 ## (see _next_army_unit()) and researches what it can afford: first the
 ## techs on the way to a Barracks and a Med Bay (the Miner fetching their
-## Electrum from the start), then the cheapest on offer. In phases 1-4 these get what the project leaves over; in phase 5
+## Electrum once a Titanium and a Sediment extractor are online), then the cheapest on offer. In phases 1-4 these get what the project leaves over; in phase 5
 ## they come before the project. Hub buildings come before all of it: every
 ## one it's allowed is ordered as soon as it's unlocked and affordable, and
 ## until then it saves up and the Miner fetches the rest.

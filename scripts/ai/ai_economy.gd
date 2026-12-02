@@ -440,7 +440,8 @@ func aim_buildings() -> void:
 
 ## Hub buildings the AI pushes for before anything else in research: their
 ## techs (and any tech before them on the same tree) come first, and the
-## Miner fetches the Electrum for them whatever the phase. Once every one
+## Miner fetches the Electrum for them as soon as a Titanium and a Sediment
+## extractor are online. Once every one
 ## of these is built, research goes back to the cheapest techs on offer.
 const PRIORITY_BUILDINGS: Array[String] = [BarracksBuilding.ID, MedBayBuilding.ID]
 
@@ -448,9 +449,10 @@ const PRIORITY_BUILDINGS: Array[String] = [BarracksBuilding.ID, MedBayBuilding.I
 ## Researches the techs on offer (the next on each tree) that we can afford.
 ## While a PRIORITY_BUILDINGS tech is still to come, the techs on the way to
 ## it go first (_on_priority_path()) and the Miner is asked for their
-## Electrum; otherwise it's cheapest first. If the first one is out of
-## reach and `ask_miner` (or it's on a priority path), asks the Miner for
-## the Electrum.
+## Electrum once a Titanium and a Sediment extractor are online; otherwise
+## it's cheapest first. If the first one is out of reach and `ask_miner`
+## (or it's on a priority path and those extractors are online), asks the
+## Miner for the Electrum.
 func aim_research(ask_miner: bool) -> void:
 	if ai.player.tech_trees == null:
 		return
@@ -473,7 +475,7 @@ func aim_research(ask_miner: bool) -> void:
 		if reason == "" and ai.budget.affordable(cost) and ai._order(Orders.research(tech_id)):
 			ai.budget.spend(cost)
 		elif reason.begins_with("need ") and not asked:
-			if ask_miner or _on_priority_path(tech_id):
+			if ask_miner or (_on_priority_path(tech_id) and ai.harvest.core_online()):
 				ai.budget.save_for(cost)
 			asked = true
 

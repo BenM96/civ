@@ -35,7 +35,7 @@ func plan_harvesting() -> void:
 	var incoming := _incoming_resources()
 	var queue: Array = []
 	var lab := ai.player.has_tech(ResearchMission.TECH)
-	if lab or _core_online():
+	if lab or core_online():
 		var gold := ResourceDeposit.Type.GOLD
 		if _gold_short(incoming):
 			for u in ai.player.units:
@@ -93,7 +93,7 @@ func plan_harvesting() -> void:
 
 
 ## Whether a Titanium and a Sediment extractor are both online.
-func _core_online() -> bool:
+func core_online() -> bool:
 	var producing := {}
 	for h in ai.player.get_producing_extractors():
 		producing[ai.map.get_tile(h).deposit.type] = true

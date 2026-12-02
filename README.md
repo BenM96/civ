@@ -479,8 +479,8 @@ extractors while biomass production is below +3, and Gold extractors only
 while they hold less than twice what their next military unit costs in
 Gold. Alongside, they train an army to use up their biomass and research what
 they can afford: first the Barracks and Med Bay techs (and any tech before
-them on their trees), with the Miner fetching the Electrum for them from the
-start, then whatever is cheapest. Hub buildings come first of all (after repairing their hub
+them on their trees), with the Miner fetching the Electrum for them once a
+Titanium and a Sediment extractor are online, then whatever is cheapest. Hub buildings come first of all (after repairing their hub
 whenever it's damaged): they order every building they're allowed as soon as
 it's unlocked, saving up and sending the Miner for any they can't afford yet.
 
