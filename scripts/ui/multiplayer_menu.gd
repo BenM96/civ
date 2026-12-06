@@ -7,6 +7,8 @@ extends Node
 ## lobby changes.
 
 const ADDRESS_WIDTH := 220
+const FRIEND_NAME_WIDTH := 220
+const FRIEND_LIST_HEIGHT := 180
 
 var menu: MainMenu
 ## The network session (the autoload "Net").
@@ -15,6 +17,8 @@ var net: NetSession:
 		return NetSession.main
 ## Why the last session ended, shown on the host/join screen.
 var _message := ""
+## Whether the lobby shows the Steam friends to invite.
+var _friends_open := false
 ## The last address typed in to join.
 static var _last_address := "127.0.0.1"
 
@@ -47,6 +51,7 @@ func _on_net_changed() -> void:
 ## Host or join.
 func show_start() -> void:
 	menu._clear()
+	_friends_open = false
 	var panel := menu._panel
 	panel.add_child(UiStyle.heading("Multiplayer"))
 	if _message != "":
@@ -198,7 +203,10 @@ func show_lobby() -> void:
 		net.leave()
 		show_start()))
 	if net.steam.lobby_id != 0:
-		buttons.add_child(UiStyle.make_button("Invite friends", net.steam.invite_friends))
+		var invite := UiStyle.make_button("Hide friends" if _friends_open else "Invite friends", func() -> void:
+			_friends_open = not _friends_open
+			show_lobby())
+		buttons.add_child(invite)
 	var gap := Control.new()
 	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	buttons.add_child(gap)
@@ -210,6 +218,41 @@ func show_lobby() -> void:
 	else:
 		buttons.add_child(UiStyle.note("Waiting for the host to start..."))
 	panel.add_child(buttons)
+	if _friends_open and net.steam.lobby_id != 0:
+		panel.add_child(MainMenu._spacer(4))
+		_add_friend_list(panel)
+
+
+## The online Steam friends, each with an Invite button.
+func _add_friend_list(panel: Control) -> void:
+	var friends := net.steam.online_friends()
+	if friends.is_empty():
+		panel.add_child(UiStyle.note("None of your Steam friends are online."))
+		return
+	panel.add_child(UiStyle.note("They get a Steam invite; they need the game running to accept it."))
+	var rows := GridContainer.new()
+	rows.columns = 2
+	rows.add_theme_constant_override("h_separation", 10)
+	rows.add_theme_constant_override("v_separation", 4)
+	for friend in friends:
+		var who := Label.new()
+		who.text = friend.name + ("  (in game)" if friend.in_game else "")
+		who.custom_minimum_size.x = FRIEND_NAME_WIDTH
+		who.clip_text = true
+		rows.add_child(who)
+		var sent: bool = net.steam.invited.has(friend.id)
+		var button := UiStyle.make_button("Invited" if sent else "Invite", func() -> void:
+			if net.steam.invite(friend.id):
+				show_lobby())
+		button.disabled = sent
+		button.custom_minimum_size.x = 90
+		rows.add_child(button)
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.add_child(rows)
+	panel.add_child(scroll)
+	var list_size := rows.get_combined_minimum_size()
+	scroll.custom_minimum_size = Vector2(list_size.x + MainMenu.SCROLLBAR_ROOM, minf(list_size.y, FRIEND_LIST_HEIGHT))
 
 
 static func _warning(text: String) -> Label:

@@ -33,6 +33,10 @@ signal invite_accepted(lobby_id: int)
 ## lobbies, invites and relays all work with it, but Steam shows the game
 ## as Spacewar. Swap in our own App ID once the game has a Steam page.
 const STEAM_APP_ID := 480
+## Steam's k_EFriendFlagImmediate (actual friends, not groups or requests).
+const FRIEND_FLAG_IMMEDIATE := 4
+## Steam's k_EPersonaStateOffline.
+const PERSONA_OFFLINE := 0
 ## Steam's k_ELobbyTypeFriendsOnly.
 const LOBBY_FRIENDS_ONLY := 1
 ## Steam's k_EResultOK (lobby_created) and k_EChatRoomEnterResponseSuccess (lobby_joined).
@@ -45,6 +49,8 @@ const LOBBY_VALUE := "extracting_mars"
 var available := false
 ## The lobby we're in, or 0.
 var lobby_id := 0
+## Friends invited to this lobby so far (Steam id -> true).
+var invited: Dictionary = {}
 
 var _steam: Object
 
@@ -91,16 +97,46 @@ func join_lobby(id: int) -> void:
 	_steam.call("joinLobby", id)
 
 
-## Opens Steam's invite-a-friend window for our lobby.
-func invite_friends() -> void:
-	if available and lobby_id != 0:
-		_steam.call("activateGameOverlayInviteDialog", lobby_id)
+## The player's online Steam friends, those running this game first, then
+## by name: [{id, name, in_game}]. Invites are sent from our own list
+## (see invite()) rather than Steam's overlay, which only appears when Steam
+## itself launched the game.
+func online_friends() -> Array[Dictionary]:
+	var result: Array[Dictionary] = []
+	if not available:
+		return result
+	for i in int(_steam.call("getFriendCount", FRIEND_FLAG_IMMEDIATE)):
+		var id: int = _steam.call("getFriendByIndex", i, FRIEND_FLAG_IMMEDIATE)
+		if int(_steam.call("getFriendPersonaState", id)) == PERSONA_OFFLINE:
+			continue
+		var game: Dictionary = _steam.call("getFriendGamePlayed", id)
+		result.append({
+			"id": id,
+			"name": str(_steam.call("getFriendPersonaName", id)),
+			"in_game": int(game.get("id", 0)) == STEAM_APP_ID,
+		})
+	result.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		if a.in_game != b.in_game:
+			return a.in_game
+		return a.name.naturalnocasecmp_to(b.name) < 0)
+	return result
+
+
+## Sends a friend a Steam invite to our lobby. Returns whether Steam took it.
+func invite(friend_id: int) -> bool:
+	if not available or lobby_id == 0:
+		return false
+	var sent := bool(_steam.call("inviteUserToLobby", lobby_id, friend_id))
+	if sent:
+		invited[friend_id] = true
+	return sent
 
 
 func leave_lobby() -> void:
 	if available and lobby_id != 0:
 		_steam.call("leaveLobby", lobby_id)
 	lobby_id = 0
+	invited.clear()
 
 
 func _on_lobby_created(result: int, id: int) -> void:
