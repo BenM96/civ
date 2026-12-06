@@ -10,9 +10,10 @@ func _init() -> void:
 		"  - Foundations make every unit move three times as fast across them.\n" +
 		"  - Conveyor belts connect the hub to other structures.\n" +
 		"  - Extractors mine resources, as long as they are connected to the hub by belts.\n\n" +
-		"Give your Builder Build Extractor on a deposit and it lays the foundations and belts " +
-		"out to it for you. Foundations cost Sediment and belts Titanium - more the further " +
-		"they are from the hub - so keep your Miner harvesting.\n\n" +
+		"If you order a Builder to build an extractor, it automatically builds any missing " +
+		"foundations and belts needed to connect it to the hub - you don't have to lay them " +
+		"yourself. Foundations cost Sediment and belts Titanium - more the further they are " +
+		"from the hub - so keep your Miner harvesting.\n\n" +
 		"Let's start by connecting a Titanium and a Sediment deposit to the hub.")
 
 
