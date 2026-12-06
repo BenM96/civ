@@ -85,13 +85,20 @@ func apply(_map: HexMap, _h: Vector2i, _owner_faction: int) -> void:
 
 
 ## What building it at `h` costs `player` (most cost the same anywhere;
-## foundations cost more the further they are from the hub).
+## foundations, belts and extractors cost more the further they are from the
+## hub).
 func get_cost_at(_player: Player, _h: Vector2i) -> Dictionary:
 	return cost
 
 
 func get_cost_text() -> String:
 	return Cost.format(cost)
+
+
+## The price to show on a build order now (FOBs and Supply Depots go up as
+## you build them).
+func get_cost_now_text(player: Player) -> String:
+	return Cost.format(get_cost_at(player, player.hex))
 
 
 ## Whether the unit must work from a neighbouring tile rather than stand on

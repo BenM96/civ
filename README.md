@@ -670,7 +670,9 @@ extractors get that). For a steady income:
    are a big investment unless a depot is near.
 2. Build **conveyor belts** on the foundations, including on the deposit.
    Each costs Titanium in the same distance bands (1, 3, 10 or 20).
-3. Build an **extractor** on top of the belt on the deposit. A Biomass
+3. Build an **extractor** on top of the belt on the deposit. It costs
+   Titanium and Sediment, as much of each as a foundation or belt on its
+   tile (1 + 1 near your hub, up to 20 + 20 far out). A Biomass
    extractor adds 2 to your biomass production while its deposit lasts;
    Titanium, Sediment and Gold extractors deliver 0.2 per turn (1 every 5
    turns) and Electrum ones 0.1 (1 every 10).

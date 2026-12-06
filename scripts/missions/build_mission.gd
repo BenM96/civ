@@ -50,8 +50,7 @@ static func menu_choices(player: Player, _unit: Unit) -> Array:
 		elif b.line_of != "":
 			var line_name := player.get_buildable(b.line_of).display_name
 			var locked := player.get_buildable_refusal(b)
-			# The price now (FOBs and Supply Depots go up as you build them).
-			var label := "Build %s (%s, + %ss to hub)" % [b.display_name, Cost.format(b.get_cost_at(player, player.hex)), line_name]
+			var label := "Build %s (%s, + %ss to hub)" % [b.display_name, b.get_cost_now_text(player), line_name]
 			choices.append(["build:" + b.id, label + ("  - %s" % locked if locked != "" else ""),
 				"Pick %s: lays foundations and %ss from the hub to it where missing, then builds the %s. Pays as it goes.\nCosts %s." % [b.site_name,
 					line_name, b.display_name, b.get_cost_text()], locked == "", "Can't yet: %s." % locked])

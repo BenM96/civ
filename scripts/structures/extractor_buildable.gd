@@ -6,7 +6,8 @@ extends Buildable
 ## its resource every turn - how much depends on the resource (see
 ## extractor_output in its file in scripts/resources/). Ordering one also
 ## lays the foundations and belts from the hub to it, and under it (line_of =
-## "conveyor", requires "conveyor").
+## "conveyor", requires "conveyor"). Costs Titanium and Sediment, as much of
+## each as a foundation or belt on its tile (see get_cost_at()).
 
 
 ## What an extractor on a deposit of `type` delivers per turn.
@@ -17,7 +18,7 @@ static func output_for(type: ResourceDeposit.Type) -> float:
 func _init() -> void:
 	id = "extractor"
 	display_name = "Extractor"
-	cost = {ResourceDeposit.Type.TITANIUM: 2, ResourceDeposit.Type.SEDIMENT: 2}
+	cost = {ResourceDeposit.Type.TITANIUM: 1, ResourceDeposit.Type.SEDIMENT: 1}
 	build_turns = 1
 	structure_type = Structure.Type.EXTRACTOR
 	can_be_captured = true
@@ -25,6 +26,25 @@ func _init() -> void:
 	requires = ["conveyor"]
 	line_of = "conveyor"
 	site_name = "a deposit"
+
+
+## Titanium and Sediment for an extractor: as much of each as a foundation or
+## belt on the same tile costs (FoundationBuildable.SEDIMENT_BY_DISTANCE, by
+## distance from the hub or the nearest linked Supply Depot).
+func get_cost_at(player: Player, h: Vector2i) -> Dictionary:
+	if player == null:
+		return cost
+	var x := FoundationBuildable.sediment_at(player.get_build_distance(h))
+	return {ResourceDeposit.Type.TITANIUM: x, ResourceDeposit.Type.SEDIMENT: x}
+
+
+func get_cost_text() -> String:
+	return "1-20 Titanium + as much Sediment, more the further from the hub or a Supply Depot"
+
+
+## The price depends on where it goes, so the order shows the range.
+func get_cost_now_text(_player: Player) -> String:
+	return "1-20 Titanium + Sediment"
 
 
 func get_invalid_reason(map: HexMap, h: Vector2i) -> String:
