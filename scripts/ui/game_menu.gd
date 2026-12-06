@@ -59,6 +59,8 @@ func _init(p_hud: Hud) -> void:
 		tips_on = not tips_on
 		hud.tips_toggled.emit(tips_on))
 	_tips_button.tooltip_text = "Popups that explain things the first time they come up."
+	box.add_child(volume_row("Music", GameAudio.get_music_volume(), GameAudio.set_music_volume))
+	box.add_child(volume_row("Sound effects", GameAudio.get_sfx_volume(), GameAudio.set_sfx_volume))
 	# TESTING ONLY - remove before release (with Orders.debug_resources()).
 	var debug := _add(box, "+%d of every resource (test)" % Orders.DEBUG_RESOURCE_AMOUNT,
 		func() -> void: hud.debug_resources_requested.emit())
@@ -99,6 +101,19 @@ func _add(box: VBoxContainer, text: String, on_pressed: Callable) -> Button:
 	b.custom_minimum_size = Vector2(280, 40)
 	box.add_child(b)
 	return b
+
+
+## A label and a volume slider (see GameAudio.make_slider()), for this menu
+## and the main menu.
+static func volume_row(text: String, value: float, setter: Callable) -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	var label := Label.new()
+	label.text = text
+	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(label)
+	row.add_child(GameAudio.make_slider(value, setter))
+	return row
 
 
 func _tips_text() -> String:

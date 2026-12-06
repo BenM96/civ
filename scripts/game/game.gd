@@ -246,6 +246,8 @@ func submit(order: Dictionary) -> String:
 	var briefing_had_units := hud.get_open_section() == Hud.Section.BRIEFING \
 		and not local_player.get_units_needing_orders().is_empty()
 	var reason := orders.submit(local_player.id, order)
+	if reason == "" and order.get("order", "") == "mission":
+		GameAudio.play("order")  # The unit's radio acknowledging.
 	if reason == "" and briefing_had_units and local_player.get_units_needing_orders().is_empty() \
 			and hud.get_open_section() == Hud.Section.BRIEFING:
 		hud.close_section()
@@ -544,14 +546,14 @@ func _on_colonies_eliminated(eliminated: Array[Player]) -> void:
 	if local_player in turns.players and turns.players.all(local_player.is_ally):
 		_end_game("Victory",
 			"Every rival colony has collapsed. Mars is yours (turn %d)." % turns.turn,
-			Color(0.45, 0.95, 0.4))
+			Color(0.45, 0.95, 0.4), true)
 
 
-func _end_game(title: String, message: String, color: Color) -> void:
+func _end_game(title: String, message: String, color: Color, won := false) -> void:
 	_game_over = true
 	turns.stop()
 	targeting.cancel()
-	hud.show_game_over(title, message, color)
+	hud.show_game_over(title, message, color, won)
 
 
 # --- Input -----------------------------------------------------------------

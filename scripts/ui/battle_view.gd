@@ -34,6 +34,13 @@ const MARGIN_TOP := 178.0
 const INITIATIVE_ICON_SIZE := 56.0
 const MARGIN_BOTTOM := 90.0
 const MARGIN_SIDE := 40.0
+## What each kind of unit sounds like firing (see GameAudio).
+const SHOT_SOUNDS := {
+	Unit.UnitType.INFANTRY: "shot_rifle",
+	Unit.UnitType.CIVILIAN: "shot_rifle",
+	Unit.UnitType.ARMOUR: "shot_cannon",
+	Unit.UnitType.AIR: "shot_air",
+}
 
 var _report: Dictionary
 var _map: HexMap
@@ -105,6 +112,14 @@ func _ready() -> void:
 	_layout()
 
 
+func _enter_tree() -> void:
+	GameAudio.duck(true)  # The music steps back for the battle.
+
+
+func _exit_tree() -> void:
+	GameAudio.duck(false)
+
+
 ## Space skips every remaining battle this turn (like "Skip all battles").
 func _input(event: InputEvent) -> void:
 	var key := event as InputEventKey
@@ -117,6 +132,7 @@ func _input(event: InputEvent) -> void:
 ## Plays the whole battle, then emits `finished`.
 func play() -> void:
 	await get_tree().process_frame  # So callers can always await `finished`.
+	GameAudio.play("battle_start")
 	await _wait(0.5)
 	for event: Dictionary in _report["events"]:
 		if _skip:
@@ -135,7 +151,8 @@ func _shoot(event: Dictionary) -> void:
 	var target: Dictionary = _units[event["to"]]
 	if shooter["air"]:  # Turns to face its target.
 		shooter["heading"] = (_unit_pos(target) - _unit_pos(shooter)).angle() + PI / 2.0
-	# The shooter pulses...
+	# The shooter pulses (and fires)...
+	_sound(SHOT_SOUNDS.get(int(_report["units"][event["from"]]["unit_type"]), "shot_rifle"))
 	await _animate(PULSE_TIME, func(t: float) -> void: shooter["scale"] = 1.0 + 0.3 * sin(t * PI))
 	# ...a bullet flies...
 	var from := _unit_pos(shooter)
@@ -147,8 +164,10 @@ func _shoot(event: Dictionary) -> void:
 	var hp_after := float(event["hp"])
 	if event["damage"] > 0:
 		_popup("-%d" % event["damage"], event["to"], Color(1.0, 0.35, 0.3))
+		_sound("hit")
 	else:
 		_popup("no effect", event["to"], Color(0.8, 0.8, 0.8))
+		_sound("ricochet")
 	await _animate(HIT_TIME, func(t: float) -> void:
 		target["flash"] = 1.0 - t
 		target["hp"] = lerpf(hp_before, hp_after, t))
@@ -178,6 +197,7 @@ func _flee(id: int) -> void:
 	var dir: Vector2 = nearest[1]
 	if v["air"]:
 		v["heading"] = dir.angle() + PI / 2.0
+	_sound("flee")
 	var distance: float = nearest[0] + v["radius"] * 3.0 + 60.0  # Clear of the edge, label too.
 	await _animate(FLEE_TIME, func(t: float) -> void:
 		v["offset"] = dir * distance * t * t  # Speeds up as it goes.
@@ -194,6 +214,7 @@ func _die(id: int) -> void:
 		await _crash(id)
 		return
 	_popup("Destroyed", id, Color(1.0, 0.3, 0.25))
+	_sound("explosion")
 	await _animate(DIE_TIME, func(t: float) -> void:
 		v["scale"] = 1.0 + t * 0.6
 		v["alpha"] = 1.0 - t)
@@ -204,6 +225,7 @@ func _die(id: int) -> void:
 func _crash(id: int) -> void:
 	var v: Dictionary = _units[id]
 	_popup("Shot down!", id, Color(1.0, 0.3, 0.25))
+	_sound("plane_fall")
 	var fall: Vector2 = v["ground"] - v["base"]
 	var start_heading: float = v["heading"]
 	await _animate(CRASH_TIME, func(t: float) -> void:
@@ -211,12 +233,20 @@ func _crash(id: int) -> void:
 		v["heading"] = start_heading + t * t * PI * 2.5
 		v["scale"] = 1.0 - 0.25 * t)
 	v["burning"] = true
+	_sound("explosion")
 	set_process(true)
 
 
 ## Burning wrecks flicker, so keep redrawing while there are any.
 func _process(_delta: float) -> void:
 	queue_redraw()
+
+
+## Plays an effect (see GameAudio), a little different each time - unless
+## the player is skipping the replay.
+func _sound(sound_name: String) -> void:
+	if not _skip:
+		GameAudio.play_varied(sound_name)
 
 
 func _popup(text: String, id: int, color: Color) -> void:

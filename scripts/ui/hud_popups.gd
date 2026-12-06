@@ -77,6 +77,7 @@ func show_starvation(report: Dictionary) -> void:
 		_waiting_popups.append(show_starvation.bind(report))
 		return
 	hud.close_section()
+	GameAudio.play("starvation")
 	var shade := ColorRect.new()
 	shade.set_anchors_preset(Control.PRESET_FULL_RECT)
 	shade.color = Color(0.6, 0.05, 0.02, 0.0)
@@ -161,8 +162,10 @@ func _starvation_text(report: Dictionary) -> String:
 	return "\n\n".join(lines)
 
 
-## Covers the screen with a final message and a Play Again button.
-func show_game_over(title: String, message: String, color: Color) -> void:
+## Covers the screen with a final message and a Play Again button. `won`
+## picks the fanfare over the sad notes.
+func show_game_over(title: String, message: String, color: Color, won := false) -> void:
+	GameAudio.play("victory" if won else "defeat")
 	game_over = true
 	hud.top_bar.end_turn_button.disabled = true
 	_waiting_popups.clear()
@@ -178,6 +181,7 @@ func show_winner(title: String, message: String, color: Color) -> void:
 	if popup:
 		_waiting_popups.append(show_winner.bind(title, message, color))
 		return
+	GameAudio.play("victory")
 	_show_popup(title, message, color, true)
 
 
@@ -200,6 +204,7 @@ func _play_notice(notice: Dictionary) -> void:
 	# A heads-up (e.g. an enemy sighted): amber, no flash, shake or red edges.
 	var alert: bool = notice.get("alert", false)
 	var color := HUB_STRIKE_COLOR if good else (ALERT_COLOR if alert else Hud.STARVING_COLOR)
+	GameAudio.play("notice_good" if good else ("alert" if alert else "warning"))
 	var layer := Control.new()
 	layer.set_anchors_preset(Control.PRESET_FULL_RECT)
 	layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -308,6 +313,7 @@ func show_colony_destroyed(other: String) -> void:
 		_waiting_popups.append(show_colony_destroyed.bind(other))
 		return
 	hud.close_section()
+	GameAudio.play("victory")
 	var shade := ColorRect.new()
 	shade.set_anchors_preset(Control.PRESET_FULL_RECT)
 	shade.color = Color(0.35, 0.25, 0.0, 0.0)
@@ -365,6 +371,7 @@ func show_tip(tip: Tutorial, on_closed: Callable) -> void:
 	if popup:
 		_waiting_popups.append(show_tip.bind(tip, on_closed))
 		return
+	GameAudio.play("tip")
 	var shade := ColorRect.new()
 	shade.set_anchors_preset(Control.PRESET_FULL_RECT)
 	shade.color = Color(0, 0, 0, 0.0)

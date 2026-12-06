@@ -279,8 +279,8 @@ func show_starvation(report: Dictionary) -> void:
 	popups.show_starvation(report)
 
 
-func show_game_over(title: String, message: String, color: Color) -> void:
-	popups.show_game_over(title, message, color)
+func show_game_over(title: String, message: String, color: Color, won := false) -> void:
+	popups.show_game_over(title, message, color, won)
 
 
 func show_winner(title: String, message: String, color: Color) -> void:

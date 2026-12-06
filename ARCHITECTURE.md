@@ -77,6 +77,7 @@ What each folder is for:
 | `ai/` | `AiController`: plays a colony by sending `Orders`, with its parts `AiBudget`, `AiEconomy`, `AiHarvest`, `AiMilitary` and `AiSites` (what lines would cost) | `game/Orders` and read-only use of everything |
 | `ui/` | `Hud` (frame, section panel, log) with `HudTopBar`, `HudBottomBar` and `HudPopups` (popups, banners and tutorial tips), `GameMenu` (the Esc menu), one `HudPanel` per section, `BattleView` (battle replay), `UiStyle`, `TopBarIcon` | reads everything, writes nothing |
 | `tutorials/` | `Tutorial` (one tip: its trigger, text and optional picture) and one file per tip, in folders by kind; `SupplyDepotDiagram` (the Supply Depot tip's animation). `Registry.tutorials()` lists them | `core/`, `units/`, `techs/` |
+| `audio/` (scripts) | `GameAudio`, the autoload "Sound": background music (ducked under battle replays), sound effects by name (`GameAudio.play("warning")`), a click on every button, and the music/effects volume sliders (saved in `user://settings.cfg`). Call its static functions, not `Sound.`: they do nothing without the autoload, e.g. in `-s` test scripts. The sounds themselves are in `res://audio/`, all made by `tools/make_sounds.gd`; any file can be swapped for a recording of the same name | nothing (UI calls it) |
 | `disabled/` | Removed units and techs kept for later. Godot ignores it | - |
 
 ### The rules the code follows

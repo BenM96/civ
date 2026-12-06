@@ -87,6 +87,9 @@ func show_title_screen() -> void:
 	if load_button.disabled:
 		load_button.tooltip_text = "No saved game yet."
 	_panel.add_child(load_button)
+	_panel.add_child(_spacer(12))
+	_panel.add_child(GameMenu.volume_row("Music", GameAudio.get_music_volume(), GameAudio.set_music_volume))
+	_panel.add_child(GameMenu.volume_row("Sound effects", GameAudio.get_sfx_volume(), GameAudio.set_sfx_volume))
 
 
 ## The game setup screen, rebuilt from `setup` after every change.

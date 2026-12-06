@@ -1,0 +1,510 @@
+extends SceneTree
+## Makes the game's sounds and music (res://audio/) from scratch: every
+## effect and both music tracks are synthesised here, so there are no
+## outside recordings. Run it again after changing a sound:
+##
+##   Godot_v4.7.2-stable_win64_console.exe --headless --path . -s res://tools/make_sounds.gd
+##   Godot_v4.7.2-stable_win64_console.exe --headless --path . --import
+##
+## (Pass `sfx` or `music` after `--` to make only one kind; the music takes a
+## minute or two.) Any of the files can also be swapped for a real recording
+## with the same name - see Sound for what plays when.
+
+const SFX_RATE := 44100
+const MUSIC_RATE := 22050
+const SFX_DIR := "res://audio/sfx/"
+const MUSIC_DIR := "res://audio/music/"
+
+var _rng := RandomNumberGenerator.new()
+
+
+func _init() -> void:
+	var args := OS.get_cmdline_user_args()
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(SFX_DIR))
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(MUSIC_DIR))
+	if args.is_empty() or "sfx" in args:
+		_make_sfx()
+	if args.is_empty() or "music" in args:
+		_make_music()
+	quit()
+
+
+# --- Effects ---------------------------------------------------------------
+
+func _make_sfx() -> void:
+	_rng.seed = 1977
+	_save_mono("click", _click(), 0.35)
+	_save_mono("tip", _tip(), 0.5)
+	_save_mono("notice_good", _notice_good(), 0.6)
+	_save_mono("alert", _alert(), 0.5)
+	_save_mono("warning", _warning(), 0.6)
+	_save_mono("starvation", _starvation(), 0.6)
+	_save_mono("victory", _victory(), 0.7)
+	_save_mono("defeat", _defeat(), 0.65)
+	_save_mono("order", _order(), 0.45)
+	_save_mono("battle_start", _battle_start(), 0.75)
+	_save_mono("shot_rifle", _shot_rifle(), 0.55)
+	_save_mono("shot_cannon", _shot_cannon(), 0.75)
+	_save_mono("shot_air", _shot_air(), 0.55)
+	_save_mono("hit", _hit(), 0.6)
+	_save_mono("ricochet", _ricochet(), 0.4)
+	_save_mono("explosion", _explosion(), 0.8)
+	_save_mono("plane_fall", _plane_fall(), 0.45)
+	_save_mono("flee", _flee(), 0.4)
+	print("Sound effects written to ", SFX_DIR)
+
+
+## A soft tick for buttons.
+func _click() -> PackedFloat32Array:
+	var out := _buffer(0.05)
+	for i in out.size():
+		var t := float(i) / SFX_RATE
+		out[i] = sin(TAU * 1400.0 * t) * exp(-t * 140.0) + _rng.randf_range(-1, 1) * exp(-t * 900.0) * 0.3
+	return out
+
+
+## Two bell notes going up: a tutorial tip.
+func _tip() -> PackedFloat32Array:
+	var out := _buffer(1.0)
+	_bell(out, 0.0, 880.0, 0.7, 1.0)
+	_bell(out, 0.12, 1318.5, 0.8, 0.9)
+	return out
+
+
+## A bright rising arpeggio: good news.
+func _notice_good() -> PackedFloat32Array:
+	var out := _buffer(1.3)
+	var notes := [523.25, 659.25, 783.99, 1046.5]
+	for n in notes.size():
+		_brass(out, n * 0.08, notes[n], 0.9 - n * 0.12 if n < 3 else 0.9, 0.7)
+	return out
+
+
+## A sonar ping with an echo: a heads-up.
+func _alert() -> PackedFloat32Array:
+	var out := _buffer(1.4)
+	for echo in 3:
+		var start := echo * 0.32
+		var level := pow(0.4, echo)
+		for i in out.size():
+			var t := float(i) / SFX_RATE - start
+			if t < 0.0:
+				continue
+			var env := minf(t * 300.0, 1.0) * exp(-t * 5.0)
+			out[i] += (sin(TAU * 1050.0 * t) + 0.3 * sin(TAU * 2100.0 * t)) * env * level
+	return out
+
+
+## A two-tone klaxon, three times: something bad has happened.
+func _warning() -> PackedFloat32Array:
+	var out := _buffer(1.5)
+	var phase := 0.0
+	for i in out.size():
+		var t := float(i) / SFX_RATE
+		var step := int(t / 0.22)
+		var freq := 466.0 if step % 2 == 0 else 349.0
+		phase += freq / SFX_RATE
+		var saw := 2.0 * fmod(phase, 1.0) - 1.0
+		var square := 1.0 if fmod(phase, 1.0) < 0.5 else -1.0
+		var env := minf(t * 60.0, 1.0) * clampf((1.32 - t) * 8.0, 0.0, 1.0)
+		out[i] = (saw * 0.6 + square * 0.4) * env
+	return _lowpass(out, 2400.0)
+
+
+## Low notes sinking in a minor key: a unit has starved.
+func _starvation() -> PackedFloat32Array:
+	var out := _buffer(2.2)
+	var notes := [293.66, 277.18, 233.08]
+	for n in notes.size():
+		_pad_note(out, n * 0.45, notes[n], 1.2, 0.8)
+		_pad_note(out, n * 0.45, notes[n] / 2.0, 1.2, 0.5)
+	return _lowpass(out, 1500.0)
+
+
+## A fanfare ending on a big major chord: a rival colony destroyed, or the
+## game won.
+func _victory() -> PackedFloat32Array:
+	var out := _buffer(2.8)
+	_brass(out, 0.0, 392.0, 0.14, 0.7)
+	_brass(out, 0.16, 392.0, 0.14, 0.7)
+	_brass(out, 0.32, 523.25, 0.5, 0.8)
+	for f in [261.63, 329.63, 392.0, 523.25, 659.25]:
+		_brass(out, 0.85, f, 1.6, 0.45)
+	_drum(out, 0.85, 70.0, 0.9)
+	return out
+
+
+## A slow fall to a low minor chord: the game is lost.
+func _defeat() -> PackedFloat32Array:
+	var out := _buffer(3.4)
+	var notes := [392.0, 311.13, 261.63]
+	for n in notes.size():
+		_brass(out, n * 0.5, notes[n], 0.55, 0.55)
+	for f in [130.81, 155.56, 196.0]:
+		_pad_note(out, 1.5, f, 1.8, 0.6)
+	_drum(out, 1.5, 55.0, 0.8)
+	return _lowpass(out, 2000.0)
+
+
+## A radio squelch and two quick beeps: a unit acknowledging its orders.
+func _order() -> PackedFloat32Array:
+	var out := _buffer(0.42)
+	for i in out.size():
+		var t := float(i) / SFX_RATE
+		var squelch := _rng.randf_range(-1, 1) * (exp(-t * 60.0) * 0.5 if t < 0.06 else 0.0)
+		var beep := 0.0
+		if t > 0.06 and t < 0.15:
+			beep = sin(TAU * 1250.0 * t)
+		elif t > 0.19 and t < 0.3:
+			beep = sin(TAU * 1650.0 * t)
+		out[i] = squelch + beep * 0.6
+	out = _bandpass(out, 500.0, 3500.0)
+	return _smooth_edges(out, 0.004)
+
+
+## Three war-drum hits: a battle starts.
+func _battle_start() -> PackedFloat32Array:
+	var out := _buffer(1.6)
+	_drum(out, 0.0, 75.0, 0.8)
+	_drum(out, 0.22, 75.0, 0.7)
+	_drum(out, 0.5, 58.0, 1.0)
+	_brass(out, 0.5, 146.83, 0.9, 0.4)
+	_brass(out, 0.5, 220.0, 0.9, 0.3)
+	return out
+
+
+## A rifle crack: infantry firing.
+func _shot_rifle() -> PackedFloat32Array:
+	var out := _buffer(0.35)
+	for i in out.size():
+		var t := float(i) / SFX_RATE
+		out[i] = _rng.randf_range(-1, 1) * exp(-t * 28.0) + sin(TAU * (160.0 - t * 200.0) * t) * exp(-t * 35.0) * 0.8
+	return _lowpass(_highpass(out, 300.0), 6000.0)
+
+
+## A cannon boom: armour firing.
+func _shot_cannon() -> PackedFloat32Array:
+	var out := _buffer(0.9)
+	var phase := 0.0
+	for i in out.size():
+		var t := float(i) / SFX_RATE
+		phase += (40.0 + 110.0 * exp(-t * 12.0)) / SFX_RATE
+		out[i] = sin(TAU * phase) * exp(-t * 5.0) + _rng.randf_range(-1, 1) * exp(-t * 9.0) * 0.7
+	return _lowpass(out, 1800.0)
+
+
+## A short burst from an autocannon: aircraft firing.
+func _shot_air() -> PackedFloat32Array:
+	var out := _buffer(0.45)
+	for shot in 4:
+		var start := shot * 0.075
+		for i in out.size():
+			var t := float(i) / SFX_RATE - start
+			if t < 0.0:
+				continue
+			out[i] += _rng.randf_range(-1, 1) * exp(-t * 45.0) * 0.8 + sin(TAU * 220.0 * t) * exp(-t * 50.0) * 0.5
+	return _lowpass(_highpass(out, 200.0), 5000.0)
+
+
+## A metal thump: a shot landing.
+func _hit() -> PackedFloat32Array:
+	var out := _buffer(0.3)
+	var phase := 0.0
+	for i in out.size():
+		var t := float(i) / SFX_RATE
+		phase += (90.0 + 160.0 * exp(-t * 30.0)) / SFX_RATE
+		out[i] = sin(TAU * phase) * exp(-t * 18.0) + _rng.randf_range(-1, 1) * exp(-t * 40.0) * 0.6 \
+			+ sin(TAU * 720.0 * t) * exp(-t * 25.0) * 0.25
+	return _lowpass(out, 3000.0)
+
+
+## A whining ricochet: a shot that does nothing.
+func _ricochet() -> PackedFloat32Array:
+	var out := _buffer(0.55)
+	var phase := 0.0
+	for i in out.size():
+		var t := float(i) / SFX_RATE
+		var freq := 2600.0 - 1500.0 * t / 0.55 + 60.0 * sin(TAU * 30.0 * t)
+		phase += freq / SFX_RATE
+		out[i] = sin(TAU * phase) * minf(t * 200.0, 1.0) * exp(-t * 6.0) \
+			+ _rng.randf_range(-1, 1) * exp(-t * 200.0) * 0.5
+	return out
+
+
+## A long rumbling blast: a unit destroyed.
+func _explosion() -> PackedFloat32Array:
+	var out := _buffer(1.8)
+	var phase := 0.0
+	for i in out.size():
+		var t := float(i) / SFX_RATE
+		phase += (35.0 + 60.0 * exp(-t * 6.0)) / SFX_RATE
+		var crackle := _rng.randf_range(-1, 1) if _rng.randf() < 0.02 * exp(-t * 2.0) else 0.0
+		out[i] = _rng.randf_range(-1, 1) * exp(-t * 3.2) + sin(TAU * phase) * exp(-t * 3.0) * 0.9 + crackle * 0.6
+	return _lowpass(out, 900.0)
+
+
+## A falling whistle: an aircraft shot down (Sound plays the explosion when
+## it hits the ground).
+func _plane_fall() -> PackedFloat32Array:
+	var out := _buffer(0.9)
+	var phase := 0.0
+	for i in out.size():
+		var t := float(i) / SFX_RATE
+		phase += (1500.0 - 1150.0 * t / 0.9) / SFX_RATE
+		out[i] = sin(TAU * phase) * minf(t * 20.0, 1.0) * clampf((0.9 - t) * 20.0, 0.0, 1.0) * 0.7 \
+			+ _rng.randf_range(-1, 1) * 0.15
+	return _lowpass(out, 3000.0)
+
+
+## A quick whoosh: a unit breaks and runs.
+func _flee() -> PackedFloat32Array:
+	var out := _buffer(0.6)
+	var low := 0.0
+	for i in out.size():
+		var t := float(i) / SFX_RATE
+		var cutoff := 300.0 + 2500.0 * sin(PI * t / 0.6)
+		var a := 1.0 - exp(-TAU * cutoff / SFX_RATE)
+		low += a * (_rng.randf_range(-1, 1) - low)
+		out[i] = low * sin(PI * t / 0.6)
+	return out
+
+
+# --- Effect building blocks ------------------------------------------------
+
+func _buffer(seconds: float) -> PackedFloat32Array:
+	var out := PackedFloat32Array()
+	out.resize(int(seconds * SFX_RATE))
+	return out
+
+
+## A struck bell: a few inharmonic partials, each fading at its own rate.
+func _bell(out: PackedFloat32Array, start: float, freq: float, length: float, level: float) -> void:
+	var partials := [[1.0, 1.0, 4.0], [2.0, 0.5, 6.0], [2.76, 0.3, 9.0], [5.4, 0.12, 14.0]]
+	_each_sample(out, start, length, func(i: int, t: float) -> void:
+		var v := 0.0
+		for p: Array in partials:
+			v += sin(TAU * freq * p[0] * t) * p[1] * exp(-t * p[2] / length)
+		out[i] += v * minf(t * 400.0, 1.0) * level)
+
+
+## A brassy note: a bright sawtooth stack with a quick swell.
+func _brass(out: PackedFloat32Array, start: float, freq: float, length: float, level: float) -> void:
+	_each_sample(out, start, length + 0.25, func(i: int, t: float) -> void:
+		var env := minf(t * 25.0, 1.0) * (1.0 if t < length else exp(-(t - length) * 14.0))
+		var v := 0.0
+		for h in range(1, 7):
+			v += sin(TAU * freq * h * t * (1.0 + 0.002 * sin(TAU * 5.0 * t))) / h
+		out[i] += v * env * level * 0.6)
+
+
+## A soft pad note that swells and fades.
+func _pad_note(out: PackedFloat32Array, start: float, freq: float, length: float, level: float) -> void:
+	_each_sample(out, start, length, func(i: int, t: float) -> void:
+		var env := sin(PI * t / length)
+		var v := sin(TAU * freq * t) + 0.4 * sin(TAU * freq * 1.003 * 2.0 * t) + 0.2 * sin(TAU * freq * 3.0 * t)
+		out[i] += v * env * level * 0.5)
+
+
+## A deep drum hit.
+func _drum(out: PackedFloat32Array, start: float, freq: float, level: float) -> void:
+	var phase := [0.0]
+	_each_sample(out, start, 0.7, func(i: int, t: float) -> void:
+		phase[0] += (freq + freq * 1.5 * exp(-t * 30.0)) / SFX_RATE
+		out[i] += (sin(TAU * phase[0]) * exp(-t * 6.0) + _rng.randf_range(-1, 1) * exp(-t * 60.0) * 0.4) * level)
+
+
+## Calls `step(index, seconds since start)` for every sample from `start`
+## for `length` seconds (or to the end of `out`).
+func _each_sample(out: PackedFloat32Array, start: float, length: float, step: Callable) -> void:
+	var first := int(start * SFX_RATE)
+	var last := mini(out.size(), first + int(length * SFX_RATE))
+	for i in range(first, last):
+		step.call(i, float(i - first) / SFX_RATE)
+
+
+# --- Filters ---------------------------------------------------------------
+
+func _lowpass(data: PackedFloat32Array, cutoff: float, rate := SFX_RATE) -> PackedFloat32Array:
+	var a := 1.0 - exp(-TAU * cutoff / rate)
+	var y := 0.0
+	for i in data.size():
+		y += a * (data[i] - y)
+		data[i] = y
+	return data
+
+
+func _highpass(data: PackedFloat32Array, cutoff: float, rate := SFX_RATE) -> PackedFloat32Array:
+	var a := 1.0 - exp(-TAU * cutoff / rate)
+	var low := 0.0
+	for i in data.size():
+		low += a * (data[i] - low)
+		data[i] = data[i] - low
+	return data
+
+
+func _bandpass(data: PackedFloat32Array, low: float, high: float) -> PackedFloat32Array:
+	return _lowpass(_highpass(data, low), high)
+
+
+## Fades the first and last `seconds`, so nothing clicks.
+func _smooth_edges(data: PackedFloat32Array, seconds: float) -> PackedFloat32Array:
+	var n := mini(int(seconds * SFX_RATE), data.size() / 2)
+	for i in n:
+		var g := float(i) / n
+		data[i] *= g
+		data[data.size() - 1 - i] *= g
+	return data
+
+
+# --- Music -----------------------------------------------------------------
+
+func _make_music() -> void:
+	# Red Dust: D minor, drifting - Dm(add9), Bbmaj7, Gm7, A7sus4.
+	_rng.seed = 4242
+	var red_dust := _track([
+		[50, 57, 62, 64, 65], [46, 53, 57, 62, 65], [43, 50, 58, 62, 65], [45, 52, 57, 62, 67],
+		[50, 57, 62, 64, 69], [46, 53, 58, 62, 69], [41, 48, 57, 60, 64], [45, 52, 57, 61, 64],
+	], 8.0, [62, 64, 65, 69, 72, 74, 76, 77, 81])
+	_save_stereo("red_dust", red_dust[0], red_dust[1])
+	# Long Night: E minor, slower and lower - Em9, Cmaj7, Am9, Bsus4.
+	_rng.seed = 8086
+	var long_night := _track([
+		[40, 47, 54, 55, 59], [36, 43, 52, 55, 59], [45, 52, 55, 59, 62], [47, 54, 59, 64, 66],
+		[40, 47, 55, 59, 66], [43, 50, 55, 59, 62], [36, 48, 52, 55, 59], [47, 54, 59, 63, 66],
+	], 9.0, [64, 66, 67, 71, 74, 76, 78, 79])
+	_save_stereo("long_night", long_night[0], long_night[1])
+	print("Music written to ", MUSIC_DIR)
+
+
+## A looping ambient track: a slow pad through `chords` (MIDI notes, the
+## first one the bass), `seconds_per_chord` each, with a low drone, a little
+## wind and bell notes picked from `bell_notes` now and then, all through a
+## stereo echo. Returns [left, right]; the end runs on into the start, so it
+## loops without a seam.
+func _track(chords: Array, seconds_per_chord: float, bell_notes: Array) -> Array:
+	var length := chords.size() * seconds_per_chord
+	var tail := 6.0
+	var frames := int((length + tail) * MUSIC_RATE)
+	var left := PackedFloat32Array()
+	var right := PackedFloat32Array()
+	left.resize(frames)
+	right.resize(frames)
+
+	# The pad: each chord swells in over the last and fades as the next comes.
+	for c in chords.size():
+		var notes: Array = chords[c]
+		var start := c * seconds_per_chord
+		var dur := seconds_per_chord + 3.0
+		for n in notes.size():
+			var freq := _midi(notes[n])
+			var bass := n == 0
+			var pan := 0.5 if bass else 0.2 + 0.6 * float(n) / notes.size()
+			var level := 0.32 if bass else 0.14
+			var detune := [0.997, 1.0, 1.0035]
+			var first := int(start * MUSIC_RATE)
+			var last := mini(frames, first + int(dur * MUSIC_RATE))
+			for i in range(first, last):
+				var t := float(i - first) / MUSIC_RATE
+				var env := minf(t / 2.5, 1.0) * clampf((dur - t) / 3.0, 0.0, 1.0)
+				var v := 0.0
+				if bass:
+					v = sin(TAU * freq * t) + 0.25 * sin(TAU * freq * 2.0 * t)
+				else:
+					for d: float in detune:
+						v += sin(TAU * freq * d * t) + 0.18 * sin(TAU * freq * d * 2.0 * t)
+					v /= 3.0
+				var s := v * env * level * (0.85 + 0.15 * sin(TAU * 0.11 * t + n))
+				left[i] += s * (1.0 - pan)
+				right[i] += s * pan
+
+	# Wind: slowly gusting filtered noise.
+	var low := 0.0
+	var low2 := 0.0
+	for i in frames:
+		var t := float(i) / MUSIC_RATE
+		var gust := 0.5 + 0.5 * sin(TAU * t / 13.0) * sin(TAU * t / 7.3)
+		low += 0.02 * (_rng.randf_range(-1, 1) - low)
+		low2 += 0.01 * (low - low2)
+		var w := low2 * gust * 0.9
+		left[i] += w * (0.6 + 0.4 * sin(TAU * t / 9.0))
+		right[i] += w * (0.6 - 0.4 * sin(TAU * t / 9.0))
+
+	# Bells: a note now and then, more often in the middle of a chord.
+	var t := 1.5
+	while t < length:
+		var freq := _midi(bell_notes[_rng.randi() % bell_notes.size()])
+		var pan := _rng.randf_range(0.15, 0.85)
+		var level := _rng.randf_range(0.05, 0.11)
+		var first := int(t * MUSIC_RATE)
+		var last := mini(frames, first + int(4.0 * MUSIC_RATE))
+		for i in range(first, last):
+			var bt := float(i - first) / MUSIC_RATE
+			var v := (sin(TAU * freq * bt) * exp(-bt * 1.2) + 0.35 * sin(TAU * freq * 2.76 * bt) * exp(-bt * 3.0)
+				+ 0.15 * sin(TAU * freq * 5.4 * bt) * exp(-bt * 6.0)) * minf(bt * 300.0, 1.0)
+			left[i] += v * level * (1.0 - pan)
+			right[i] += v * level * pan
+		t += _rng.randf_range(1.2, 3.6) if _rng.randf() < 0.8 else _rng.randf_range(4.0, 7.0)
+
+	# A ping-pong echo for space, then soften the top end.
+	var delay := int(0.43 * MUSIC_RATE)
+	for i in range(delay, frames):
+		left[i] += right[i - delay] * 0.35
+		right[i] += left[i - delay] * 0.35
+	left = _lowpass(left, 4500.0, MUSIC_RATE)
+	right = _lowpass(right, 4500.0, MUSIC_RATE)
+
+	# Wrap the tail onto the start, so it loops seamlessly.
+	var loop_frames := int(length * MUSIC_RATE)
+	for i in range(loop_frames, frames):
+		left[i - loop_frames] += left[i]
+		right[i - loop_frames] += right[i]
+	left.resize(loop_frames)
+	right.resize(loop_frames)
+	return [left, right]
+
+
+func _midi(note: int) -> float:
+	return 440.0 * pow(2.0, (note - 69) / 12.0)
+
+
+# --- Writing ---------------------------------------------------------------
+
+func _save_mono(file: String, data: PackedFloat32Array, peak: float) -> void:
+	_normalize([data], peak)
+	_write(SFX_DIR + file + ".wav", [data], SFX_RATE)
+
+
+func _save_stereo(file: String, left: PackedFloat32Array, right: PackedFloat32Array) -> void:
+	_normalize([left, right], 0.7)
+	_write(MUSIC_DIR + file + ".wav", [left, right], MUSIC_RATE)
+
+
+func _normalize(channels: Array, peak: float) -> void:
+	var top := 0.0001
+	for data: PackedFloat32Array in channels:
+		for v in data:
+			top = maxf(top, absf(v))
+	var gain := peak / top
+	for data: PackedFloat32Array in channels:
+		for i in data.size():
+			data[i] *= gain
+
+
+## Writes 16-bit PCM: one channel, or two interleaved.
+func _write(path: String, channels: Array, rate: int) -> void:
+	var frames: int = channels[0].size()
+	var count := channels.size()
+	var bytes := PackedByteArray()
+	bytes.resize(frames * count * 2)
+	for i in frames:
+		for c in count:
+			var v: float = channels[c][i]
+			bytes.encode_s16((i * count + c) * 2, clampi(roundi(v * 32767.0), -32768, 32767))
+	var stream := AudioStreamWAV.new()
+	stream.format = AudioStreamWAV.FORMAT_16_BITS
+	stream.mix_rate = rate
+	stream.stereo = count == 2
+	stream.data = bytes
+	var err := stream.save_to_wav(path)
+	if err != OK:
+		push_error("Couldn't write %s: %s" % [path, error_string(err)])
