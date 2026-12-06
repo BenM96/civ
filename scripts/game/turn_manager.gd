@@ -41,7 +41,13 @@ extends Node
 ##  11. Next turn   - refresh supply networks, advance the turn counter and
 ##                    decide whether the next turn can be auto-skipped.
 ##
-## To add something that happens every turn, add it as a step in end_turn().
+## To add something that happens every turn, add it as a step in resolve().
+##
+## In a network game (see NetGame) end_turn() only tells the host this
+## player is done; once everyone is, the host has every computer call
+## resolve() together. Everything resolve() does must come out the same on
+## every computer: no randomness that isn't seeded from the map and turn,
+## and nothing that depends on which colony is played here.
 
 ## About to resolve the turn (e.g. so the game can cancel targeting).
 signal turn_ending
@@ -76,6 +82,8 @@ var local_player: Player
 ## Every colony, the player's included.
 var players: Array[Player] = []
 var ais: Array[AiController] = []
+## Set in a network game: ending the turn asks the host (see NetGame).
+var lockstep: NetGame = null
 ## What the local player could still do this turn (set by the game; see
 ## Attention). While it has an open issue, turns aren't auto-skipped.
 var attention: Attention
@@ -108,13 +116,21 @@ func setup(p_map: HexMap, p_local_player: Player, p_players: Array[Player], p_ai
 ## orders only depend on their own colony and the map as it stands, and
 ## everything still resolves together when the turn ends.
 func _plan_next_ai() -> void:
-	if _stopped:
+	if _stopped and lockstep == null:
 		return
 	for ai in ais:
 		if not ai in _planned:
 			ai.take_turn(turn)
 			_planned.append(ai)
 			return
+
+
+## Lets every AI that hasn't yet give this turn's orders.
+func plan_remaining_ais() -> void:
+	for ai in ais:
+		if not ai in _planned:
+			ai.take_turn(turn)
+			_planned.append(ai)
 
 
 ## Stops all further turns (the game is over).
@@ -131,15 +147,23 @@ func remove_colony(player: Player) -> void:
 			ais.erase(ai)
 
 
+## The player is done with this turn: resolve it - or in a network game,
+## tell the host (it resolves the turn once everyone is done).
 func end_turn() -> void:
 	if _stopped or paused or showing_battles:
 		return
+	if lockstep != null:
+		lockstep.request_end_turn()
+		return
+	resolve()
+
+
+## Plays out the turn for every colony (the steps above).
+func resolve() -> void:
 	turn_ending.emit()
 
 	# 1. Orders (from any AI that hasn't planned yet).
-	for ai in ais:
-		if not ai in _planned:
-			ai.take_turn(turn)
+	plan_remaining_ais()
 	_planned.clear()
 
 	# 2. Set out
@@ -199,12 +223,13 @@ func end_turn() -> void:
 		battles_fought.emit(battles)
 	for entry: Array in starvations:
 		unit_starved.emit(entry[0], entry[1])
+	if not winners.is_empty():
+		win_goal_reached_already = true  # Game state: set on every computer, game over here or not.
 	if not eliminated.is_empty():
 		colonies_eliminated.emit(eliminated)  # May end the game (stop()).
 	if _stopped:
 		return
 	if not winners.is_empty():
-		win_goal_reached_already = true
 		win_goal_reached.emit(winners)  # The game shows who won.
 	if _stopped or paused:
 		return

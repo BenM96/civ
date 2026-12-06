@@ -165,6 +165,17 @@ func set_next_turn_hint(show_next: bool, why: String) -> void:
 		end_turn_button.tooltip_text = "End the turn: every colony's orders play out at once."
 
 
+## In a network game, once we've ended the turn: who's still giving orders
+## (`names`). Clicking the button takes our turn back.
+func set_waiting(names: PackedStringArray) -> void:
+	var text := "Waiting (%d)..." % names.size() if not names.is_empty() else "Waiting..."
+	if end_turn_button.text != text:
+		end_turn_button.text = text
+	end_turn_button.tooltip_text = ("Still giving orders: %s." % ", ".join(names) if not names.is_empty()
+		else "Everyone is done - the turn is about to play out.") \
+		+ "\nClick to take your turn back and give more orders."
+
+
 ## Shows a hint (e.g. while picking a target) in place of the controls help;
 ## "" shows the help again.
 func set_hint(text: String) -> void:

@@ -87,7 +87,7 @@ func get_invalid_reason(u: Unit) -> String:
 	if hub:
 		if u.player.is_ally(hub):
 			return "can't bomb our own hub" if hub == u.player else "can't bomb an ally's hub"
-		_what = "the %s's %s" % [Faction.get_display_name(hub.id).to_lower(), Player.HUB_NAME]
+		_what = "the %s's %s" % [Faction.get_colony_name(hub.id).to_lower(), Player.HUB_NAME]  # Saved: the same on every computer.
 	else:
 		var tile := u.map.get_tile(target)
 		_what = DemolitionBuildable.describe(tile)

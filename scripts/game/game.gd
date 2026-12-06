@@ -40,13 +40,19 @@ const MAX_MOVE_WAIT := 5.0
 @onready var hud: Hud = $Hud
 
 ## Every player in the game, indexed by Player.id. Those with is_ai set
-## get an AiController; the rest are played by humans. (One human for now -
-## more for hot-seat or network play later.)
+## get an AiController; the rest are played by humans (in a network game,
+## one at each computer).
 var players: Array[Player] = []
-## The AI playing each computer-controlled colony.
+## The AI playing each computer-controlled colony (in a network game, only
+## on the host).
 var ais: Array[AiController] = []
-## The player at this computer: the first human player.
+## The player at this computer: the first human player, or in a network game
+## the one this computer plays (see NetSession).
 var local_player: Player
+## The network game, if this is one (see NetGame); null otherwise.
+var net_game: NetGame
+## The network session (the autoload "Net" - see NetSession).
+var net: NetSession
 var orders: Orders
 var turns: TurnManager
 ## What the player could still do this turn - drives the Next button and
@@ -89,16 +95,28 @@ func _ready() -> void:
 	var tech_trees := TechTrees.new(map.last_seed)
 	for player in players:
 		player.tech_trees = tech_trees
-	for player in players:
-		if not player.is_ai:
-			local_player = player
-			break
+	net = NetSession.main
+	var network := net != null and net.in_game()
+	if network:
+		local_player = players[net.local_faction()]
+	else:
+		for player in players:
+			if not player.is_ai:
+				local_player = player
+				break
 	Faction.local_faction = local_player.id
 	orders = Orders.new(map, players)
-	for player in players:
-		if player.is_ai and not player.collapsed:
-			ais.append(AiController.new(player, map, orders))
+	# In a network game only the host runs the AIs (and sends their orders).
+	if not network or net.is_host():
+		for player in players:
+			if player.is_ai and not player.collapsed:
+				ais.append(AiController.new(player, map, orders))
 	_setup_turns(start_turn)
+	if network:
+		net_game = NetGame.new(self, net)
+		turns.lockstep = net_game
+		net.session_ended.connect(_on_session_ended)
+		hud.game_menu.network_game = true
 	turns.win_goal_reached_already = bool(save.get("win_goal_reached", false))  # A new game has no save.
 	UnitStackLayout.arrange(map)
 
@@ -218,11 +236,12 @@ func _ready() -> void:
 
 
 ## Sends one of the local player's orders. Returns "" if it was carried out,
-## otherwise why not. (Later, for network play, this is where an order would
-## be sent to the host instead.)
+## otherwise why not. (In a network game NetGame sends it on to the host.)
 ## With Mission Briefing open, giving the last unit waiting there its orders
 ## closes it (opening it with nobody waiting doesn't).
 func submit(order: Dictionary) -> String:
+	if net_game != null and net_game.is_locked():
+		return "you've ended your turn (press End Turn again to take it back)"
 	turns.player_acted()
 	var briefing_had_units := hud.get_open_section() == Hud.Section.BRIEFING \
 		and not local_player.get_units_needing_orders().is_empty()
@@ -236,6 +255,9 @@ func submit(order: Dictionary) -> String:
 # --- Saving and loading ----------------------------------------------------
 
 func save_game() -> void:
+	if net_game != null:
+		hud.log_event("Network games can't be saved yet.")
+		return
 	if _game_over:
 		hud.log_event("The game is over - nothing to save.")
 		return
@@ -246,6 +268,9 @@ func save_game() -> void:
 
 ## Replaces the current game with the saved one, by reloading the scene.
 func load_game() -> void:
+	if net_game != null:
+		hud.log_event("Can't load a saved game during a network game.")
+		return
 	var data := SaveGame.read_file()
 	if data.is_empty():
 		hud.log_event("No saved game to load.")
@@ -279,6 +304,8 @@ func _new_world() -> void:
 	var setup := pending_setup if pending_setup != null else GameSetup.default_setup()
 	pending_setup = null
 	_tips_on_start = setup.tutorial_tips
+	if setup.world_seed != 0:
+		seed(setup.world_seed)  # The same world on every computer of a network game.
 	map.width = MapSize.width(setup.map_size)
 	map.height = MapSize.height(setup.map_size)
 	var generator := MapGenerator.new(map)
@@ -472,14 +499,20 @@ func _show_pending_starvation() -> void:
 
 
 ## Losing every unit (with none in training), or the hub's health, knocks a
-## colony out: for the local player that's a loss (even if others went on
-## the same turn). Any other colony collapses (with a triumphant popup if
-## our Infantry knocked its hub out); once only the local player's is left,
-## they win.
+## colony out, and it collapses. For the local player that's a loss (even if
+## others went on the same turn). For any other colony there's a triumphant
+## popup if our Infantry knocked its hub out; once only the local player's
+## team is left, they win.
+## Every colony knocked out collapses on every computer of a network game,
+## the loser's included, so the games stay the same.
 func _on_colonies_eliminated(eliminated: Array[Player]) -> void:
 	if local_player in eliminated:
-		if local_player.hub_health <= 0:
-			var by := Faction.get_display_name(local_player.last_attacker.id).to_lower() if local_player.last_attacker else "enemy"
+		var hub_destroyed := local_player.hub_health <= 0
+		var by := Faction.get_display_name(local_player.last_attacker.id).to_lower() if local_player.last_attacker else "enemy"
+		for colony in eliminated:
+			turns.remove_colony(colony)
+			colony.collapse()
+		if hub_destroyed:
 			camera.focus_on(local_player.global_position)
 			_end_game("Hub Destroyed",
 				"The %s's Infantry have torn down your hub (turn %d). Your colony is lost." % [by, turns.turn],
@@ -528,7 +561,10 @@ func _process(delta: float) -> void:
 	if attention and _blockers_wait <= 0.0:
 		_blockers_wait = BLOCKERS_REFRESH
 		var issue := attention.first_active()
-		hud.set_next_turn_hint(issue != Attention.Issue.NONE, attention.describe(issue))
+		if net_game != null and net_game.is_locked():
+			hud.set_waiting(net_game.waiting_for())
+		else:
+			hud.set_next_turn_hint(issue != Attention.Issue.NONE, attention.describe(issue))
 		hud.set_blockers(_skip_blockers(), "Nothing - idle turns are skipped while something's under way." if turns.auto_skip
 			else "Nothing. (Skip idle turns is off, so every turn waits for you.)")
 	tutorials.update()
@@ -572,8 +608,11 @@ func _skip_blockers() -> Array:
 
 ## End Turn / Next: while something wants the player's attention (see
 ## Attention) the button says Next and opens the panel for it; otherwise
-## it ends the turn.
+## it ends the turn. In a network game, once the turn is ended (waiting for
+## the others), it takes the turn back.
 func _on_end_turn_pressed() -> void:
+	if _take_turn_back():
+		return
 	var issue := attention.first_active() if attention else Attention.Issue.NONE
 	if issue == Attention.Issue.NONE:
 		turns.end_turn()
@@ -584,7 +623,47 @@ func _on_end_turn_pressed() -> void:
 
 ## Enter: ends the turn without stopping at Next.
 func _end_turn_skipping_next() -> void:
-	turns.end_turn()
+	if not _take_turn_back():
+		turns.end_turn()
+
+
+## In a network game, if this player has ended the turn: takes it back (see
+## NetGame.set_ready()) and returns true.
+func _take_turn_back() -> bool:
+	if net_game == null or not net_game.is_locked():
+		return false
+	net_game.set_ready(false)
+	_blockers_wait = 0.0
+	return true
+
+
+# --- Network games -----------------------------------------------------------
+
+## The computer takes over `player` (someone left a network game - see
+## NetGame.on_peer_left()). Only on the host, which runs the AIs.
+func add_ai(player: Player) -> void:
+	if player.collapsed or ais.any(func(ai: AiController) -> bool: return ai.player == player):
+		return
+	var ai := AiController.new(player, map, orders)
+	ais.append(ai)
+	turns.ais.append(ai)
+
+
+## The connection is gone (the host left, or we lost it).
+func _on_session_ended(reason: String) -> void:
+	if _game_over:
+		return
+	_end_game("Disconnected", reason + "\n\nThe network game is over.", Color(1.0, 0.6, 0.35))
+
+
+func _exit_tree() -> void:
+	if net_game == null:
+		return
+	net_game.close()
+	if net.session_ended.is_connected(_on_session_ended):
+		net.session_ended.disconnect(_on_session_ended)
+	if not net.reloading:
+		net.leave()  # Left the game (Main menu, Quit...).
 
 
 func _unhandled_input(event: InputEvent) -> void:

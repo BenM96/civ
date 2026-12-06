@@ -485,7 +485,12 @@ func _show_popup(title: String, message: String, color: Color, can_continue: boo
 		buttons.add_child(UiStyle.make_button("Keep Playing", func() -> void:
 			shade.queue_free()
 			close_popup()))
-	buttons.add_child(UiStyle.make_button("Play Again", func() -> void: get_tree().reload_current_scene()))
+	if hud.game_menu.network_game:
+		# A network game can't simply restart: back to the menu (which leaves it).
+		buttons.add_child(UiStyle.make_button("Main Menu", func() -> void:
+			get_tree().change_scene_to_file(GameMenu.MAIN_MENU_SCENE)))
+	else:
+		buttons.add_child(UiStyle.make_button("Play Again", func() -> void: get_tree().reload_current_scene()))
 
 
 ## True while a popup (winner or game over) is covering the screen.

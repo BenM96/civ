@@ -1,6 +1,7 @@
 class_name MainMenu
 extends Control
-## The first screen: the title, Single player and Load game. Single player opens the
+## The first screen: the title, Single player, Multiplayer (see
+## MultiplayerMenu) and Load game. Single player opens the
 ## game setup screen - the map size, and a list of the colonies with each
 ## one's colour and team - and Start game hands that setup to Game (see
 ## GameSetup, Game.pending_setup) and switches to the game scene.
@@ -22,6 +23,8 @@ const SCROLLBAR_ROOM := 14.0
 ## The game being set up on the setup screen.
 var setup := GameSetup.default_setup()
 
+## The network game screens (host, join, the lobby).
+var multiplayer_menu: MultiplayerMenu
 ## The one panel in the middle of the screen; each screen refills it.
 var _panel: VBoxContainer
 ## The colony list on the setup screen, and how far down it was scrolled
@@ -49,10 +52,14 @@ func _ready() -> void:
 	_panel = VBoxContainer.new()
 	_panel.add_theme_constant_override("separation", 8)
 	box.add_child(_panel)
+	multiplayer_menu = MultiplayerMenu.new(self)
+	add_child(multiplayer_menu)
 	show_title_screen()
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if multiplayer_menu.is_busy():
+		return  # In a lobby: Leave is the way out.
 	if event is InputEventKey and event.pressed and not event.echo \
 			and (event as InputEventKey).keycode == KEY_ESCAPE:
 		show_title_screen()
@@ -71,6 +78,9 @@ func show_title_screen() -> void:
 	var single := UiStyle.make_button("Single player", show_setup_screen)
 	single.custom_minimum_size = Vector2(260, 44)
 	_panel.add_child(single)
+	var network := UiStyle.make_button("Multiplayer", multiplayer_menu.show_start)
+	network.custom_minimum_size = Vector2(260, 44)
+	_panel.add_child(network)
 	var load_button := UiStyle.make_button("Load game", load_game)
 	load_button.custom_minimum_size = Vector2(260, 44)
 	load_button.disabled = not SaveGame.has_file()

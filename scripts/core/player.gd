@@ -531,7 +531,7 @@ func get_unit(unit_id: int) -> Unit:
 func add_unit(unit: Unit) -> void:
 	add_child(unit)
 	if unit.id == 0:
-		unit.id = map.take_unit_id()
+		unit.id = map.take_unit_id(id)
 	if unit.display_name == "":
 		_units_ever_had[unit.unit_name] = _units_ever_had.get(unit.unit_name, 0) + 1
 		unit.display_name = "%s %d" % [unit.unit_name, _units_ever_had[unit.unit_name]]

@@ -80,7 +80,7 @@ func get_invalid_reason(u: Unit) -> String:
 	if hub:
 		if u.player.is_ally(hub):
 			return "can't demolish our own hub" if hub == u.player else "can't demolish an ally's hub"
-		_what = "the %s's %s" % [Faction.get_display_name(hub.id).to_lower(), Player.HUB_NAME]
+		_what = "the %s's %s" % [Faction.get_colony_name(hub.id).to_lower(), Player.HUB_NAME]  # Saved: the same on every computer.
 		var reason := buildable.get_invalid_reason(u.map, target)
 		if reason != "":
 			return reason

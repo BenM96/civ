@@ -45,6 +45,10 @@ extends RefCounted
 ## submit()) and have the HUD / AI send it. Never change game state from the
 ## HUD or AI directly.
 
+## An order was carried out (submit() returned ""). In a network game,
+## NetGame sends it on to the other computers from here.
+signal carried_out(faction: int, order: Dictionary)
+
 ## A mission "repeats" value meaning forever.
 const REPEAT_FOREVER := Unit.REPEAT_FOREVER
 
@@ -154,6 +158,13 @@ const DEBUG_RESOURCE_AMOUNT := 50
 ## Checks `order` from `faction` and, if it's allowed, carries it out.
 ## Returns "" on success, otherwise why it was refused.
 func submit(faction: int, order: Dictionary) -> String:
+	var reason := _carry_out(faction, order)
+	if reason == "":
+		carried_out.emit(faction, order)
+	return reason
+
+
+func _carry_out(faction: int, order: Dictionary) -> String:
 	var player := get_player(faction)
 	if player == null or player.collapsed:
 		return "no such colony"

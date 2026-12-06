@@ -107,7 +107,7 @@ func _get_target_invalid_reason(map: HexMap, faction: int) -> String:
 		return "it's already ours"
 	if map.are_allied(tile.structure_owner, faction):
 		return "it belongs to an ally"
-	_what = "%s's %s" % [Faction.get_display_name(tile.structure_owner),
+	_what = "%s's %s" % [Faction.get_colony_name(tile.structure_owner),  # Saved: the same on every computer.
 		Structure.get_display_name(tile.structure)]
 	return ""
 

@@ -269,6 +269,11 @@ func set_next_turn_hint(show_next: bool, why: String) -> void:
 	top_bar.set_next_turn_hint(show_next, why)
 
 
+## A network game, with our turn ended: see HudTopBar.set_waiting().
+func set_waiting(names: PackedStringArray) -> void:
+	top_bar.set_waiting(names)
+
+
 ## Popups and banners: see HudPopups.
 func show_starvation(report: Dictionary) -> void:
 	popups.show_starvation(report)

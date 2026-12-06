@@ -19,7 +19,11 @@ var tips_on := true:
 		if _tips_button:
 			_tips_button.text = _tips_text()
 
+## A network game (see NetGame): saving and loading are off. Set by the game.
+var network_game := false
+
 var _tips_button: Button
+var _save_button: Button
 var _load_button: Button
 
 
@@ -45,7 +49,7 @@ func _init(p_hud: Hud) -> void:
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(title)
 	_add(box, "Resume", close)
-	_add(box, "Save game", func() -> void:
+	_save_button = _add(box, "Save game", func() -> void:
 		hud.save_requested.emit()
 		close())
 	_load_button = _add(box, "Load game", func() -> void:
@@ -69,8 +73,12 @@ func is_open() -> bool:
 
 func open() -> void:
 	hud.close_section()
-	_load_button.disabled = not SaveGame.has_file()
+	_load_button.disabled = not SaveGame.has_file() or network_game
 	_load_button.tooltip_text = "" if SaveGame.has_file() else "No saved game yet."
+	_save_button.disabled = network_game
+	if network_game:
+		_save_button.tooltip_text = "Network games can't be saved yet."
+		_load_button.tooltip_text = "Leave the network game (Main menu) to load a saved game."
 	visible = true
 	hud.move_child(self, -1)
 

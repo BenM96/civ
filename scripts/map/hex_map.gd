@@ -36,8 +36,11 @@ var players: Dictionary = {}
 ## The seed the current map was generated from (pass it back to generate()
 ## to make the same map again).
 var last_seed := 0
-## The id the next new unit in this game gets (see take_unit_id()).
-var next_unit_id := 1
+## Unit ids are n * UNIT_ID_STRIDE + the colony's faction (see take_unit_id()).
+## More than the most colonies a game can have (Faction.PALETTE).
+const UNIT_ID_STRIDE := 64
+## Faction -> how many units that colony has been given an id for.
+var _unit_serials: Dictionary = {}
 ## The control points (see MapGenerator.place_control_points()): a colony that has a
 ## command point on every one, each linked to its hub, wins.
 var control_points: Array[Vector2i] = []
@@ -70,10 +73,15 @@ func are_allied(a: int, b: int) -> bool:
 	return pa != null and pa.is_ally(pb)
 
 
-## Hands out a unit id no other unit in this game has had.
-func take_unit_id() -> int:
-	next_unit_id += 1
-	return next_unit_id - 1
+## Hands out a unit id no other unit in this game has had, for a new unit of
+## colony `faction`. Each colony counts its own units, so the ids don't
+## depend on which colony made a unit first: in a network game, two players
+## forming Battle Groups in the same turn get the same ids on every
+## computer, whichever order their orders arrive in.
+func take_unit_id(faction: int) -> int:
+	var serial: int = _unit_serials.get(faction, 0) + 1
+	_unit_serials[faction] = serial
+	return serial * UNIT_ID_STRIDE + faction
 
 
 ## Builds a new map. Uses `seed_override` if given, else map_seed, else a
@@ -115,12 +123,20 @@ func to_dict() -> Dictionary:
 	return {
 		"control_points": control_points.map(func(h: Vector2i) -> Array: return [h.x, h.y]),
 		"seed": last_seed,
-		"next_unit_id": next_unit_id,
+		"unit_serials": _unit_serials_to_data(),
 		"width": width,
 		"height": height,
 		"deposit_density": deposit_density,
 		"tiles": tile_data,
 	}
+
+
+## [[faction, serial], ...] in faction order, so the same counts always
+## save the same way.
+func _unit_serials_to_data() -> Array:
+	var factions := _unit_serials.keys()
+	factions.sort()
+	return factions.map(func(f: int) -> Array: return [f, _unit_serials[f]])
 
 
 ## Rebuilds the map that to_dict() saved. Do this before placing any hubs.
@@ -129,7 +145,9 @@ func load_dict(data: Dictionary) -> void:
 	height = int(data["height"])
 	deposit_density = float(data["deposit_density"])
 	generate(int(data["seed"]))
-	next_unit_id = int(data["next_unit_id"])
+	_unit_serials.clear()
+	for pair: Array in data["unit_serials"]:
+		_unit_serials[int(pair[0])] = int(pair[1])
 	for entry: Array in data["tiles"]:
 		var h := Vector2i(int(entry[0]), int(entry[1]))
 		var tile: HexTile = tiles[h]
