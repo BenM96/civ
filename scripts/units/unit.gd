@@ -328,7 +328,7 @@ func home_hex() -> Vector2i:
 
 ## Where this unit goes when it heads home: its base - but the hub if it's
 ## hurt and the hub can heal it (a Med Bay or Garage), unless its FOB heals
-## it too (Field Medicine, see Fobs.heals()) and it isn't broken. It walks
+## it too (a Medic is there, see Fobs.heals()) and it isn't broken. It walks
 ## back to its FOB once healed (see UnitDuties.return_to_bases()). With
 ## nowhere to heal it, it just goes home to its base.
 func return_hex() -> Vector2i:

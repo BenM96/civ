@@ -3,7 +3,8 @@ extends RefCounted
 ## A colony's FOBs (forward operating bases - see FobBuildable), held by its
 ## Player as Player.fobs: which ones it can base QRF units at, their health
 ## (kept on each FOB's tile - HexTile.structure_health), damage and repair,
-## and healing hurt infantry inside them (Field Medicine).
+## and healing hurt infantry inside them (Builders on Medic duty there - see
+## MedicMission).
 
 var player: Player
 ## FOB hex -> unit ids in the order its injured units heal (see
@@ -107,8 +108,8 @@ func repair(h: Vector2i) -> void:
 # --- Rooms -------------------------------------------------------------------------
 # Units inside an FOB are in one of its rooms, like the hub's (and with the
 # hub rooms' ids): QRF (standing by on QRF duty), Mission Briefing (waiting
-# for orders) and the Med Bay (healing - only once Field Medicine is
-# researched, and only units it treats). Dropping a unit on Return to Hub
+# for orders) and the Med Bay (healing - only while a Medic is there, and
+# only units it treats). Dropping a unit on Return to Hub
 # rebases it back to the hub (RebaseMission).
 
 ## The pseudo-room that sends a unit back to be based at the hub.
@@ -137,15 +138,15 @@ static func get_room_description(room_id: String) -> String:
 		MissionBriefingRoom.ID:
 			return "Units based here wait for orders here. Give them orders in the Mission Briefing panel."
 		MedBayRoom.ID:
-			return "With Field Medicine researched, heals one injured infantry unit at a time. Healed units move on to Mission Briefing."
+			return "Open while a Builder is here on Medic duty (Field Medicine): each Medic heals one injured infantry unit at a time, %d HP a turn. Healed units move on to Mission Briefing." % MedicMission.HEAL_RATE
 		RETURN_TO_HUB:
 			return "Drop a unit here to rebase it to the hub: it walks home and is based there from then on."
 	return ""
 
 
-## Whether the Med Bay is in use (Field Medicine researched).
-func is_med_bay_open() -> bool:
-	return get_heal_rate() > 0
+## Whether the FOB at `h`'s Med Bay is in use: a Medic is there.
+func is_med_bay_open(h: Vector2i) -> bool:
+	return get_heal_slots(h) > 0
 
 
 ## Our units inside the FOB at `h` in room `room_id` (see ROOMS): on QRF
@@ -195,8 +196,8 @@ func get_room_move_refusal(unit: Unit, room_id: String) -> String:
 			if not unit.can_take("qrf"):
 				return "%s can't do QRF duty" % unit.display_name
 		MedBayRoom.ID:
-			if not is_med_bay_open():
-				return "locked - research Field Medicine"
+			if not is_med_bay_open(unit.hex):
+				return "no Medic here - send a Builder on Medic duty to this FOB (Field Medicine)"
 			if not heals(unit):
 				return "only infantry are treated at an FOB"
 			if not unit.is_injured():
@@ -234,7 +235,7 @@ func move_unit_to_room(unit: Unit, room_id: String) -> String:
 
 
 ## Where `unit` goes when it gets back to (or is stood down at) its FOB:
-## the Med Bay if it's hurt and Field Medicine treats it, else the hub's
+## the Med Bay if it's hurt and a Medic there treats it, else the hub's
 ## ready room (Mission Briefing, or its quarters in a battle group).
 func room_for_arriving(unit: Unit) -> String:
 	if unit.is_injured() and heals(unit):
@@ -242,25 +243,37 @@ func room_for_arriving(unit: Unit) -> String:
 	return player.get_ready_room(unit)
 
 
-# --- Healing (Field Medicine) ------------------------------------------------------
+# --- Healing (Medics) --------------------------------------------------------------
 
-## HP a turn each FOB heals one injured unit inside it (0 until a tech like
-## Field Medicine is researched).
+## HP a turn each unit being healed at an FOB gets back.
 func get_heal_rate() -> int:
-	var rate := 0
-	for tech in player.get_researched_techs():
-		rate += tech.fob_heal_rate
-	return rate
+	return MedicMission.HEAL_RATE
 
 
-## Whether an FOB of ours would heal `unit` while it's inside: infantry,
-## once we can heal at FOBs at all.
+## Our Builders on Medic duty at `h` (one of our FOBs, or the hub), at their
+## post (see MedicMission.is_on_duty()), in unit id order.
+func get_medics(h: Vector2i) -> Array[Unit]:
+	var result: Array[Unit] = []
+	for u in player.units:
+		if u.mission is MedicMission and (u.mission as MedicMission).target == h 				and (u.mission as MedicMission).is_on_duty():
+			result.append(u)
+	return result
+
+
+## How many units the FOB at `h` heals at once: one per Medic there.
+func get_heal_slots(h: Vector2i) -> int:
+	return get_medics(h).size()
+
+
+## Whether the FOB `unit` is based at would heal it while it's inside:
+## infantry, while a Medic is there.
 func heals(unit: Unit) -> bool:
-	return UnitTypeInfo.of(unit.unit_type).heals_at_fobs and get_heal_rate() > 0
+	return UnitTypeInfo.of(unit.unit_type).heals_at_fobs and unit.base != null 		and get_heal_slots(unit.base) > 0
 
 
 ## The injured units inside the FOB at `h` it heals, in healing order: the
-## first is healed (get_heal_rate() HP a turn), the rest wait. Units that
+## first get_heal_slots() are healed (get_heal_rate() HP a turn each), the
+## rest wait. Units that
 ## have arrived since last time join the end of the queue. Like
 ## Room.get_healing_queue(), with one place.
 func get_healing_queue(h: Vector2i) -> Array[Unit]:
@@ -306,26 +319,34 @@ func get_healing_text(unit: Unit) -> String:
 	var position := get_healing_queue(unit.hex).find(unit)
 	if position < 0:
 		return ""
-	if position == 0:
+	var slots := get_heal_slots(unit.hex)
+	if position < slots:
 		return "Healing - HP %d/%d (+%d a turn)" % [unit.health, unit.max_health, get_heal_rate()]
-	return "Waiting to heal - %s in line" % Words.ordinal(position)
+	return "Waiting to heal - %s in line" % Words.ordinal(position - slots + 1)
 
 
-## "Hub" step: each FOB heals the first unit in its healing queue.
+## "Hub" step: each FOB heals the first get_heal_slots() units in its
+## healing queue. Units left in the Med Bay of an FOB with no Medic any
+## more go back to Mission Briefing - or, hurt, home to the hub to heal if it
+## can (see Unit.return_hex()).
 func heal_all() -> void:
 	var rate := get_heal_rate()
-	if rate <= 0:
-		return
 	for h in get_bases():
-		var queue := get_healing_queue(h)
-		if queue.is_empty():
+		if not is_med_bay_open(h):
+			for u in get_units_in_room(h, MedBayRoom.ID):
+				u.set_room(player.get_ready_room(u))
+				if u.mission == null and u.return_hex() != h:
+					player.unit_event.emit("%s: no Medic at the FOB at (%d, %d) - heading to the hub to heal" % [u.display_name, h.x, h.y])
+					u.leave_for_home()
 			continue
-		var unit := queue[0]
-		unit.heal(rate)
-		if not unit.is_injured():
-			if unit.room_id == MedBayRoom.ID and not unit.mission:
-				unit.set_room(player.get_ready_room(unit))  # Healed: on to Mission Briefing.
-			player.unit_event.emit("%s has healed at the FOB at (%d, %d)" % [unit.display_name, h.x, h.y])
+		var queue := get_healing_queue(h)
+		for i in mini(get_heal_slots(h), queue.size()):
+			var unit := queue[i]
+			unit.heal(rate)
+			if not unit.is_injured():
+				if unit.room_id == MedBayRoom.ID and not unit.mission:
+					unit.set_room(player.get_ready_room(unit))  # Healed: on to Mission Briefing.
+				player.unit_event.emit("%s has healed at the FOB at (%d, %d)" % [unit.display_name, h.x, h.y])
 
 
 # --- Saving ------------------------------------------------------------------------

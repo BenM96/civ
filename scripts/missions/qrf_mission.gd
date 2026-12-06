@@ -29,8 +29,8 @@ extends Mission
 ## too). If the FOB is lost or cut off from the hub, the unit is based at
 ## the hub again and heads home (see Fobs.check_bases()).
 ## Hurt or broken, it goes home to heal and comes back to the same FOB -
-## except that once Field Medicine is researched, hurt infantry stay and heal
-## inside the FOB (one at a time, see Player.fobs.get_healing_queue()), still
+## except that while a Builder is on Medic duty there, hurt infantry stay and heal
+## inside the FOB (one per Medic, see Player.fobs.get_healing_queue()), still
 ## setting off after intruders meanwhile. Broken ones always go home.
 
 ## Only enemies at most this many tiles from the unit's base (hub or FOB)
@@ -127,7 +127,7 @@ func prepare() -> void:
 	if turns_left == 0:
 		complete()
 	elif unit.is_injured() and base != null and unit.player.fobs.heals(unit):
-		pass  # Heals inside the FOB (Field Medicine), still on duty.
+		pass  # Heals inside the FOB (a Medic is there), still on duty.
 	elif unit.is_injured() and unit.player.get_healing_room_for(unit) != null:
 		_off_to_heal = true
 		_leave_to_heal()

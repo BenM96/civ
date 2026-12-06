@@ -3,14 +3,15 @@ extends CentralHubPanel
 ## One of our FOBs, opened by clicking it on the map (no bottom-bar button):
 ## its health, whether it's linked to the hub, and its rooms (see Fobs.ROOMS)
 ## holding the units inside, as cards like the Central Hub's: QRF, Mission
-## Briefing, the Med Bay (locked until Field Medicine is researched) and
+## Briefing, the Med Bay (locked until a Builder is on Medic duty here - see
+## MedicMission) and
 ## Return to Hub. Drag a unit between rooms to take it off QRF, send it to
 ## be healed, or rebase it to the hub (a "move_room" order, via
 ## hud.room_move_requested). Units based here but out on a mission or away
 ## healing at the hub are listed underneath.
 ##
-## The Med Bay heals like a hub room: a green box at the top holds the unit
-## being healed now, and the injured units waiting are listed next in
+## The Med Bay heals like a hub room: a green box at the top holds the units
+## being healed now (one per Medic), and the injured units waiting are listed next in
 ## healing order. Drag one onto another of them to change the order (a
 ## "heal_order" order, via hud.heal_order_requested).
 
@@ -54,6 +55,13 @@ func fill() -> void:
 		grid.add_child(box)
 	add(grid)
 
+	var medics := player.fobs.get_medics(fob)
+	if not medics.is_empty():
+		var names: PackedStringArray = []
+		for m in medics:
+			names.append(m.display_name)
+		_add_wrapped_note("On Medic duty here: %s. Recall one from the map to end its duty." % ", ".join(names))
+
 	# Based here but not inside: out on a mission, or gone to the hub to heal.
 	var away: Array[Unit] = []
 	for u in player.fobs.get_units(fob):
@@ -73,14 +81,14 @@ func fill() -> void:
 
 
 ## One of the FOB's rooms (see Fobs.ROOMS), as a box the unit cards can be
-## dropped on. The Med Bay is locked until Field Medicine is researched.
+## dropped on. The Med Bay is locked while no Medic is here.
 func _make_fob_room(room_id: String) -> PanelContainer:
-	var locked := room_id == MedBayRoom.ID and not player.fobs.is_med_bay_open()
+	var locked := room_id == MedBayRoom.ID and not player.fobs.is_med_bay_open(fob)
 	var box := PanelContainer.new()
 	box.custom_minimum_size = Vector2(ROOM_WIDTH, 110)
 	var border := BRIEFING_BORDER if room_id == MissionBriefingRoom.ID else ROOM_BORDER
 	box.add_theme_stylebox_override("panel", UiStyle.box_style(LOCKED_COLOR if locked else ROOM_COLOR, border, 1, 6))
-	box.tooltip_text = ("Locked: research Field Medicine.\n\n" if locked else "") + Fobs.get_room_description(room_id)
+	box.tooltip_text = ("Locked: %s\n\n" % _medic_needed_text() if locked else "") + Fobs.get_room_description(room_id)
 	box.set_drag_forwarding(Callable(), _can_drop_room.bind(room_id, null), _drop_room.bind(room_id, null))
 	var column := VBoxContainer.new()
 	column.mouse_filter = Control.MOUSE_FILTER_IGNORE  # Drops land on the box.
@@ -101,17 +109,20 @@ func _make_fob_room(room_id: String) -> PanelContainer:
 	top.add_child(heading)
 	column.add_child(top)
 	if locked:
-		column.add_child(_small_text("Locked - research Field Medicine."))
+		column.add_child(_small_text("Locked - %s" % _medic_needed_text()))
 		return box
 	if room_id == Fobs.RETURN_TO_HUB:
 		column.add_child(_small_text("Drop a unit here to rebase it to the hub."))
 		return box
 	var healing_now: Array[Unit] = []
 	if room_id == MedBayRoom.ID:
-		column.add_child(_small_text("Field Medicine: heals 1 infantry at a time, +%d HP a turn" % player.fobs.get_heal_rate()))
+		var slots := player.fobs.get_heal_slots(fob)
+		column.add_child(_small_text("%d Medic%s: heal%s %d infantry at a time, +%d HP a turn" % [
+			slots, "" if slots == 1 else "s", "s" if slots == 1 else "", slots, player.fobs.get_heal_rate()]))
 		var queue := player.fobs.get_healing_queue(fob)
-		if not queue.is_empty() and queue[0] in units:
-			healing_now.append(queue[0])
+		for i in mini(slots, queue.size()):
+			if queue[i] in units:
+				healing_now.append(queue[i])
 		column.add_child(_make_fob_healing_box(healing_now, room_id))
 		# Waiting to heal first, in healing order.
 		var ordered: Array[Unit] = []
@@ -128,6 +139,14 @@ func _make_fob_room(room_id: String) -> PanelContainer:
 	if units.is_empty():
 		column.add_child(UiStyle.note("Empty"))
 	return box
+
+
+## What it takes to open the FOB's Med Bay, e.g. "send a Builder here on
+## Medic duty.".
+func _medic_needed_text() -> String:
+	if not player.has_tech(MedicMission.TECH):
+		return "research Field Medicine, then send a Builder here on Medic duty."
+	return "send a Builder here on Medic duty (Mission Briefing)."
 
 
 ## The FOB's health (enemy Infantry demolishing it or Bombers take 1 off; at

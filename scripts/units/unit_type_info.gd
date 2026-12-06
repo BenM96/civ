@@ -20,7 +20,7 @@ var quarters_room_id := ""
 ## The hub room that heals its units, or "" (aircraft are repaired by
 ## refitting in the Hangar instead).
 var healing_room_id := ""
-## FOBs heal it (once Field Medicine is researched - see Fobs.heals()).
+## FOBs heal it (while a Builder is on Medic duty there - see Fobs.heals()).
 var heals_at_fobs := false
 ## Starves only once nobody else is left (the Miner and Builders - see
 ## PlayerEconomy.starve()).

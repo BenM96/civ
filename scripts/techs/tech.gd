@@ -45,9 +45,6 @@ var initiative_bonus := 0
 ## Extra delivered per turn by extractors on these resource types:
 ## ResourceDeposit.Type -> float.
 var extractor_bonus: Dictionary = {}
-## HP a turn each FOB heals one injured infantry unit inside it (see
-## Player.fobs.get_heal_rate()). 0: FOBs don't heal.
-var fob_heal_rate := 0
 ## How many tiles further every structure that gives vision sees through the
 ## fog of war (see Visibility, Player.get_vision_bonus()).
 var vision_bonus := 0
@@ -100,8 +97,6 @@ func get_effect_text() -> String:
 	for type in extractor_bonus:
 		parts.append("%s extractors deliver %s more a turn." % [
 			ResourceDeposit.get_type_name(type), ResourceDeposit.format_amount(extractor_bonus[type])])
-	if fob_heal_rate > 0:
-		parts.append("Each FOB heals one injured infantry unit on QRF duty inside it %d HP a turn." % fob_heal_rate)
 	if vision_bonus > 0:
 		parts.append("Your hub, FOBs, extractors and belts see %d tile%s further through the fog of war." % [
 			vision_bonus, "" if vision_bonus == 1 else "s"])

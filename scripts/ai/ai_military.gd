@@ -178,7 +178,7 @@ func plan_escorts() -> void:
 
 
 ## Whether `u` is hurt and could be healed - in the hub (a Med Bay or
-## Garage), or inside its FOB (Field Medicine). It shouldn't go out until it is.
+## Garage), or inside its FOB (a Medic is there). It shouldn't go out until it is.
 func _can_heal(u: Unit) -> bool:
 	if not u.is_injured():
 		return false
@@ -188,7 +188,7 @@ func _can_heal(u: Unit) -> bool:
 
 
 ## Hurt units waiting for orders go to be healed first: to the hub's Med
-## Bay or Garage, or - inside an FOB - to its Med Bay if Field Medicine
+## Bay or Garage, or - inside an FOB - to its Med Bay if a Medic there
 ## treats them there, else back to the hub. They take orders again once
 ## healed (their room sends them to Mission Briefing).
 func plan_healing() -> void:
@@ -200,6 +200,38 @@ func plan_healing() -> void:
 			ai._order(Orders.move_room(u, room))
 		else:
 			ai._order(Orders.move_room(u, ai.player.get_healing_room_for(u).id))
+
+
+## With Field Medicine: one Builder on Medic duty at each of our FOBs that
+## has infantry based at it, while we've another Builder left to build with.
+## A Medic at an FOB with no infantry left is recalled.
+func plan_medics() -> void:
+	if not ai.player.has_tech(MedicMission.TECH):
+		return
+	var builders := 0
+	var posted := {}  # FOB (or hub) hex -> a Medic there or on the way.
+	for u in ai.player.units:
+		if u.can_take(MedicMission.kind_name()):
+			builders += 1
+			if u.mission is MedicMission:
+				posted[(u.mission as MedicMission).target] = u
+	for h: Vector2i in posted:
+		var medic: Unit = posted[h]
+		if h != ai.player.hex and not _has_infantry_based(h) and medic.state == Unit.State.ON_MISSION:
+			ai._order(Orders.recall(medic))
+	for h in ai.player.fobs.get_bases():
+		if posted.has(h) or not _has_infantry_based(h) or builders - posted.size() < 2:
+			continue
+		for u in ai.player.get_units_needing_orders():
+			if u.can_take(MedicMission.kind_name()) and ai._order(Orders.mission(u, MedicMission.kind_name(), h)):
+				posted[h] = u
+				break
+
+
+## Whether any of our infantry are based at the FOB at `h`.
+func _has_infantry_based(h: Vector2i) -> bool:
+	return ai.player.fobs.get_units(h).any(func(u: Unit) -> bool:
+		return UnitTypeInfo.of(u.unit_type).heals_at_fobs)
 
 
 ## Our land fighting units at home - idle, or standing by on QRF - that

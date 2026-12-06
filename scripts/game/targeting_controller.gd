@@ -3,7 +3,9 @@ extends RefCounted
 ## The mouse on the map (Game.targeting): the tile under it and the info box
 ## about it, clicking the hub or an FOB to open it, and picking a target
 ## tile for a mission (with a preview of the route and cost) once the
-## player has chosen one in Mission Briefing.
+## player has chosen one in Mission Briefing. Placing an FOB or a Supply
+## Depot also outlines its range round the tile under the mouse (see
+## get_range_rings()).
 
 var game: Game
 var hover_hex := Vector2i.ZERO
@@ -101,6 +103,7 @@ func cancel() -> void:
 		return
 	unit = null
 	game.overlay.clear_preview()
+	game.overlay.set_ranges(Vector2i.ZERO, [])
 	game.hud.set_hint("")
 	update_hover_info()
 
@@ -113,6 +116,7 @@ func update_hover_info() -> void:
 		game.hud.set_tile_info("")
 		if unit:
 			game.overlay.clear_preview()
+			game.overlay.set_ranges(Vector2i.ZERO, [])
 		return
 
 	var tile := game.map.get_tile(hover_hex)
@@ -182,8 +186,29 @@ func update_hover_info() -> void:
 			label = reason.left(1).to_upper() + reason.substr(1)
 			info += "\n" + label
 		game.overlay.set_preview(preview, valid, label)
+		game.overlay.set_ranges(hover_hex, get_range_rings(kind))
 
 	game.hud.set_tile_info(info)
+
+
+## The range outlines to show round the tile being picked for order kind
+## `kind` (see HexOverlay.set_ranges()): an FOB's QRF range, or the bands
+## of what foundations and belts cost round a Supply Depot. [] for others.
+static func get_range_rings(order_kind: String) -> Array:
+	if order_kind == "build:" + FobBuildable.ID:
+		return [[QrfMission.RANGE, "QRF range (%d tiles)" % QrfMission.RANGE, Color(1.0, 0.75, 0.3)]]
+	if order_kind == "build:" + SupplyDepotBuildable.ID:
+		var colors := [Color(0.45, 1.0, 0.5), Color(1.0, 0.9, 0.35), Color(1.0, 0.55, 0.3)]
+		var bands: Array = FoundationBuildable.SEDIMENT_BY_DISTANCE
+		var rings := []
+		for i in bands.size():
+			var band: Array = bands[i]
+			var label := "Foundations and belts: %d each" % band[1]
+			if i == bands.size() - 1:
+				label += " (%d beyond)" % FoundationBuildable.FAR_SEDIMENT
+			rings.append([band[0], label, colors[i % colors.size()]])
+		return rings
+	return []
 
 
 func _structure_info(tile: HexTile) -> String:

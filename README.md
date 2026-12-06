@@ -107,6 +107,8 @@ control point or hub; ordering one lays the belt line out to it, like an
 extractor). FOBs and Supply Depots share one price: the first costs 5
 Titanium + 5 Sediment, and every FOB or depot you build adds 5 of each
 (captured depots don't count, and losing one doesn't lower the price).
+While you pick where to put one, a gold outline round the tile under the
+mouse shows its QRF range (5 tiles).
 
 **Rebasing.** While at least one FOB is linked to your hub by belts, you
 can give a ground military unit (infantry or armour, not Guards) **Rebase**
@@ -123,10 +125,10 @@ walks there and is based there from then on:
   the hub, inside the FOB for one based there (it sets off after enemies
   on your structures within 5 tiles of the FOB, and next to the FOB).
 - **Hurt or broken**, it goes to the hub to be healed (if the hub has a
-  Med Bay or Garage for it), then walks back to its FOB by itself. Once
-  you've researched **Field Medicine** (tier 4), each FOB heals one injured
-  infantry unit inside it 1 HP a turn, so hurt infantry go back to the FOB
-  and heal there instead (broken ones still go to the hub).
+  Med Bay or Garage for it), then walks back to its FOB by itself. While a
+  Builder is on **Medic** duty at the FOB (see Medics, below), hurt
+  infantry go back to the FOB and heal there instead (broken ones still go
+  to the hub).
 - **Regroup**: units based at an FOB regroup there, standing by inside it.
 - **Battle groups** have one base: give the group's star Rebase and the
   whole group moves, and a unit that joins a group walks to its base.
@@ -142,11 +144,12 @@ hub's rooms:
 - **QRF**: on QRF duty, standing by inside the FOB.
 - **Mission Briefing**: waiting for orders (dragging a unit here from QRF
   takes it off duty).
-- **Med Bay**: locked until you research **Field Medicine**; then it heals
-  one injured infantry unit at a time like a hub room (the unit being
-  healed in a green box, the rest waiting in line - drag one onto another
-  to change the order), and healed units move on to Mission Briefing.
-  Infantry coming back hurt go straight in.
+- **Med Bay**: locked until a Builder is on **Medic** duty here; then it
+  heals one injured infantry unit at a time for each Medic, like a hub
+  room (the units being healed in a green box, the rest waiting in line -
+  drag one onto another to change the order), and healed units move on to
+  Mission Briefing. Infantry coming back hurt go straight in. If the last
+  Medic leaves, anyone waiting goes back to the hub to heal.
 - **Return to Hub**: drop a unit here to rebase it to the hub.
 
 Units based there but out on a mission, or away healing at the hub, are
@@ -412,6 +415,18 @@ same. Your work is split between two civilians:
 Give the Miner a repeating harvest order (see Missions) and it gathers on
 its own while your Builders build.
 
+**Medics.** Once you've researched **Field Medicine** (tier 4), a Builder
+can go on **Medic** duty (Mission Briefing): pick one of your FOBs, or
+your hub. It goes there and stays until you recall it (or, at the hub,
+drag it out of the Med Bay):
+
+- **At an FOB** it stands on the FOB's tile and opens the FOB's Med Bay:
+  each Medic there heals one injured infantry unit inside it 1 HP a turn,
+  so two Medics heal two at once. An FOB with no Medic doesn't heal.
+- **At the hub** (which needs a Med Bay) it works in the Med Bay: one more
+  unit heals there at a time for each Medic.
+- If its FOB is lost or cut off from the hub, it comes home.
+
 Every hub also starts with 3 **Guards**, its defence against early rushes.
 They start on QRF duty with no time limit, so they defend your structures
 and hub from turn 1 (see QRF under Missions). They hit as hard as Infantry
@@ -448,7 +463,7 @@ Each ground unit's icon shows its short name, e.g. W, I, AA. Aircraft show no la
 | Unit | Type | Label | Cost | Turns | Missions |
 |---|---|---|---|---|---|
 | Miner | Civilian | MI | Free (only 1) | 2 | Harvest |
-| Builder | Civilian | BU | 1 Gold, 1 Titanium | 2 | Build |
+| Builder | Civilian | BU | 1 Gold, 1 Titanium | 2 | Build, Repair FOB, Medic |
 | Guard | Infantry | G | Can't be trained (3 at the start, no Biomass) | - | QRF |
 | Infantry | Infantry | I | 1 Gold, 2 Titanium | 3 | Move, guard, escort, capture, demolish, QRF |
 | Assault Infantry | Infantry | AS | 1 Gold, 2 Titanium, 1 Electrum | 3 | As Infantry |
@@ -507,7 +522,7 @@ otherwise they go for its nearest structure - capturing it if it's within
 5 tiles of their own belts (and then linking it), demolishing it if not.
 Then they come home. A unit whose way to a mission passes one of their
 other bases (an FOB, or the hub) rebases there first.
-Their aircraft only go for targets they can see (the fog of war): half of those that can intercept stand by on Intercept; Bombers carpet bomb the nearest rival's structures they can see (or its hub); the rest fly sorties at enemy units in sight. Hurt units go to be healed (a Med Bay or Garage, or an FOB's Med Bay with Field Medicine) before they're given anything else to do.
+Their aircraft only go for targets they can see (the fog of war): half of those that can intercept stand by on Intercept; Bombers carpet bomb the nearest rival's structures they can see (or its hub); the rest fly sorties at enemy units in sight. Hurt units go to be healed (a Med Bay or Garage, or an FOB's Med Bay while a Medic is there) before they're given anything else to do. With Field Medicine they keep one Builder on Medic duty at each FOB that has infantry based at it, as long as they have another Builder to build with.
 
 ### Combat
 
@@ -696,6 +711,9 @@ depot 10 tiles out makes the next 5 tiles cost 1 each instead of 10. Belts
 already built keep their price. When a depot is nearer a job than your hub,
 the line runs from the hub to the depot and on from there, and Builders
 walk out that way (the preview says "Via the Supply Depot at ...").
+While you pick where to put one, rings round the tile under the mouse show
+the bands: green within 5 tiles (1 each), yellow within 10 (3 each) and
+orange within 20 (10 each; 20 beyond).
 
 - It shares the FOB's price: the first costs 5 Titanium + 5 Sediment, and
   every FOB or depot you build adds 5 of each (10 + 10 for the second,

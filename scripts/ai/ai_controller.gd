@@ -194,6 +194,7 @@ func take_turn(turn: int) -> void:
 		military.aim_army()
 	harvest.plan_harvesting()
 	military.plan_healing()
+	military.plan_medics()
 	military.plan_attack_wave()
 	military.plan_qrf()
 	military.plan_escorts()

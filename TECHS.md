@@ -44,7 +44,7 @@ Techs are researched with Electrum from **Research (R)**. Each game deals every 
 | Tech | What it does | Also needs |
 |---|---|---|
 | **CCTV** | Your hub, FOBs, extractors and belts see 1 tile further through the fog of war. | - |
-| **Field Medicine** | Each FOB heals one injured infantry unit on QRF duty inside it 1 HP a turn. | Forward Bases (tier 2) |
+| **Field Medicine** | Builders can go on Medic duty: at an FOB, each Medic heals one injured infantry unit inside it 1 HP a turn (an FOB with no Medic doesn't heal); at the hub, each lets one more unit heal at a time in the Med Bay. | Forward Bases (tier 2) |
 | **Rapid Recovery** | Lets you build the Regen Lab, Surgical Ward, Machine Shop and Repair Bay. | - |
 | **Anti-Aircraft Gun** | Lets you train Anti-Aircraft Gun. | Garage (tier 2) |
 | **Fighter** | Lets you train Fighter. | Hangar (tier 3) |
