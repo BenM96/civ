@@ -3,16 +3,13 @@ extends Node
 ## Steam lobbies, invites and connections, for network games over Steam.
 ## Belongs to NetSession (Net.steam).
 ##
-## Needs the GodotSteam add-on (https://godotsteam.com) with its
-## SteamMultiplayerPeer, built for this Godot version, and the game's Steam
-## App ID (a steam_appid.txt next to the game while developing). Without
-## them `available` is false and nothing here does anything: the game still
-## runs, and network games connect by IP address instead.
+## Uses the GodotSteam GDExtension plugin (addons/godotsteam, 4.24), which
+## includes SteamMultiplayerPeer, and needs the Steam client running and
+## logged in. Without them `available` is false and nothing here does
+## anything: the game still runs, and network games connect by IP address.
 ##
 ## Steam is only reached through Engine.get_singleton("Steam") and
 ## ClassDB, never by name, so this file loads with or without the add-on.
-## Calls are written for GodotSteam 4.x; its API has changed a little between
-## versions, and the places that differ are handled both ways below.
 ##
 ## How it plays out:
 ##   Host:  host_lobby() -> Steam makes a friends-only lobby -> a
@@ -32,6 +29,10 @@ signal failed(reason: String)
 ## The player accepted a Steam invite (or clicked Join Game on a friend).
 signal invite_accepted(lobby_id: int)
 
+## The game's Steam App ID. 480 is Valve's free test app ("Spacewar"):
+## lobbies, invites and relays all work with it, but Steam shows the game
+## as Spacewar. Swap in our own App ID once the game has a Steam page.
+const STEAM_APP_ID := 480
 ## Steam's k_ELobbyTypeFriendsOnly.
 const LOBBY_FRIENDS_ONLY := 1
 ## Steam's k_EResultOK (lobby_created) and k_EChatRoomEnterResponseSuccess (lobby_joined).
@@ -52,12 +53,11 @@ func _ready() -> void:
 	if not Engine.has_singleton("Steam") or not ClassDB.class_exists("SteamMultiplayerPeer"):
 		return
 	_steam = Engine.get_singleton("Steam")
-	# Newer GodotSteam versions can start Steam themselves (a project
-	# setting); starting it again is harmless.
-	var result: Variant = _steam.call("steamInitEx")
-	var started := result is Dictionary and int(result.get("status", -1)) == 0
-	if not started and not bool(_steam.call("loggedOn")):
-		push_warning("Steam isn't running (%s) - network games will connect by IP address." % str(result))
+	# Callbacks are run by hand in _process(), so not embedded.
+	var result: Variant = _steam.call("steamInitEx", STEAM_APP_ID, false)
+	if not (result is Dictionary and int(result.get("status", -1)) == 0):
+		var why: String = result.get("verbal", str(result)) if result is Dictionary else str(result)
+		print("Steam isn't available (%s) - network games connect by IP address." % why)
 		return
 	available = true
 	_steam.connect("lobby_created", _on_lobby_created)
@@ -111,11 +111,7 @@ func _on_lobby_created(result: int, id: int) -> void:
 	_steam.call("setLobbyData", id, LOBBY_KEY, LOBBY_VALUE)
 	_steam.call("setLobbyJoinable", id, true)
 	var peer: Object = ClassDB.instantiate("SteamMultiplayerPeer")
-	var err: int
-	if peer.has_method("host_with_lobby"):
-		err = peer.call("host_with_lobby", id)
-	else:
-		err = peer.call("create_host", 0)
+	var err: int = peer.call("host_with_lobby", id)
 	if err != OK:
 		leave_lobby()
 		failed.emit("Couldn't host on Steam (error %d)." % err)
@@ -136,11 +132,7 @@ func _on_lobby_joined(id: int, _permissions: int, _locked: bool, response: int) 
 		return
 	lobby_id = id
 	var peer: Object = ClassDB.instantiate("SteamMultiplayerPeer")
-	var err: int
-	if peer.has_method("connect_to_lobby"):
-		err = peer.call("connect_to_lobby", id)
-	else:
-		err = peer.call("create_client", owner, 0)
+	var err: int = peer.call("connect_to_lobby", id)
 	if err != OK:
 		leave_lobby()
 		failed.emit("Couldn't connect to the host on Steam (error %d)." % err)
