@@ -446,12 +446,20 @@ func _moves_shown(limit: float) -> void:
 		waited += get_process_delta_time()
 
 
-## Whether any of our units fought in a battle (see Combat's report).
+## Whether a replay plays for us: any battle our units fought in (see
+## Combat's report). An assault, bombing or demolition (see Assaults,
+## StructureStrikes) also plays when it's our structure, or we can see it
+## happen.
 func _involves_us(report: Dictionary) -> bool:
 	for info: Dictionary in report["units"].values():
 		if int(info["faction"]) == local_player.id:
 			return true
-	return false
+	if report.get("kind", "battle") == "battle":
+		return false
+	if int(report["owner"]) == local_player.id:
+		return true
+	var core: Vector2i = report["core"][0]
+	return not map.is_fogged(core)
 
 
 ## Someone holds every control point (see TurnManager._winners()): say who

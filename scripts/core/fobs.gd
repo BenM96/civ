@@ -43,6 +43,22 @@ func get_units(h: Vector2i) -> Array[Unit]:
 	return result
 
 
+## Everyone inside our FOB at `h` right now - on QRF standby, in Mission
+## Briefing, in the Med Bay, and Medics on duty there - in unit id order.
+## They're who defend it when it's stormed (see Assaults); units based here
+## but out on a mission aren't inside.
+func get_units_inside(h: Vector2i) -> Array[Unit]:
+	var result: Array[Unit] = []
+	for u in player.units:
+		if u.hex != h or u.health <= 0:
+			continue
+		var medic := u.mission is MedicMission and (u.mission as MedicMission).target == h \
+			and (u.mission as MedicMission).is_on_duty()
+		if medic or (u.base == h and u.is_inside_fob()):
+			result.append(u)
+	return result
+
+
 ## Whether a unit can be based at `h`: the hub, or one of our FOBs linked to
 ## the hub by belts.
 func is_valid_base(h: Vector2i) -> bool:

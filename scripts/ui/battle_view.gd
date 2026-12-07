@@ -11,6 +11,13 @@ extends Control
 ##
 ## Everything comes from the battle's report (see Combat), so this only
 ## draws - the battle has already been fought by the time it plays.
+##
+## An assault on an FOB or Supply Depot (report "kind": "assault" - see
+## Assaults) starts outside - the structure on its tile, the attackers
+## walking up to it from where they stood - then cuts inside: a room with the defenders
+## along the far wall, each with a shield for Unbreakable; the attackers burst
+## in through the door, then the fight plays out as usual, and it ends with
+## the structure Captured (a flag in the attacker's colour) or Held.
 
 ## Emitted when the replay ends. `skip_rest` is true if the player asked to
 ## skip every remaining battle this turn.
@@ -23,6 +30,10 @@ const HIT_TIME := 0.3
 const FLEE_TIME := 0.7
 const DIE_TIME := 0.6
 const CRASH_TIME := 0.9
+## How long the attackers wait outside the door before an assault's breach.
+const STACK_UP_TIME := 1.2
+## How long an attacker takes to run in from the door to its place.
+const RUN_IN_TIME := 0.8
 ## How far above its hex's centre an aircraft flies, in hex sizes.
 const AIR_HEIGHT := 1.05
 ## Big battles play faster, so no replay runs much longer than this many
@@ -61,6 +72,24 @@ var _speed := 1.0
 var _skip := false
 var _skip_rest := false
 var _footer: Label
+## An assault (see the top of this file), its room (the floor inside the
+## walls) and door (the middle of the doorway, in the right-hand wall).
+var _assault := false
+var _room := Rect2()
+var _door := Vector2.ZERO
+## Shown over the room during an assault: {"text" (the big word at the
+## end - "Captured!" or "Held!"), "color", "t" (0..1, growing in), "flash"
+## (0..1, the door blown in), "won"}, or empty.
+var _banner := {}
+## The door: -1 while it's shut, then 0..1 as it's blown in (its two halves
+## spinning into the room, where they stay lying at 1).
+var _door_blown := -1.0
+## The start of an assault, seen from outside (see _walk_up()).
+var _exterior := false
+## Attackers coming in through the door one at a time during an assault:
+## unit id -> the tween running it in (see _run_in()). Ids of those still
+## outside aren't here.
+var _running_in := {}
 
 
 func setup(report: Dictionary, map: HexMap) -> void:
@@ -72,6 +101,7 @@ func setup(report: Dictionary, map: HexMap) -> void:
 			"flash": 0.0, "hp": float(u["hp"]), "dead": false, "radius": 20.0,
 			"air": int(u["unit_type"]) == Unit.UnitType.AIR, "ground": Vector2.ZERO,
 			"heading": 0.0, "burning": false}
+	_assault = report.get("kind", "battle") == "assault"
 	var shots: int = report["events"].size()
 	_speed = clampf(float(MAX_SHOTS_AT_FULL_TIME) / maxf(shots, 1.0), 0.35, 1.0)
 
@@ -82,6 +112,8 @@ func _ready() -> void:
 
 	var title := Label.new()
 	title.text = "Battle at %s" % _hexes_text()
+	if _assault:
+		title.text = "Assault on %s at %s" % [_structure_name(), _hexes_text()]
 	title.add_theme_font_size_override("font_size", 28)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.set_anchors_preset(Control.PRESET_TOP_WIDE)
@@ -132,12 +164,30 @@ func _input(event: InputEvent) -> void:
 ## Plays the whole battle, then emits `finished`.
 func play() -> void:
 	await get_tree().process_frame  # So callers can always await `finished`.
-	GameAudio.play("battle_start")
-	await _wait(0.5)
-	for event: Dictionary in _report["events"]:
+	if _assault:
+		await _walk_up()
+		await _storm_in()
+	else:
+		GameAudio.play("battle_start")
+	await _wait(0.2 if _assault else 0.5)
+	# In an assault the attackers come in one at a time: each as it first
+	# fires or is shot at (still running in while it does).
+	var entries := _entry_order() if _assault else {}
+	for k in _report["events"].size():
 		if _skip:
 			break
-		await _shoot(event)
+		for id in entries.get(k, []):
+			_run_in(id)
+		await _shoot(_report["events"][k])
+	if _assault:
+		# Anyone who never fired or was shot at comes in last.
+		for id in entries.get(-1, []):
+			if _skip:
+				break
+			_run_in(id)
+			await _wait(0.25)
+		await _wait(RUN_IN_TIME if not _skip else 0.0)
+		await _assault_result()
 	if not _skip:
 		_footer.text = _report["message"]
 		await _wait(1.6 / _speed)  # Time to read the result (not sped up).
@@ -145,6 +195,137 @@ func play() -> void:
 
 
 # --- Animation steps -------------------------------------------------------
+
+## The tiles drawn: the battle's - or, for an assault seen from outside,
+## the structure's tile and every tile around it.
+func _shown_hexes() -> Array:
+	if not _exterior:
+		return _report["hexes"]
+	var core: Vector2i = _report["core"][0]
+	var hexes: Array = [core]
+	for n in Hex.neighbors(core):
+		if _map == null or _map.has_tile(n):
+			hexes.append(n)
+	return hexes
+
+
+## An assault, from outside: the structure on its tile and the attackers
+## around it; they walk up to it from where they stood, like Infantry going
+## to lay dynamite (see StrikeView), and gather at its door. Then it cuts
+## inside (_storm_in()). Anyone inside an FOB isn't seen out here.
+func _walk_up() -> void:
+	_exterior = true
+	var core: Vector2i = _report["core"][0]
+	for id in _units:
+		if _report["units"][id]["hex"] == core:
+			_units[id]["alpha"] = 0.0  # Inside.
+	_layout()
+	var c := _hex_center(core)
+	var attackers := _side_ids(int(_report["attacker"]))
+	var targets := {}
+	for i in attackers.size():
+		var v: Dictionary = _units[attackers[i]]
+		var away: Vector2 = v["base"] - c
+		var dir := away.normalized() if away.length() > 1.0 else Vector2.RIGHT
+		dir = dir.rotated((i % 5 - 2) * 0.12)
+		targets[attackers[i]] = c + dir * _hex_size * 0.62 - v["base"]
+	await _wait(0.5 / _speed)
+	_sound("flee")
+	await _animate(1.4 / _speed, func(t: float) -> void:
+		var e := t * t * (3.0 - 2.0 * t)
+		for id in attackers:
+			_units[id]["offset"] = (targets[id] as Vector2) * e)
+	await _wait(0.4 / _speed)
+	# Cut inside: only those in the fight are in there.
+	_exterior = false
+	for id in _units:
+		_units[id]["offset"] = Vector2.ZERO
+		_units[id]["alpha"] = 0.0 if id in _report.get("bystanders", []) else 1.0
+	_layout()
+
+
+## An assault starts: the attackers stack up outside the door and wait a
+## moment, then the door's blown in and they rush in to their places.
+func _storm_in() -> void:
+	var attackers := _side_ids(int(_report["attacker"]))
+	# Stacked in a column or two along the wall outside the door.
+	var r: float = _units[attackers[0]]["radius"]
+	var per_column := maxi(1, floori(_room.size.y * 0.9 / (r * 3.4)))
+	for i in attackers.size():
+		var v: Dictionary = _units[attackers[i]]
+		var column := i / per_column
+		var in_column := mini(attackers.size() - column * per_column, per_column)
+		var row := i % per_column
+		var spot := Vector2(minf(_room.end.x + r * (2.6 + 3.0 * column), size.x - r * 1.2),
+			_door.y + (row - (in_column - 1) / 2.0) * r * 3.4)
+		v["offset"] = spot - v["base"]
+	queue_redraw()
+	await _wait(STACK_UP_TIME / _speed)  # The pause before the breach (not sped up).
+	_sound("breach")
+	_banner = {"text": "", "color": Color.WHITE, "t": 0.0, "flash": 1.0}
+	await _animate(0.45, func(t: float) -> void:
+		_banner["flash"] = 1.0 - t
+		_door_blown = t)
+	_door_blown = 1.0
+	_banner = {}
+	if _side_ids(int(_report["owner"])).is_empty():
+		_popup("Nobody inside", attackers[0], Color(0.85, 0.85, 0.85))
+	else:
+		_sound("battle_start")
+
+
+## When each attacker comes in through the door, by the shot it first takes
+## part in: shot index -> [unit ids], and -1 -> those never in a shot.
+func _entry_order() -> Dictionary:
+	var attacker := int(_report["attacker"])
+	var first := {}
+	var events: Array = _report["events"]
+	for k in events.size():
+		for id in [events[k]["from"], events[k]["to"]]:
+			if int(_report["units"][id]["faction"]) == attacker and not first.has(id):
+				first[id] = k
+	var order := {}
+	for id in _side_ids(attacker):
+		var k: int = first.get(id, -1)
+		if not order.has(k):
+			order[k] = []
+		order[k].append(id)
+	return order
+
+
+## Sends an attacker waiting outside the door running in to its place,
+## without waiting for it: the fight goes on while it runs.
+func _run_in(id: int) -> void:
+	if _running_in.has(id):
+		return
+	var v: Dictionary = _units[id]
+	var start: Vector2 = v["offset"]
+	var via: Vector2 = _door - v["base"]  # Through the doorway, then to its place.
+	_sound("flee")
+	var tween := create_tween()
+	tween.tween_method(func(t: float) -> void:
+		var e := 1.0 - (1.0 - t) * (1.0 - t)
+		v["offset"] = start.lerp(via, minf(e * 3.0, 1.0)).lerp(Vector2.ZERO, clampf((e - 0.33) / 0.67, 0.0, 1.0))
+		queue_redraw(), 0.0, 1.0, RUN_IN_TIME * _speed)
+	_running_in[id] = tween
+
+
+## The end of an assault: Captured (a flag in the attacker's colour goes
+## up) or Held.
+func _assault_result() -> void:
+	var won: bool = _report["won"]
+	if won:  # Armour that sheltered inside breaks and gets out.
+		for id in _report.get("sheltering", []):
+			if _skip:
+				break
+			_popup("Breaks!", id, Color(1.0, 0.85, 0.4))
+			_flee(id)
+			await _wait(0.2)
+	var colour := Faction.get_color(int(_report["attacker"] if won else _report["owner"]))
+	_sound("captured" if won else "held")
+	_banner = {"text": "Captured!" if won else "Held!", "color": colour, "t": 0.0, "flash": 0.0, "won": won}
+	await _animate(1.0, func(t: float) -> void: _banner["t"] = t)
+	set_process(true)  # The flag flutters.
 
 func _shoot(event: Dictionary) -> void:
 	var shooter: Dictionary = _units[event["from"]]
@@ -154,10 +335,9 @@ func _shoot(event: Dictionary) -> void:
 	# The shooter pulses (and fires)...
 	_sound(SHOT_SOUNDS.get(int(_report["units"][event["from"]]["unit_type"]), "shot_rifle"))
 	await _animate(PULSE_TIME, func(t: float) -> void: shooter["scale"] = 1.0 + 0.3 * sin(t * PI))
-	# ...a bullet flies...
-	var from := _unit_pos(shooter)
-	var to := _unit_pos(target)
-	await _animate(BULLET_TIME, func(t: float) -> void: _bullet = {"from": from, "to": to, "t": t})
+	# ...a bullet flies (between them as they are now - they may be running)...
+	await _animate(BULLET_TIME, func(t: float) -> void:
+		_bullet = {"from": _unit_pos(shooter), "to": _unit_pos(target), "t": t})
 	_bullet = {}
 	# ...and the target flashes and loses HP.
 	var hp_before: float = target["hp"]
@@ -173,15 +353,24 @@ func _shoot(event: Dictionary) -> void:
 		target["hp"] = lerpf(hp_before, hp_after, t))
 	match event["result"]:
 		"dead":
-			await _die(event["to"])
+			if _assault:
+				_die(event["to"])  # Falls while the shooting goes on.
+			else:
+				await _die(event["to"])
 		"broken":
 			_popup("Breaks!", event["to"], Color(1.0, 0.85, 0.4))
-			await _flee(event["to"])
+			if _assault:
+				_flee(event["to"])  # Runs for the door while the shooting goes on.
+			else:
+				await _flee(event["to"])
 
 
 ## Runs off the screen by the nearest edge.
 func _flee(id: int) -> void:
 	var v: Dictionary = _units[id]
+	if _assault and not id in _report.get("sheltering", []):
+		await _flee_through_door(v)  # Parked armour outside just drives off.
+		return
 	# Straight out through the nearest edge of the screen.
 	var pos := _unit_pos(v)
 	var exits := [
@@ -190,10 +379,11 @@ func _flee(id: int) -> void:
 		[pos.y, Vector2.UP],
 		[size.y - pos.y, Vector2.DOWN],
 	]
-	var nearest: Array = exits[0]
-	for exit: Array in exits:
-		if exit[0] < nearest[0]:
-			nearest = exit
+	var nearest: Array = exits[0]  # Left - always, for armour parked by an assault.
+	if not id in _report.get("sheltering", []):
+		for exit: Array in exits:
+			if exit[0] < nearest[0]:
+				nearest = exit
 	var dir: Vector2 = nearest[1]
 	if v["air"]:
 		v["heading"] = dir.angle() + PI / 2.0
@@ -202,6 +392,27 @@ func _flee(id: int) -> void:
 	await _animate(FLEE_TIME, func(t: float) -> void:
 		v["offset"] = dir * distance * t * t  # Speeds up as it goes.
 		v["alpha"] = 1.0 - t * 0.5)
+	v["alpha"] = 0.0
+
+
+## In an assault, a broken unit runs for the doorway and out through it,
+## fading as it goes.
+func _flee_through_door(v: Dictionary) -> void:
+	for id in _units:  # Stop running in, if it still was.
+		if _units[id] == v and _running_in.has(id) and (_running_in[id] as Tween).is_valid():
+			(_running_in[id] as Tween).kill()
+	_sound("flee")
+	var start: Vector2 = v["offset"]
+	var pos := _unit_pos(v)
+	var inside := _door - Vector2(v["radius"] * 1.5, 0)
+	var outside := _door + Vector2(v["radius"] * 4.0, 0)
+	var first := pos.distance_to(inside)
+	var total := first + inside.distance_to(outside)
+	await _animate(FLEE_TIME * 1.4, func(t: float) -> void:
+		var d := total * t * (0.6 + 0.4 * t)  # Speeds up as it goes.
+		var at := pos.lerp(inside, d / first) if d < first else inside.lerp(outside, (d - first) / maxf(total - first, 1.0))
+		v["offset"] = start + at - pos
+		v["alpha"] = 1.0 if d < first else 1.0 - (d - first) / maxf(total - first, 1.0))
 	v["alpha"] = 0.0
 
 
@@ -214,7 +425,9 @@ func _die(id: int) -> void:
 		await _crash(id)
 		return
 	_popup("Destroyed", id, Color(1.0, 0.3, 0.25))
-	_sound("explosion")
+	# Armour blows up; people fall.
+	var armour := int(_report["units"][id]["unit_type"]) == Unit.UnitType.ARMOUR
+	_sound("explosion" if armour else "death")
 	await _animate(DIE_TIME, func(t: float) -> void:
 		v["scale"] = 1.0 + t * 0.6
 		v["alpha"] = 1.0 - t)
@@ -284,7 +497,10 @@ func _wait(seconds: float) -> void:
 ## Fits the battle's hexes into the space between the title and buttons, and
 ## places each unit in its hex.
 func _layout() -> void:
-	var hexes: Array = _report["hexes"]
+	if _assault and not _exterior:
+		_layout_assault()
+		return
+	var hexes: Array = _shown_hexes()
 	var bounds := Rect2(Hex.to_pixel(hexes[0], 1.0), Vector2.ZERO)
 	for h: Vector2i in hexes:
 		for corner in Hex.corners(Hex.to_pixel(h, 1.0), 1.0):
@@ -343,6 +559,73 @@ func _layout() -> void:
 	queue_redraw()
 
 
+## An assault's room fills the space between the title and the buttons:
+## the defenders in a block on the left, the attackers on the right, by the
+## door.
+func _layout_assault() -> void:
+	var area := Rect2(MARGIN_SIDE, MARGIN_TOP, size.x - MARGIN_SIDE * 2, size.y - MARGIN_TOP - MARGIN_BOTTOM)
+	if area.size.x <= 0 or area.size.y <= 0:
+		return
+	var w := minf(area.size.x, area.size.y * 1.9)
+	_room = Rect2(area.get_center() - Vector2(w, area.size.y) / 2.0, Vector2(w, area.size.y)).grow(-14)
+	_door = Vector2(_room.end.x, _room.get_center().y)
+	_hex_size = _room.size.y * 0.5
+	# Armour sheltering inside, out of the fight: parked outside the room, to
+	# its left, in a column.
+	var parked: Array = _report.get("sheltering", [])
+	for i in parked.size():
+		var v: Dictionary = _units[parked[i]]
+		v["radius"] = minf(_room.size.y * 0.07, 34.0)
+		var x := maxf(_room.position.x - maxf(10.0, _room.size.y * 0.035) - v["radius"] * 1.9, v["radius"] * 1.3)
+		v["base"] = Vector2(x, _room.get_center().y + (i - (parked.size() - 1) / 2.0) * v["radius"] * 3.6)
+	var halves := [
+		[_side_ids(int(_report["owner"])), Rect2(_room.position + Vector2(_room.size.x * 0.06, _room.size.y * 0.2),
+			Vector2(_room.size.x * 0.4, _room.size.y * 0.7))],
+		[_side_ids(int(_report["attacker"])), Rect2(_room.position + Vector2(_room.size.x * 0.54, _room.size.y * 0.2),
+			Vector2(_room.size.x * 0.38, _room.size.y * 0.7))],
+	]
+	# Both sides the same size: whichever needs the smaller cells.
+	var cell_size := INF
+	for half: Array in halves:
+		var ids: Array = half[0]
+		var box: Rect2 = half[1]
+		if not ids.is_empty():
+			var c := maxi(1, ceili(sqrt(ids.size() * box.size.x / box.size.y)))
+			cell_size = minf(cell_size, minf(box.size.x / c, box.size.y / (ceili(float(ids.size()) / c) * 1.2)))
+	var radius := minf(cell_size * 0.28, 40.0)
+	for half: Array in halves:
+		var ids: Array = half[0]
+		var box: Rect2 = half[1]
+		if ids.is_empty():
+			continue
+		var cols := maxi(1, ceili(sqrt(ids.size() * box.size.x / box.size.y)))
+		var rows := ceili(float(ids.size()) / cols)
+		var cell := minf(box.size.x / cols, box.size.y / (rows * 1.2))
+		for i in ids.size():
+			var v: Dictionary = _units[ids[i]]
+			var col := i % cols
+			var row := i / cols
+			v["base"] = box.get_center() + Vector2((col - (cols - 1) / 2.0) * cell, ((row - (rows - 1) / 2.0) * 1.2 - 0.1) * cell)
+			v["radius"] = radius
+	queue_redraw()
+
+
+## The ids of `faction`'s units in the report, lowest first.
+func _side_ids(faction: int) -> Array:
+	var ids: Array = []
+	for id in _report["units"]:
+		if int(_report["units"][id]["faction"]) == faction and not id in _report.get("bystanders", []) \
+				and not id in _report.get("sheltering", []):
+			ids.append(id)
+	ids.sort()
+	return ids
+
+
+## e.g. "Pink colony's FOB", for an assault.
+func _structure_name() -> String:
+	return "%s's %s" % [Faction.get_display_name(int(_report["owner"])), Structure.get_display_name(int(_report["structure"]))]
+
+
 ## Points each aircraft, to start with, at the middle of the enemy units.
 func _aim_aircraft() -> void:
 	for id in _units:
@@ -370,9 +653,11 @@ func _unit_pos(v: Dictionary) -> Vector2:
 
 func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), Color(0.05, 0.03, 0.03, 0.88))
+	if _assault and not _exterior:
+		_draw_room()
 	# Surrounding hexes first, then the core (where enemies met) outlined on top.
-	for in_core in [false, true]:
-		for h: Vector2i in _report["hexes"]:
+	for in_core in ([] if _assault and not _exterior else [false, true]):
+		for h: Vector2i in _shown_hexes():
 			if (h in _report["core"]) != in_core:
 				continue
 			var tile := _map.get_tile(h) if _map else null
@@ -386,6 +671,13 @@ func _draw() -> void:
 			else:
 				draw_polyline(outline, color.darkened(0.45), 3.0, true)
 
+	if _exterior:  # The structure being stormed, on its tile.
+		var c := _hex_center(_report["core"][0])
+		var colour := Faction.get_color(int(_report["owner"]))
+		if int(_report["structure"]) == Structure.Type.FOB:
+			FobBuildable.draw_shape(self, c, _hex_size, colour, true)
+		else:
+			SupplyDepotBuildable.draw_shape(self, c, _hex_size, colour, true)
 	# Aircraft shadows on the ground.
 	for id in _units:
 		var v: Dictionary = _units[id]
@@ -409,6 +701,123 @@ func _draw() -> void:
 		var t: float = popup["t"]
 		var c: Color = popup["color"]
 		_draw_centered(font, popup["text"], popup["pos"] - Vector2(0, 30 * t), 22, _with_alpha(c, 1.0 - t * t))
+	if not _banner.is_empty():
+		_draw_banner()
+
+
+## Inside the FOB or depot being stormed: floor, walls, the doorway on the
+## right, and the owner's emblem on the far wall.
+func _draw_room() -> void:
+	var fob := int(_report["structure"]) == Structure.Type.FOB
+	var floor_colour := Color(0.36, 0.38, 0.42) if fob else Color(0.45, 0.34, 0.22)
+	draw_rect(_room, floor_colour)
+	if fob:  # Deck plates.
+		var step := _room.size.y / 6.0
+		var x := _room.position.x + step
+		while x < _room.end.x:
+			draw_line(Vector2(x, _room.position.y), Vector2(x, _room.end.y), floor_colour.darkened(0.25), 1.0)
+			x += step
+		var y := _room.position.y + step
+		while y < _room.end.y:
+			draw_line(Vector2(_room.position.x, y), Vector2(_room.end.x, y), floor_colour.darkened(0.25), 1.0)
+			y += step
+	else:  # Planks, and crates in the corners.
+		var y := _room.position.y
+		var plank := _room.size.y / 10.0
+		while y < _room.end.y:
+			draw_line(Vector2(_room.position.x, y), Vector2(_room.end.x, y), floor_colour.darkened(0.3), 2.0)
+			y += plank
+		var crate := _room.size.y * 0.12
+		for at: Vector2 in [Vector2(_room.position.x + 8, _room.end.y - crate - 8),
+				Vector2(_room.position.x + crate + 12, _room.end.y - crate - 8)]:
+			var r := Rect2(at, Vector2(crate, crate))
+			draw_rect(r, Color(0.78, 0.6, 0.32))
+			draw_rect(r, Color(0.3, 0.22, 0.1), false, 2.0)
+			draw_line(r.position, r.end, Color(0.5, 0.38, 0.2), 2.0)
+	# Walls, with the doorway in the right-hand one.
+	var wall := Color(0.82, 0.8, 0.76) if fob else Color(0.62, 0.56, 0.46)
+	var thick := maxf(10.0, _room.size.y * 0.035)
+	var gap := _room.size.y * 0.13
+	draw_rect(Rect2(_room.position - Vector2(thick, thick), Vector2(_room.size.x + thick * 2, thick)), wall)
+	draw_rect(Rect2(Vector2(_room.position.x - thick, _room.end.y), Vector2(_room.size.x + thick * 2, thick)), wall)
+	draw_rect(Rect2(_room.position - Vector2(thick, 0), Vector2(thick, _room.size.y)), wall)
+	draw_rect(Rect2(Vector2(_room.end.x, _room.position.y), Vector2(thick, _door.y - gap - _room.position.y)), wall)
+	draw_rect(Rect2(Vector2(_room.end.x, _door.y + gap), Vector2(thick, _room.end.y - _door.y - gap)), wall)
+	# The owner's emblem on the far wall: the structure itself, small - and
+	# once it's captured, a flag going up over it in the new owner's colour.
+	var won: bool = not _banner.is_empty() and _banner.get("won", false)
+	var owner := int(_report["attacker"]) if won else int(_report["owner"])
+	var s := _room.size.y * 0.1
+	var emblem := Vector2(_room.get_center().x, _room.position.y + s * 0.7)
+	if fob:
+		FobBuildable.draw_shape(self, emblem, s, Faction.get_color(owner), true)
+	else:
+		SupplyDepotBuildable.draw_shape(self, emblem, s, Faction.get_color(owner), true)
+	if won:
+		var t: float = _banner["t"]
+		var pole := emblem + Vector2(s * 0.8, s * 0.3)
+		var top := pole - Vector2(0, s * 1.2)
+		draw_line(pole, top, Color(0.85, 0.85, 0.85), 3.0)
+		var flag_top := top.lerp(pole, (1.0 - t) * 0.6)
+		var wave := sin(Time.get_ticks_msec() / 120.0) * s * 0.06
+		draw_colored_polygon(PackedVector2Array([flag_top, flag_top + Vector2(s * 0.8, wave + s * 0.12),
+			flag_top + Vector2(0, s * 0.42)]), Faction.get_color(owner))
+	_draw_door(fob, thick, gap)
+	if not _banner.is_empty() and _banner.get("flash", 0.0) > 0.0:  # The door blown in.
+		var f: float = _banner["flash"]
+		draw_circle(_door, gap * (1.5 + (1.0 - f)), Color(1.0, 0.85, 0.5, 0.7 * f))
+
+
+## The door in the right-hand wall (`thick` deep, the doorway 2 `gap`
+## high): shut - a riveted blast door with hazard stripes for an FOB, a
+## plank door for a depot - or, once blown (_door_blown), its two halves
+## flung into the room, spinning, ending up on the floor.
+func _draw_door(fob: bool, thick: float, gap: float) -> void:
+	var colour := Color(0.5, 0.53, 0.58) if fob else Color(0.55, 0.38, 0.2)
+	var edge := colour.darkened(0.55)
+	var half := Vector2(thick * 1.3, gap)  # Each half: the full depth, half the height.
+	for k in 2:
+		var side := -1.0 if k == 0 else 1.0
+		var home := Vector2(_room.end.x + thick / 2.0, _door.y + side * gap / 2.0)
+		var pos := home
+		var angle := 0.0
+		if _door_blown >= 0.0:
+			var t := _door_blown
+			var fly := 1.0 - (1.0 - t) * (1.0 - t)
+			pos = home + Vector2(-_room.size.x * (0.1 + 0.04 * k), side * gap * 0.9) * fly
+			angle = side * (1.3 + 0.4 * k) * fly
+		draw_set_transform(pos, angle)
+		var r := Rect2(-half / 2.0, half)
+		draw_rect(r, colour)
+		draw_rect(r, edge, false, 2.0)
+		if fob:
+			# Hazard stripes along the meeting edge, and rivets.
+			var stripe_y := r.end.y - half.y * 0.18 if k == 0 else r.position.y
+			draw_rect(Rect2(Vector2(r.position.x, stripe_y), Vector2(half.x, half.y * 0.18)), Color(0.95, 0.75, 0.15))
+			for j in 3:
+				var x := r.position.x + half.x * (0.2 + 0.3 * j)
+				draw_line(Vector2(x, stripe_y), Vector2(x + half.x * 0.15, stripe_y + half.y * 0.18), Color(0.1, 0.1, 0.1), 3.0)
+			for corner: Vector2 in [Vector2(0.2, 0.15), Vector2(0.8, 0.15), Vector2(0.2, 0.8), Vector2(0.8, 0.8)]:
+				var at := r.position + half * corner
+				if absf(at.y - stripe_y - half.y * 0.09) > half.y * 0.12:
+					draw_circle(at, maxf(2.0, half.x * 0.08), edge)
+		else:
+			for j in range(1, 4):  # Planks.
+				var x := r.position.x + half.x * j / 4.0
+				draw_line(Vector2(x, r.position.y), Vector2(x, r.end.y), edge, 1.5)
+	draw_set_transform(Vector2.ZERO)
+
+
+## "Captured!" or "Held!" over the middle of the room, growing in.
+func _draw_banner() -> void:
+	if _banner["text"] == "":
+		return
+	var t: float = _banner["t"]
+	var font_size := int(lerpf(30.0, 64.0, minf(t * 2.0, 1.0)))
+	var c: Color = _banner["color"]
+	var at := _room.get_center() - Vector2(0, _room.size.y * 0.05)
+	_draw_centered(ThemeDB.fallback_font, _banner["text"], at + Vector2(3, 3), font_size, Color(0, 0, 0, 0.7))
+	_draw_centered(ThemeDB.fallback_font, _banner["text"], at, font_size, c.lightened(0.2))
 
 
 ## One unit: its icon (an aircraft's outline; a crashed one charred and on
@@ -439,6 +848,15 @@ func _draw_unit(id: int, v: Dictionary) -> void:
 			var d := r * 0.6
 			draw_line(pos + Vector2(-d, -d), pos + Vector2(d, d), Color(0.1, 0, 0, a), 4.0)
 			draw_line(pos + Vector2(-d, d), pos + Vector2(d, -d), Color(0.1, 0, 0, a), 4.0)
+	# Unbreakable (a defender in an assault): a small shield by its head.
+	if _assault and id in _report.get("unbreakable", []) and not v["dead"]:
+		var sh := pos + Vector2(r * 0.85, -r * 0.85)
+		var k := maxf(r * 0.38, 7.0)
+		var shield := PackedVector2Array([sh + Vector2(-k, -k), sh + Vector2(k, -k), sh + Vector2(k, 0),
+			sh + Vector2(0, k * 1.2), sh + Vector2(-k, 0)])
+		draw_colored_polygon(shield, Color(0.95, 0.8, 0.3, a))
+		shield.append(shield[0])
+		draw_polyline(shield, Color(0.3, 0.2, 0.05, a), 1.5)
 	# HP bar and name underneath.
 	var bar := Rect2(pos + Vector2(-r, r * (1.6 if v["air"] else 1.35)), Vector2(r * 2.0, maxf(4.0, r * 0.18)))
 	draw_rect(bar, Color(0, 0, 0, 0.85 * a))
@@ -506,6 +924,8 @@ func _hexes_text() -> String:
 func _make_sides_row() -> HBoxContainer:
 	var counts := {}
 	for id in _report["units"]:
+		if id in _report.get("bystanders", []) or id in _report.get("sheltering", []):
+			continue  # Watching an assault, not in it.
 		var f: int = _report["units"][id]["faction"]
 		counts[f] = counts.get(f, 0) + 1
 	var initiative: Dictionary = _report.get("initiative", {})
@@ -536,6 +956,8 @@ func _make_sides_row() -> HBoxContainer:
 				note = "Fires first - %d turns in a row" % opening
 			else:
 				note = "Fires first"
+		if _assault and f == int(_report["owner"]):
+			note = (note + " - " if note != "" else "") + "Unbreakable: fights to the last"
 		row.add_child(_make_side_badge(f, counts[f], initiative.get(f, 0), note))
 	return row
 

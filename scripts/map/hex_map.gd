@@ -36,6 +36,9 @@ var players: Dictionary = {}
 ## The seed the current map was generated from (pass it back to generate()
 ## to make the same map again).
 var last_seed := 0
+## This turn's hits on hubs, FOBs and depots, for the replays (see
+## StructureStrikes). Cleared at the start of every turn; not saved.
+var strikes: Array[Dictionary] = []
 ## Unit ids are n * UNIT_ID_STRIDE + the colony's faction (see take_unit_id()).
 ## More than the most colonies a game can have (Faction.PALETTE).
 const UNIT_ID_STRIDE := 64

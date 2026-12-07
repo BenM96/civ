@@ -12,7 +12,9 @@ extends Buildable
 ## foundations and belts from the hub to it. It's priced like an FOB (see
 ## FobBuildable.cost_after()), going up with every depot the colony has
 ## built (FOBs don't count). Other colonies' Infantry
-## can capture it (it then works for them, if linked to their hub). Like an
+## can capture it, storming it from next door like an FOB (see
+## CaptureMission, Assaults) - it then works for them, if linked to their
+## hub. Like an
 ## FOB it has FobBuildable.MAX_HEALTH (5, kept on its tile): enemies demolish
 ## or bomb it 1 health at a time, flattening it at 0 (see Fobs.damage()), and
 ## Builders repair it (RepairMission).
@@ -88,7 +90,14 @@ func draw(canvas: CanvasItem, map: HexMap, h: Vector2i) -> void:
 	var s := map.hex_size
 	var c := Hex.to_pixel(h, s)
 	var tile := map.get_tile(h)
-	var colour := map.owner_color(h, tile.structure_owner)
+	draw_shape(canvas, c, s, map.owner_color(h, tile.structure_owner), map.is_supply_connected(h, tile.structure_owner))
+	FobBuildable.draw_health_bar(canvas, c, s, tile.structure_health)
+
+
+## The depot itself (no health bar) centred at `c`, for a hex of size `s`,
+## its roof in its owner's `colour`, its light green if `lit` (linked) -
+## on the map, or in a replay (StrikeView, BattleView).
+static func draw_shape(canvas: CanvasItem, c: Vector2, s: float, colour: Color, lit: bool) -> void:
 	var wall := Color(0.66, 0.6, 0.5)
 	var dark := Color(0.2, 0.19, 0.17)
 	var crate := Color(0.78, 0.6, 0.32)
@@ -115,8 +124,7 @@ func draw(canvas: CanvasItem, map: HexMap, h: Vector2i) -> void:
 		canvas.draw_rect(r, dark, false, 1.0)
 		canvas.draw_line(r.position, r.end, crate.darkened(0.35), 1.0)
 	# Status light.
-	var light := Color(0.35, 1.0, 0.4) if map.is_supply_connected(h, tile.structure_owner) else Color(1.0, 0.3, 0.25)
+	var light := Color(0.35, 1.0, 0.4) if lit else Color(1.0, 0.3, 0.25)
 	var lamp := c + Vector2(0.3, -0.18) * s
 	canvas.draw_circle(lamp, 0.08 * s, dark)
 	canvas.draw_circle(lamp, 0.055 * s, light)
-	FobBuildable.draw_health_bar(canvas, c, s, tile.structure_health)

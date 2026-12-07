@@ -644,6 +644,12 @@ func do_work() -> void:
 	_check_mission_end()  # Done: heads home next turn.
 
 
+## Ends the mission (heading home) if it's just been completed or failed
+## outside the work step - e.g. an assault (see Assaults).
+func check_mission_end() -> void:
+	_check_mission_end()
+
+
 func _check_mission_end() -> void:
 	if state != State.ON_MISSION:
 		return

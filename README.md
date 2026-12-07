@@ -97,7 +97,8 @@ rival's.
 - Nobody can walk through another colony's command point, FOB, Supply Depot or hub
   (allies' included): units route round them. They can stop on a command
   point to capture or demolish it, but never on another colony's hub or FOB -
-  those are demolished from a tile next to them.
+  those are demolished (and FOBs and depots stormed) from a tile next to
+  them.
 
 ### Forward Operating Bases (FOBs)
 
@@ -110,6 +111,10 @@ are priced the same way but separately: building one doesn't change the
 other's price.
 While you pick where to put one, a gold outline round the tile under the
 mouse shows its QRF range (5 tiles).
+
+Every FOB you build comes with **3 free Guards** inside it, on QRF duty
+there with no time limit (like the hub's own - see Guards below). A
+captured FOB doesn't.
 
 **Rebasing.** While at least one FOB is linked to your hub by belts, you
 can give a ground military unit (infantry or armour, not Guards) **Rebase**
@@ -156,7 +161,7 @@ hub's rooms:
 Units based there but out on a mission, or away healing at the hub, are
 listed underneath.
 
-An FOB has **5 health** and can't be captured. Like a hub, enemy Infantry
+An FOB has **5 health**. Like a hub, enemy Infantry
 demolish it from next to it (each demolish, 3 turns, takes 1 health) and each
 Bomber run takes 1; at 0 it's flattened to Rubble and any QRF units inside
 come out. A damaged FOB shows a health bar. Give a Builder **Repair**
@@ -165,6 +170,21 @@ Your own Infantry demolish your own FOB in one go. Enemy ground units can't
 stand on it (they go round); a Bomber that flies onto it fights the QRF
 units inside. **Recall** (Field) brings an
 FOB's QRF unit home.
+
+**Storming an FOB.** Enemy Infantry can also **capture** an FOB. They wait
+3 turns on a tile next to it, then **every** one of their Infantry next to
+it (whatever its orders) goes in and fights everyone inside: QRF units,
+units waiting in Mission Briefing or the Med Bay, and Medics - but not
+armour, which can't fight in there: it shelters out of the way, and if
+the FOB falls it breaks and heads home to the hub. The
+defenders are **Unbreakable**: they never break and run, they fight until
+they die. Rounds are fought one after another, straight away, until one
+side is gone, so there's always a winner. If the attackers win (or nobody
+was inside) the FOB is theirs, keeping its health; if every attacker dies
+or breaks, it holds. (If neither side could hurt the other at all, the
+attackers give up and withdraw.) Supply Depots are stormed the same way;
+nobody can be inside a depot, so it's the owner's units (not armour)
+standing next to it that defend it, Unbreakable.
 - Each linked command point also gives you **+1 initiative**. Initiative
   isn't stored - like biomass, it's worked out each turn from your linked
   command points plus your Initiative techs. In a battle, the colony with
@@ -587,6 +607,18 @@ shot. The top of the screen shows each side's initiative (highest fires
 first). **Skip** jumps to the end of one battle; **Skip all battles** (or
 **Space**) skips the rest for that turn at once.
 
+Hubs, FOBs and depots get replays of their own too, played with the
+battles (when it's your structure or your units, or you can see it):
+- **Demolition**: the Infantry run up, lay dynamite against it, run back
+  and it blows; its health bar drops (or it's flattened).
+- **Bombing**: the Bombers fly slowly over, each dropping a stick of bombs.
+- **Storming** an FOB or depot: the attackers stack up outside the door,
+  blow it in and fight inside - the Unbreakable defenders marked with a
+  shield - ending **Captured!** (a flag goes up in their colour) or
+  **Held!**.
+Every unit that did the same thing to the same structure that turn is in
+one replay, and anyone else standing nearby watches.
+
 ### Missions
 
 Open **Mission Briefing** on the bottom bar, pick a mission from a unit's
@@ -621,7 +653,7 @@ them. A bridge order goes to just the Builder you picked.
 | Build | Builder | Foundation, bridge, conveyor belt, extractor, command point, FOB or Supply Depot |
 | Repair | Builder | Take 5 Titanium + 5 Sediment to one of your damaged FOBs or Supply Depots and restore 1 of its 5 health (1 turn on the spot). Only offered while one is damaged |
 | Escort | Infantry, armour | Follow a unit from the hub wherever it goes, fighting beside it, and come home with it (not aircraft) |
-| Capture | Infantry | Take over an enemy extractor, conveyor belt, command point or Supply Depot (3 turns on the spot) |
+| Capture | Infantry | Take over an enemy extractor, conveyor belt or command point (3 turns on the spot), or storm an enemy FOB or Supply Depot (3 turns next to it, then a fight inside - see Storming an FOB) |
 | Demolish | Infantry | Tear down foundations, bridges, belts, extractors or command points (3 turns on the spot), or knock 1 health off an enemy hub or FOB from next to it, or a Supply Depot from on it (see Hub health) |
 | QRF | Infantry, armour | Stand by at its base - the Quick Reaction Force room, or inside its FOB - and defend your extractors, belts and hub (see below) |
 | Regroup | Infantry, armour | Gather the whole ground army at home (units out finish their mission first; QRF units keep their job) and stand by like the QRF until every unit is home and healed, then the whole army goes to Mission Briefing (see The central hub's rooms) |
@@ -724,13 +756,13 @@ orange within 20 (10 each; 20 beyond).
   lower the price).
 - Its light is green while it's linked and red while it's cut off - then it
   doesn't lower any prices until the link is restored.
-- Enemy Infantry can **capture** it (it then works for them, if linked to
-  their hub). Like an FOB it has **5 health**: each enemy demolish (from on
+- Enemy Infantry can **capture** it by storming it from next door, like an
+  FOB (see Storming an FOB) - it then works for them, if linked to their
+  hub. Like an FOB it has **5 health**: each enemy demolish (from on
   the depot, 3 turns) or Bomber run takes 1, and at 0 it's flattened to
   Rubble. A damaged depot shows a health bar; give a Builder **Repair** to
   restore 1 health a trip. Your own Infantry demolish your own depot in one
-  go. Enemy units can't walk through it, but can stop on it to capture or
-  demolish it.
+  go. Enemy units can't walk through it, but can stop on it to demolish it.
 
 ### Movement
 

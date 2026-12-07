@@ -10,7 +10,8 @@ func _init() -> void:
 		"by a Builder on one of your belts, is a new starting point for those prices while it is " +
 		"linked to the hub - build one on the way to far-off deposits like Electrum and save a lot.\n\n" +
 		"The first costs 5 Titanium + 5 Sediment, and every depot you build adds 5 of each. Enemy " +
-		"Infantry can capture a depot, or knock its 5 health down by demolishing or bombing it; " +
+		"Infantry can storm a depot from next door to capture it (your units next to it defend it, " +
+		"Unbreakable), or knock its 5 health down by demolishing or bombing it; " +
 		"a Builder can Repair it.")
 	unlocks = SupplyDepotBuildable.ID
 

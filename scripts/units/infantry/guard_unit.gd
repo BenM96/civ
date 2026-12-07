@@ -6,7 +6,8 @@ extends Unit
 ## (so they take hits like Infantry and heal in the Med Bay), but they eat
 ## no Biomass, can only do QRF duty, and can't be trained - once one is
 ## lost, it's gone. They stay out of Regroup (they're already defending)
-## and out of battle groups. Pentagon icon, like Infantry.
+## and out of battle groups. Pentagon icon, like Infantry. Every FOB built
+## comes with FobBuildable.FREE_GUARDS more, on QRF duty inside it.
 
 const NAME := "Guard"
 ## How many Guards every colony starts with.

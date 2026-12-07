@@ -1,0 +1,530 @@
+class_name StrikeView
+extends Control
+## Replays a hit on a hub, FOB or Supply Depot (see StructureStrikes) on a
+## screen of its own, like a battle (BattleView): the structure's tile and
+## every tile around it, blown up, with everyone standing there.
+##   - Demolition: the Infantry who did it run up to the structure, lay
+##     dynamite against it, run back to where they stood, and it goes up.
+##   - Bombing: the Bombers fly slowly across, one behind another, each
+##     dropping a stick of bombs on it as it passes over.
+## Then the structure's health bar drops, or it's flattened to rubble.
+## Everyone else on those tiles stands by and watches. Every unit that hit
+## it this turn is in the same replay.
+##
+## Everything comes from the report, so this only draws - the damage is
+## already done by the time it plays.
+
+## Emitted when the replay ends. `skip_rest` is true if the player asked to
+## skip every remaining replay this turn.
+signal finished(skip_rest: bool)
+
+const RUN_TIME := 0.9
+const PLANT_TIME := 0.6
+const FUSE_TIME := 1.1
+const BLAST_TIME := 1.2
+## How long the Bombers take to cross the screen.
+const FLY_TIME := 4.8
+## A bomb's fall, in seconds.
+const BOMB_FALL := 0.55
+## Bombs each Bomber drops.
+const BOMBS_EACH := 3
+## How far above its hex's centre an aircraft flies, in hex sizes.
+const AIR_HEIGHT := 1.05
+const MARGIN_TOP := 120.0
+const MARGIN_BOTTOM := 90.0
+const MARGIN_SIDE := 40.0
+
+var _report: Dictionary
+var _map: HexMap
+## Unit id -> {"base": Vector2 (where it stands, or flies at the start),
+## "offset": Vector2, "alpha", "radius", "air": bool, "heading": radians}.
+var _units := {}
+var _hex_size := 1.0
+var _origin := Vector2.ZERO
+## The structure's health as shown (animated), and whether it's rubble yet.
+var _health := 0.0
+var _rubble := false
+## Shakes everything while it blows up.
+var _shake := Vector2.ZERO
+## Dynamite laid: [{"pos": Vector2, "lit": bool}].
+var _charges: Array[Dictionary] = []
+## Explosions going off: [{"pos", "t" (0..1), "size" (in hex sizes)}].
+var _blasts: Array[Dictionary] = []
+## Bombs falling: [{"pos": Vector2}].
+var _bombs: Array[Dictionary] = []
+## Floating text: [{"text", "pos", "color", "t"}].
+var _popups: Array[Dictionary] = []
+var _skip := false
+var _skip_rest := false
+var _footer: Label
+
+
+func setup(report: Dictionary, map: HexMap) -> void:
+	_report = report
+	_map = map
+	_health = float(report["health_before"])
+	for id in report["units"]:
+		var u: Dictionary = report["units"][id]
+		_units[id] = {"base": Vector2.ZERO, "offset": Vector2.ZERO, "alpha": 1.0, "radius": 20.0,
+			"air": int(u["unit_type"]) == Unit.UnitType.AIR, "heading": PI / 2.0}
+
+
+func _ready() -> void:
+	mouse_filter = Control.MOUSE_FILTER_STOP  # Nothing reaches the map.
+	var title := Label.new()
+	var h: Vector2i = _report["core"][0]
+	var what := "%s's %s" % [Faction.get_display_name(_report["owner"]), StructureStrikes.name_of(_report)]
+	title.text = "%s %s at (%d, %d)" % ["Bombing run on" if _is_bombing() else "Demolition of", what, h.x, h.y]
+	title.add_theme_font_size_override("font_size", 28)
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	title.offset_top = 12
+	add_child(title)
+	var sub := Label.new()
+	var count: int = _report["actors"].size()
+	sub.text = "%s - %d %s" % [Faction.get_display_name(_report["attacker"]), count,
+		("Bomber" if count == 1 else "Bombers") if _is_bombing() else ("unit" if count == 1 else "units")]
+	sub.add_theme_font_size_override("font_size", 18)
+	sub.add_theme_color_override("font_color", Faction.get_color(_report["attacker"]))
+	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	sub.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	sub.offset_top = 54
+	add_child(sub)
+
+	var bottom := VBoxContainer.new()
+	bottom.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	bottom.offset_top = -MARGIN_BOTTOM + 8
+	bottom.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	add_child(bottom)
+	_footer = Label.new()
+	_footer.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_footer.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	bottom.add_child(_footer)
+	var buttons := HBoxContainer.new()
+	buttons.alignment = BoxContainer.ALIGNMENT_CENTER
+	buttons.add_theme_constant_override("separation", 12)
+	bottom.add_child(buttons)
+	buttons.add_child(_make_button("Skip", func() -> void: _skip = true))
+	buttons.add_child(_make_button("Skip all battles (Space)", func() -> void:
+		_skip = true
+		_skip_rest = true))
+	resized.connect(_layout)
+	_layout()
+
+
+## Fizzing fuses flicker, so keep redrawing while any are lit.
+func _process(_delta: float) -> void:
+	if not _charges.is_empty():
+		queue_redraw()
+
+
+func _enter_tree() -> void:
+	GameAudio.duck(true)
+
+
+func _exit_tree() -> void:
+	GameAudio.duck(false)
+
+
+func _input(event: InputEvent) -> void:
+	var key := event as InputEventKey
+	if key and key.pressed and not key.echo and key.keycode == KEY_SPACE:
+		_skip = true
+		_skip_rest = true
+		get_viewport().set_input_as_handled()
+
+
+func _is_bombing() -> bool:
+	return _report["kind"] == "bomb"
+
+
+## Plays the whole replay, then emits `finished`.
+func play() -> void:
+	await get_tree().process_frame  # So callers can always await `finished`.
+	await _wait(0.4)
+	if _is_bombing():
+		await _bombing_run()
+	else:
+		await _demolition()
+	await _blow_up()
+	if not _skip:
+		_footer.text = _report["message"]
+		await _wait(1.6)
+	finished.emit(_skip_rest)
+
+
+# --- Animation steps -------------------------------------------------------
+
+## The Infantry run up, lay their charges, run back to where they stood and
+## the fuses burn down.
+func _demolition() -> void:
+	var c := _structure_center()
+	var actors: Array = _report["actors"]
+	var plants := {}
+	for i in actors.size():
+		var v: Dictionary = _units[actors[i]]
+		var away: Vector2 = v["base"] - c
+		var dir := away.normalized() if away.length() > 1.0 else Vector2.from_angle(PI * (0.2 + 0.6 * i / maxf(actors.size(), 1.0)))
+		# Round the structure, side by side if they came from the same way.
+		dir = dir.rotated((i - (actors.size() - 1) / 2.0) * 0.5)
+		plants[actors[i]] = [c + dir * _hex_size * 0.55 - v["base"], c + dir * _hex_size * 0.36]
+	_sound("flee")
+	await _animate(RUN_TIME, func(t: float) -> void:
+		for id in actors:
+			_units[id]["offset"] = (plants[id][0] as Vector2) * _ease(t))
+	_sound("plant")
+	await _animate(PLANT_TIME, func(t: float) -> void:
+		for id in actors:
+			_units[id]["offset"] = (plants[id][0] as Vector2) * (1.0 + 0.06 * sin(t * PI * 3.0)))
+	for id in actors:
+		_charges.append({"pos": plants[id][1], "lit": true})
+	_sound("fuse")
+	await _animate(RUN_TIME, func(t: float) -> void:
+		for id in actors:
+			_units[id]["offset"] = (plants[id][0] as Vector2) * (1.0 - _ease(t)))
+	await _wait(FUSE_TIME - RUN_TIME * 0.5)
+
+
+## The Bombers cross the screen slowly, left to right, one behind another,
+## each dropping BOMBS_EACH bombs as it passes over.
+func _bombing_run() -> void:
+	var c := _structure_center()
+	var actors: Array = _report["actors"]
+	# Across the tiles shown, fading in and out at either side.
+	var left := c.x - _hex_size * 3.0
+	var right := c.x + _hex_size * 3.0
+	var fade := _hex_size * 0.8
+	var gap := _hex_size * 0.9
+	var y := c.y - AIR_HEIGHT * _hex_size
+	var drops: Array[Dictionary] = []  # {"t", "from": Vector2, "to": Vector2, "fell": bool}
+	var span := right + gap * (actors.size() - 1) - left
+	for i in actors.size():
+		var v: Dictionary = _units[actors[i]]
+		v["base"] = Vector2(left - gap * i, y + (i % 2) * _hex_size * 0.25)
+		v["heading"] = PI / 2.0  # Nose right.
+		for k in BOMBS_EACH:
+			var x := c.x + (k - (BOMBS_EACH - 1) / 2.0) * _hex_size * 0.3
+			var t_over: float = (x - v["base"].x) / span  # When it's over that spot.
+			drops.append({"t": t_over, "from": Vector2(x, v["base"].y + _hex_size * 0.1),
+				"to": c + Vector2((k - 1) * _hex_size * 0.18, _hex_size * 0.1), "fell": false, "id": actors[i]})
+	_sound("bomber_drone")
+	var fall_share := BOMB_FALL / FLY_TIME
+	await _animate(FLY_TIME, func(t: float) -> void:
+		for id in actors:
+			var v: Dictionary = _units[id]
+			v["offset"] = Vector2(span * t, 0)
+			var x: float = v["base"].x + span * t
+			v["alpha"] = clampf((x - left) / fade, 0.0, 1.0) * clampf((right - x) / fade, 0.0, 1.0)
+		_bombs.clear()
+		for drop in drops:
+			var since: float = t - drop["t"]
+			if since < 0.0:
+				continue
+			var f := since / fall_share
+			if f < 1.0:
+				_bombs.append({"pos": (drop["from"] as Vector2).lerp(drop["to"], f * f)})
+				if f < 0.05 and not drop.get("whistled", false):
+					drop["whistled"] = true
+					_sound("bomb_whistle")
+			elif not drop["fell"]:
+				drop["fell"] = true
+				_small_blast(drop["to"]))
+	_bombs.clear()
+	for id in actors:
+		_units[id]["alpha"] = 0.0  # Gone off the far side.
+
+
+## The big bang: the structure loses its health (or is flattened).
+func _blow_up() -> void:
+	var c := _structure_center()
+	_charges.clear()
+	var destroyed: bool = _report["destroyed"]
+	_sound("big_blast")
+	var blast := {"pos": c, "t": 0.0, "size": 1.6 if destroyed else 1.0}
+	_blasts.append(blast)
+	var before := float(_report["health_before"])
+	var after := float(_report["health_after"])
+	var lost := int(before - after)
+	_popup("-%d" % lost if not destroyed else "Destroyed!", c + Vector2(0, -_hex_size * 0.7), Color(1.0, 0.35, 0.3))
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	await _animate(BLAST_TIME, func(t: float) -> void:
+		blast["t"] = t
+		var strength := (1.0 - t) * _hex_size * 0.06
+		_shake = Vector2(rng.randf_range(-1, 1), rng.randf_range(-1, 1)) * strength
+		_health = lerpf(before, after, minf(t * 2.0, 1.0))
+		if destroyed and t > 0.35:
+			_rubble = true)
+	_blasts.erase(blast)
+	_shake = Vector2.ZERO
+	if not destroyed:
+		_popup("%d/%d health" % [int(after), int(_report["max"])], c + Vector2(0, _hex_size * 0.55), Color(1.0, 0.85, 0.4))
+	elif _report["hub"]:
+		_popup("Colony knocked out", c + Vector2(0, _hex_size * 0.55), Color(1.0, 0.85, 0.4))
+
+
+## A bomb landing: a quick flash and puff (no damage shown yet).
+func _small_blast(pos: Vector2) -> void:
+	_sound("explosion")
+	var blast := {"pos": pos, "t": 0.0, "size": 0.45}
+	_blasts.append(blast)
+	var tween := create_tween()
+	tween.tween_method(func(t: float) -> void:
+		blast["t"] = t
+		queue_redraw(), 0.0, 1.0, 0.6)
+	tween.tween_callback(func() -> void: _blasts.erase(blast))
+
+
+func _ease(t: float) -> float:
+	return t * t * (3.0 - 2.0 * t)
+
+
+func _sound(sound_name: String) -> void:
+	if not _skip:
+		GameAudio.play_varied(sound_name)
+
+
+func _popup(text: String, pos: Vector2, color: Color) -> void:
+	var popup := {"text": text, "pos": pos, "color": color, "t": 0.0}
+	_popups.append(popup)
+	var tween := create_tween()
+	tween.tween_method(func(t: float) -> void:
+		popup["t"] = t
+		queue_redraw(), 0.0, 1.0, 1.4)
+	tween.tween_callback(func() -> void: _popups.erase(popup))
+
+
+## Runs `step` with t going 0 -> 1 over `seconds`, redrawing as it goes.
+## Ends at once if the player skips.
+func _animate(seconds: float, step: Callable) -> void:
+	var tween := create_tween()
+	tween.tween_method(func(t: float) -> void:
+		step.call(t)
+		queue_redraw(), 0.0, 1.0, seconds)
+	while tween.is_valid() and tween.is_running() and not _skip:
+		await get_tree().process_frame
+	if tween.is_valid():
+		tween.kill()
+	step.call(1.0)
+	queue_redraw()
+
+
+func _wait(seconds: float) -> void:
+	await _animate(seconds, func(_t: float) -> void: pass)
+
+
+# --- Layout and drawing ----------------------------------------------------
+
+## Fits the tiles between the title and the buttons, and stands each unit in
+## its hex (round the edge of the structure's own tile, if it's on it).
+func _layout() -> void:
+	var hexes: Array = _report["hexes"]
+	var bounds := Rect2(Hex.to_pixel(hexes[0], 1.0), Vector2.ZERO)
+	for h: Vector2i in hexes:
+		for corner in Hex.corners(Hex.to_pixel(h, 1.0), 1.0):
+			bounds = bounds.expand(corner)
+	bounds = bounds.expand(Hex.to_pixel(hexes[0], 1.0) - Vector2(0, AIR_HEIGHT + 0.6))
+	var area := Rect2(MARGIN_SIDE, MARGIN_TOP, size.x - MARGIN_SIDE * 2, size.y - MARGIN_TOP - MARGIN_BOTTOM)
+	if area.size.x <= 0 or area.size.y <= 0 or bounds.size.x <= 0:
+		return
+	_hex_size = minf(area.size.x / bounds.size.x, area.size.y / bounds.size.y)
+	_origin = area.get_center() - bounds.get_center() * _hex_size
+	var core: Vector2i = _report["core"][0]
+	var by_hex := {}
+	var flying: Array = []
+	for id in _report["units"]:
+		if _units[id]["air"]:
+			flying.append(id)
+			continue
+		var h: Vector2i = _report["units"][id]["hex"]
+		if not by_hex.has(h):
+			by_hex[h] = []
+		by_hex[h].append(id)
+	for h: Vector2i in by_hex:
+		var ids: Array = by_hex[h]
+		ids.sort()
+		var center := _hex_center(h)
+		if h == core:  # On the structure's own tile: along its front edge.
+			var radius := minf(_hex_size * 0.12, 30.0)
+			for i in ids.size():
+				var v: Dictionary = _units[ids[i]]
+				v["base"] = center + Vector2((i - (ids.size() - 1) / 2.0) * radius * 2.6, _hex_size * 0.62)
+				v["radius"] = radius
+			continue
+		var cols := ceili(sqrt(ids.size()))
+		var rows := ceili(float(ids.size()) / cols)
+		var cell := minf(_hex_size * 1.15 / cols, _hex_size * 1.2 / (rows * 1.35))
+		var radius := minf(minf(cell * 0.28, _hex_size * 0.2), 40.0)
+		for i in ids.size():
+			var v: Dictionary = _units[ids[i]]
+			v["base"] = center + Vector2((i % cols - (cols - 1) / 2.0) * cell, ((i / cols - (rows - 1) / 2.0) * 1.35 - 0.15) * cell)
+			v["radius"] = radius
+	# Aircraft not in the bombing run (standing by overhead) circle above
+	# their tiles; the Bombers are placed by _bombing_run().
+	for id in flying:
+		var v: Dictionary = _units[id]
+		v["radius"] = minf(_hex_size * 0.2, 40.0)
+		if not id in _report["actors"]:
+			v["base"] = _hex_center(_report["units"][id]["hex"]) - Vector2(0, AIR_HEIGHT * _hex_size)
+	queue_redraw()
+
+
+func _hex_center(h: Vector2i) -> Vector2:
+	return _origin + Hex.to_pixel(h, 1.0) * _hex_size
+
+
+func _structure_center() -> Vector2:
+	return _hex_center(_report["core"][0])
+
+
+func _draw() -> void:
+	draw_rect(Rect2(Vector2.ZERO, size), Color(0.05, 0.03, 0.03, 0.88))
+	var core: Vector2i = _report["core"][0]
+	for in_core in [false, true]:
+		for h: Vector2i in _report["hexes"]:
+			if (h == core) != in_core:
+				continue
+			var tile := _map.get_tile(h) if _map else null
+			var color := Terrain.get_color(tile.terrain) if tile else Color(0.82, 0.42, 0.2)
+			if in_core and _rubble:
+				color = Terrain.get_color(Terrain.Type.RUBBLE)
+			var corners := Hex.corners(_hex_center(h) + _shake, _hex_size * 0.97)
+			draw_colored_polygon(corners, color if in_core else color.darkened(0.15))
+			var outline := corners.duplicate()
+			outline.append(corners[0])
+			draw_polyline(outline, Color(1.0, 0.8, 0.35) if in_core else color.darkened(0.45), 4.0 if in_core else 3.0, true)
+	_draw_structure()
+	for charge in _charges:
+		_draw_charge(charge["pos"])
+	for id in _units:
+		if not _units[id]["air"]:
+			_draw_unit(id, _units[id])
+	for bomb in _bombs:
+		var p: Vector2 = bomb["pos"]
+		var k := maxf(_hex_size * 0.035, 4.0)
+		draw_colored_polygon(PackedVector2Array([p + Vector2(-0.8, -1.8) * k, p + Vector2(0.8, -1.8) * k,
+			p + Vector2(1.0, 0.8) * k, p + Vector2(0, 2.0) * k, p + Vector2(-1.0, 0.8) * k]), Color(0.15, 0.15, 0.15))
+		draw_line(p + Vector2(-1.1, -1.8) * k, p + Vector2(1.1, -1.8) * k, Color(0.15, 0.15, 0.15), 2.0)  # Fins.
+	for blast in _blasts:
+		_draw_blast(blast)
+	for id in _units:
+		if _units[id]["air"]:
+			_draw_unit(id, _units[id])
+	var font := ThemeDB.fallback_font
+	for popup in _popups:
+		var t: float = popup["t"]
+		var c: Color = popup["color"]
+		_draw_centered(font, popup["text"], popup["pos"] - Vector2(0, 30 * t), 24, Color(c, 1.0 - t * t))
+
+
+## The structure on its tile (or rubble), with its health bar.
+func _draw_structure() -> void:
+	var c := _structure_center() + _shake
+	var s := _hex_size
+	if _rubble:
+		var rng := RandomNumberGenerator.new()
+		rng.seed = 3
+		for i in 14:
+			var at := c + Vector2(rng.randf_range(-0.45, 0.45), rng.randf_range(-0.1, 0.35)) * s
+			var r := rng.randf_range(0.05, 0.11) * s
+			var rock := PackedVector2Array()
+			for k in 6:
+				rock.append(at + Vector2.from_angle(TAU * k / 6.0 + rng.randf()) * r * rng.randf_range(0.7, 1.1))
+			draw_colored_polygon(rock, Color(0.35, 0.32, 0.3).lightened(rng.randf_range(0.0, 0.25)))
+		return
+	var colour := Faction.get_color(_report["owner"])
+	if _report["hub"]:
+		HubView.draw_shape(self, c, s, colour)
+	elif int(_report["structure"]) == Structure.Type.FOB:
+		FobBuildable.draw_shape(self, c, s, colour, true)
+	else:
+		SupplyDepotBuildable.draw_shape(self, c, s, colour, true)
+	# Health bar.
+	var max_health := float(_report["max"])
+	var bar := Rect2(c + Vector2(-0.5, 0.5) * s, Vector2(1.0, 0.1) * s)
+	draw_rect(bar.grow(2.0), Color(0.05, 0.05, 0.05))
+	var share := clampf(_health / max_health, 0.0, 1.0)
+	var fill := Color(0.35, 0.85, 0.35) if share > 0.6 else (Color(1.0, 0.75, 0.2) if share > 0.3 else Color(1.0, 0.3, 0.25))
+	draw_rect(Rect2(bar.position, Vector2(bar.size.x * share, bar.size.y)), fill)
+	for i in range(1, int(max_health)):
+		var x := bar.position.x + bar.size.x * i / max_health
+		draw_line(Vector2(x, bar.position.y), Vector2(x, bar.end.y), Color(0, 0, 0, 0.6), 1.0)
+
+
+## A bundle of dynamite, its fuse fizzing.
+func _draw_charge(pos: Vector2) -> void:
+	var w := _hex_size * 0.06
+	for k in 3:
+		var stick := Rect2(pos + Vector2((k - 1) * w * 1.1 - w / 2.0, -w * 1.6), Vector2(w, w * 3.2))
+		draw_rect(stick, Color(0.8, 0.12, 0.1))
+		draw_rect(stick, Color(0.3, 0.05, 0.05), false, 1.0)
+	draw_rect(Rect2(pos + Vector2(-w * 1.7, -w * 0.3), Vector2(w * 3.4, w * 0.6)), Color(0.2, 0.15, 0.1))
+	var now := Time.get_ticks_msec() / 1000.0
+	var spark := pos + Vector2(w * 0.8, -w * 2.4)
+	draw_line(pos + Vector2(0, -w * 1.6), spark, Color(0.25, 0.2, 0.15), 2.0)
+	for i in 4:
+		var a := now * 20.0 + i * 1.7
+		draw_line(spark, spark + Vector2.from_angle(a) * w * (0.8 + 0.6 * sin(now * 31.0 + i)), Color(1.0, 0.85, 0.3), 2.0)
+
+
+## An explosion `t` (0..1) of the way through: a flash, a fireball and smoke
+## billowing out.
+func _draw_blast(blast: Dictionary) -> void:
+	var t: float = blast["t"]
+	var pos: Vector2 = blast["pos"]
+	var r: float = blast["size"] * _hex_size
+	draw_circle(pos, r * (0.2 + 0.9 * t), Color(0.25, 0.22, 0.2, 0.55 * (1.0 - t)))  # Smoke.
+	for i in 8:
+		var a := TAU * i / 8.0 + 0.4
+		draw_circle(pos + Vector2.from_angle(a) * r * 0.55 * t, r * 0.22 * (1.0 - t * 0.5), Color(0.3, 0.27, 0.25, 0.5 * (1.0 - t)))
+	if t < 0.6:
+		var f := t / 0.6
+		draw_circle(pos, r * (0.15 + 0.5 * f), Color(1.0, 0.45, 0.1, 0.9 * (1.0 - f)))  # Fireball.
+		draw_circle(pos, r * (0.1 + 0.3 * f), Color(1.0, 0.85, 0.35, 1.0 - f))
+	if t < 0.15:
+		draw_circle(pos, r * 1.2, Color(1, 1, 0.9, 0.5 * (1.0 - t / 0.15)))  # Flash.
+		for i in 10:  # Debris.
+			var a := TAU * i / 10.0
+			draw_line(pos + Vector2.from_angle(a) * r * 0.3, pos + Vector2.from_angle(a) * r * 0.9, Color(0.3, 0.25, 0.2), 3.0)
+
+
+func _draw_unit(id: int, v: Dictionary) -> void:
+	if v["alpha"] <= 0.0:
+		return
+	var info: Dictionary = _report["units"][id]
+	var pos: Vector2 = v["base"] + v["offset"] + (_shake if not v["air"] else Vector2.ZERO)
+	var r: float = v["radius"]
+	var faction := Faction.get_color(info["faction"])
+	if v["air"]:
+		_draw_ellipse(Vector2(pos.x, _structure_center().y + _hex_size * 0.66), Vector2(r * 1.3, r * 0.4), Color(0, 0, 0, 0.25))
+		UnitIcons.draw_aircraft(self, info.get("silhouette", ""), pos, r, faction, info["color"], v["heading"], v["alpha"])
+	else:
+		UnitIcons.draw_icon(self, info["unit_type"], pos, r, faction, info["color"], info["short"], v["alpha"])
+	var text_size := clampi(roundi(r * 0.4), 9, 16)
+	var unit_name: String = info["name"]
+	if r < 20.0:
+		unit_name = "%s %s" % [info["short"], unit_name.get_slice(" ", unit_name.get_slice_count(" ") - 1)]
+	_draw_centered(ThemeDB.fallback_font, unit_name, pos + Vector2(0, r * 1.35 + text_size), text_size, Color(1, 1, 1, v["alpha"]))
+
+
+func _draw_ellipse(c: Vector2, radii: Vector2, color: Color) -> void:
+	var points := PackedVector2Array()
+	for i in 20:
+		var a := TAU * i / 20.0
+		points.append(c + Vector2(cos(a) * radii.x, sin(a) * radii.y))
+	draw_colored_polygon(points, color)
+
+
+func _draw_centered(font: Font, text: String, center: Vector2, font_size: int, color: Color) -> void:
+	var width := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
+	var baseline := (font.get_ascent(font_size) - font.get_descent(font_size)) / 2.0
+	draw_string(font, center + Vector2(-width / 2.0, baseline), text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, color)
+
+
+func _make_button(text: String, on_pressed: Callable) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.focus_mode = Control.FOCUS_NONE
+	b.custom_minimum_size = Vector2(150, 36)
+	b.pressed.connect(on_pressed)
+	return b

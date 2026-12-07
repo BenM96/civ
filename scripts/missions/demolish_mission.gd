@@ -75,6 +75,14 @@ func get_completion_text() -> String:
 	return "demolished the %s at (%d, %d)" % [_what, target.x, target.y]
 
 
+## A hit on a hub, FOB or depot is kept for the replay (StructureStrikes).
+func work() -> void:
+	var before := StructureStrikes.snapshot(unit.map, target)
+	super()
+	if is_complete():
+		StructureStrikes.record(unit.map, "demolish", target, unit, before)
+
+
 func get_invalid_reason(u: Unit) -> String:
 	var hub := u.map.get_player_at(target)
 	if hub:

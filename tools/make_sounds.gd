@@ -51,6 +51,17 @@ func _make_sfx() -> void:
 	_save_mono("explosion", _explosion(), 0.8)
 	_save_mono("plane_fall", _plane_fall(), 0.45)
 	_save_mono("flee", _flee(), 0.4)
+	# Structure replays (StrikeView, and assaults in BattleView). Made after
+	# the rest, so adding them didn't change the dice for the sounds above.
+	_save_mono("plant", _plant(), 0.45)
+	_save_mono("fuse", _fuse(), 0.4)
+	_save_mono("big_blast", _big_blast(), 0.9)
+	_save_mono("bomber_drone", _bomber_drone(), 0.5)
+	_save_mono("bomb_whistle", _bomb_whistle(), 0.4)
+	_save_mono("breach", _breach(), 0.8)
+	_save_mono("captured", _captured(), 0.65)
+	_save_mono("held", _held(), 0.6)
+	_save_mono("death", _death(), 0.6)
 	print("Sound effects written to ", SFX_DIR)
 
 
@@ -267,6 +278,127 @@ func _flee() -> PackedFloat32Array:
 		low += a * (_rng.randf_range(-1, 1) - low)
 		out[i] = low * sin(PI * t / 0.6)
 	return out
+
+
+## Two dull knocks: a charge being set against a wall.
+func _plant() -> PackedFloat32Array:
+	var out := _buffer(0.45)
+	for knock: float in [0.0, 0.18]:
+		var phase := [0.0]
+		_each_sample(out, knock, 0.2, func(i: int, t: float) -> void:
+			phase[0] += (180.0 + 120.0 * exp(-t * 40.0)) / SFX_RATE
+			out[i] += sin(TAU * phase[0]) * exp(-t * 30.0) + _rng.randf_range(-1, 1) * exp(-t * 80.0) * 0.5)
+	return _lowpass(out, 2500.0)
+
+
+## A lit fuse fizzing and spitting.
+func _fuse() -> PackedFloat32Array:
+	var out := _buffer(1.6)
+	for i in out.size():
+		var t := float(i) / SFX_RATE
+		var crackle := _rng.randf_range(-1, 1) if _rng.randf() < 0.004 else 0.0
+		var env := minf(t * 20.0, 1.0) * clampf((1.6 - t) * 4.0, 0.0, 1.0)
+		out[i] = (_rng.randf_range(-1, 1) * (0.35 + 0.15 * sin(TAU * 7.0 * t)) + crackle * 2.0) * env
+	return _bandpass(out, 2500.0, 9000.0)
+
+
+## A huge blast with a long rumble and falling debris: a hub, FOB or depot
+## hit.
+func _big_blast() -> PackedFloat32Array:
+	var out := _buffer(3.0)
+	var phase := 0.0
+	for i in out.size():
+		var t := float(i) / SFX_RATE
+		phase += (28.0 + 70.0 * exp(-t * 5.0)) / SFX_RATE
+		var debris := _rng.randf_range(-1, 1) * 0.5 if _rng.randf() < 0.01 * exp(-(t - 0.6) * (t - 0.6) * 3.0) else 0.0
+		out[i] = _rng.randf_range(-1, 1) * exp(-t * 1.8) + sin(TAU * phase) * exp(-t * 1.5) * 1.1 + debris
+	return _lowpass(out, 1100.0)
+
+
+## A heavy propeller drone passing over, loud in the middle.
+func _bomber_drone() -> PackedFloat32Array:
+	var length := 3.8
+	var out := _buffer(length)
+	var phase := 0.0
+	for i in out.size():
+		var t := float(i) / SFX_RATE
+		var near := sin(PI * t / length)
+		var doppler := 1.0 + 0.05 * cos(PI * t / length)
+		phase += 55.0 * doppler / SFX_RATE
+		var hum := sin(TAU * phase) + 0.6 * sin(TAU * phase * 2.0) + 0.3 * sin(TAU * phase * 3.0)
+		var beat := 0.7 + 0.3 * sin(TAU * 11.0 * t)
+		out[i] = (hum * beat + _rng.randf_range(-1, 1) * 0.3) * near * near
+	return _lowpass(out, 900.0)
+
+
+## A short falling whistle: a bomb dropping.
+func _bomb_whistle() -> PackedFloat32Array:
+	var length := 0.6
+	var out := _buffer(length)
+	var phase := 0.0
+	for i in out.size():
+		var t := float(i) / SFX_RATE
+		phase += (2200.0 - 1300.0 * t / length) / SFX_RATE
+		out[i] = sin(TAU * phase) * minf(t * 30.0, 1.0) * clampf((length - t) * 25.0, 0.0, 1.0) * 0.6
+	return out
+
+
+## A door blown in: a sharp bang, then splintering.
+func _breach() -> PackedFloat32Array:
+	var out := _buffer(1.0)
+	var phase := 0.0
+	for i in out.size():
+		var t := float(i) / SFX_RATE
+		phase += (70.0 + 140.0 * exp(-t * 25.0)) / SFX_RATE
+		var splinter := _rng.randf_range(-1, 1) * 0.6 if _rng.randf() < 0.05 * exp(-t * 5.0) else 0.0
+		out[i] = sin(TAU * phase) * exp(-t * 9.0) + _rng.randf_range(-1, 1) * exp(-t * 14.0) * 0.9 + splinter
+	return _lowpass(out, 4000.0)
+
+
+## A short rising bugle call: a structure captured.
+func _captured() -> PackedFloat32Array:
+	var out := _buffer(1.5)
+	_brass(out, 0.0, 261.63, 0.18, 0.5)
+	_brass(out, 0.16, 329.63, 0.18, 0.5)
+	_brass(out, 0.32, 392.0, 0.18, 0.55)
+	_brass(out, 0.5, 523.25, 0.9, 0.6)
+	_brass(out, 0.5, 392.0, 0.9, 0.35)
+	return out
+
+
+## Two low drum hits and a falling horn: an assault beaten off.
+func _held() -> PackedFloat32Array:
+	var out := _buffer(1.5)
+	_drum(out, 0.0, 70.0, 0.8)
+	_drum(out, 0.25, 60.0, 0.9)
+	_brass(out, 0.3, 196.0, 0.5, 0.45)
+	_brass(out, 0.75, 146.83, 0.7, 0.45)
+	return out
+
+
+## A cry cut short and a body hitting the ground: an infantryman or
+## civilian killed in battle.
+func _death() -> PackedFloat32Array:
+	var out := _buffer(0.9)
+	# The cry: a voice-like buzz sliding down, through two vowel-ish formants.
+	var cry := _buffer(0.9)
+	var phase := 0.0
+	for i in cry.size():
+		var t := float(i) / SFX_RATE
+		if t > 0.42:
+			break
+		phase += (260.0 - 160.0 * t / 0.42) / SFX_RATE
+		var buzz := 2.0 * fposmod(phase, 1.0) - 1.0
+		cry[i] = buzz * minf(t * 40.0, 1.0) * clampf((0.42 - t) * 12.0, 0.0, 1.0)
+	cry = _bandpass(cry, 500.0, 1400.0)
+	# The fall: a dull thump and a scuff.
+	var thump := [0.0]
+	_each_sample(out, 0.38, 0.5, func(i: int, t: float) -> void:
+		thump[0] += (60.0 + 50.0 * exp(-t * 25.0)) / SFX_RATE
+		out[i] += sin(TAU * thump[0]) * exp(-t * 14.0) * 1.2 + _rng.randf_range(-1, 1) * exp(-t * 30.0) * 0.4)
+	for i in out.size():
+		out[i] += cry[i] * 0.9
+	return _lowpass(out, 3500.0)
 
 
 # --- Effect building blocks ------------------------------------------------

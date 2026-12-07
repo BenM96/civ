@@ -1,0 +1,102 @@
+class_name StructureStrikes
+extends RefCounted
+## Hits on hubs, FOBs and Supply Depots this turn - Infantry demolishing
+## (DemolishMission) and Bombers bombing (CarpetBombMission) - kept on the
+## map (HexMap.strikes) as they happen, then turned into a report each for
+## the replay (StrikeView): every unit that hit the same structure the same
+## way this turn shares one.
+##
+## A report: {"kind": "demolish" or "bomb", "core": [hex], "hexes": [the
+## hex and every tile around it], "units": Combat.describe_units() of the
+## attackers and everyone else standing by on those tiles, "events": [],
+## "actors": [attacker ids], "attacker": faction, "hub": bool,
+## "structure": Structure.Type (NONE for a hub), "owner": faction,
+## "health_before", "health_after", "max", "destroyed": bool, "message"}.
+##
+## Only a record for the replays: nothing here changes the game.
+
+
+## What's on `h` that takes hits a bit at a time - a hub, FOB or depot - as
+## {"hub", "structure", "owner", "health", "max"}, or {} if nothing.
+static func snapshot(map: HexMap, h: Vector2i) -> Dictionary:
+	var hub := map.get_player_at(h)
+	if hub:
+		return {"hub": true, "structure": Structure.Type.NONE, "owner": hub.id, "health": hub.hub_health,
+			"max": Hub.MAX_HEALTH}
+	var tile := map.get_tile(h)
+	if tile == null or not DemolitionBuildable.has_health(tile):
+		return {}
+	return {"hub": false, "structure": tile.structure, "owner": tile.structure_owner,
+		"health": tile.structure_health, "max": FobBuildable.MAX_HEALTH}
+
+
+## `actor` just hit `h` (`kind`: "demolish" or "bomb"); `before` was
+## snapshot() just before. Does nothing if it wasn't a hub, FOB or depot.
+static func record(map: HexMap, kind: String, h: Vector2i, actor: Unit, before: Dictionary) -> void:
+	if before.is_empty():
+		return
+	var after := snapshot(map, h)
+	var health := 0
+	if not after.is_empty() and after["owner"] == before["owner"] and after["hub"] == before["hub"]:
+		health = after["health"]
+	map.strikes.append({"kind": kind, "hex": h, "actor": actor, "before": before, "after": health})
+
+
+## This turn's strikes (see the top of this file) as reports, in the order
+## they happened.
+static func reports(map: HexMap) -> Array[Dictionary]:
+	var result: Array[Dictionary] = []
+	var by_key := {}
+	for strike: Dictionary in map.strikes:
+		var key := "%s %s" % [strike["kind"], strike["hex"]]
+		if not by_key.has(key):
+			var actors: Array[Unit] = []
+			by_key[key] = {"first": strike, "actors": actors, "after": strike["after"]}
+			result.append({"key": key})
+		var group: Dictionary = by_key[key]
+		var actor: Unit = strike["actor"]
+		if not actor in group["actors"]:
+			group["actors"].append(actor)
+		group["after"] = strike["after"]
+	for i in result.size():
+		var group: Dictionary = by_key[result[i]["key"]]
+		result[i] = _make_report(map, group["first"], group["actors"], group["after"])
+	return result
+
+
+static func _make_report(map: HexMap, first: Dictionary, actors: Array[Unit], health_after: int) -> Dictionary:
+	var h: Vector2i = first["hex"]
+	var before: Dictionary = first["before"]
+	var hexes: Array[Vector2i] = [h]
+	for n in Hex.neighbors(h):
+		if map.has_tile(n):
+			hexes.append(n)
+	var shown: Array[Unit] = actors.duplicate()
+	for u in map.get_units_in_world():
+		if u in shown or not u.hex in hexes or u.is_inside_fob() or u.health <= 0:
+			continue
+		if map.get_player_at(u.hex) != null:
+			continue  # Safe inside a hub.
+		shown.append(u)
+	var core: Array[Vector2i] = [h]
+	var attacker: int = actors[0].player.id
+	var what := name_of(before)
+	var owner_name := Faction.get_display_name(before["owner"])
+	var verb := "bombed" if first["kind"] == "bomb" else "demolished"
+	var outcome := "destroyed" if health_after <= 0 else "%d/%d health left" % [health_after, before["max"]]
+	return {
+		"kind": first["kind"], "core": core, "hexes": hexes, "units": Combat.describe_units(shown),
+		"events": [], "actors": actors.map(func(u: Unit) -> int: return u.id), "attacker": attacker,
+		"hub": before["hub"], "structure": before["structure"], "owner": before["owner"],
+		"health_before": before["health"], "health_after": health_after, "max": before["max"],
+		"destroyed": health_after <= 0,
+		"message": "%s's %s at (%d, %d) %s by %s: %s" % [owner_name, what, h.x, h.y, verb,
+			Faction.get_display_name(attacker).to_lower(), outcome],
+	}
+
+
+## "Central Hub", "FOB" or "Supply Depot", for a snapshot() or report.
+static func name_of(info: Dictionary) -> String:
+	if info["hub"]:
+		return Player.HUB_NAME
+	return Structure.get_display_name(info["structure"])

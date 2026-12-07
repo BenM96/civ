@@ -16,12 +16,12 @@ func _init(p_player: Player) -> void:
 
 ## One geodesic glass dome of the hub, standing on `base` (its rim's centre):
 ## seen from the front, rings of panel joints joined into triangles.
-func _draw_hub_dome(base: Vector2, r: float) -> void:
+static func _draw_hub_dome(canvas: CanvasItem, base: Vector2, r: float) -> void:
 	var dome := PackedVector2Array()
 	for i in 17:
 		var a := PI + PI * i / 16.0
 		dome.append(Vector2(cos(a), sin(a)) * r + base)
-	draw_colored_polygon(dome, Color(0.72, 0.88, 0.98, 0.95))
+	canvas.draw_colored_polygon(dome, Color(0.72, 0.88, 0.98, 0.95))
 	# Rings of joints, rim first, each with one fewer joint; the apex last.
 	const RINGS := 3
 	var rings: Array[PackedVector2Array] = []
@@ -38,45 +38,53 @@ func _draw_hub_dome(base: Vector2, r: float) -> void:
 	for k in RINGS:
 		var ring := rings[k]
 		if k > 0:
-			draw_polyline(ring, frame, 1.0, true)
+			canvas.draw_polyline(ring, frame, 1.0, true)
 		var above := rings[k + 1] if k + 1 < RINGS else PackedVector2Array([apex])
 		# Triangles: each joint to the nearest one or two in the ring above.
 		for j in ring.size():
 			var t := float(j) / (ring.size() - 1)
 			var m := t * (above.size() - 1)
-			draw_line(ring[j], above[floori(m)], frame, 1.0, true)
+			canvas.draw_line(ring[j], above[floori(m)], frame, 1.0, true)
 			if ceili(m) != floori(m):
-				draw_line(ring[j], above[ceili(m)], frame, 1.0, true)
-	draw_polyline(dome, Color(0.25, 0.4, 0.55), 2.0, true)
-	draw_arc(base, r * 0.65, PI * 1.12, PI * 1.38, 6, Color(1, 1, 1, 0.75), 2.0)
+				canvas.draw_line(ring[j], above[ceili(m)], frame, 1.0, true)
+	canvas.draw_polyline(dome, Color(0.25, 0.4, 0.55), 2.0, true)
+	canvas.draw_arc(base, r * 0.65, PI * 1.12, PI * 1.38, 6, Color(1, 1, 1, 0.75), 2.0)
+
+
+## The hub itself - landing pad edged in `colour` and its domes - centred at
+## `c` for a hex of size `size` (no badge or health bar): on the map, or in
+## a replay (StrikeView).
+static func draw_shape(canvas: CanvasItem, c: Vector2, size: float, colour: Color) -> void:
+	var outer := Hex.corners(c, size * 0.82)
+	# Landing pad.
+	canvas.draw_colored_polygon(outer, Color(0.32, 0.34, 0.38))
+	var outline := outer.duplicate()
+	outline.append(outer[0])
+	canvas.draw_polyline(outline, colour, 3.0, true)
+	# Linked geodesic biome domes, like a chain of bubbles: a big one with
+	# the antenna and door, then a medium and a small one drawn in front.
+	var base_y := size * 0.34
+	var big := [c + Vector2(-size * 0.12, base_y), size * 0.42]
+	var bubbles := [big, [c + Vector2(size * 0.38, base_y), size * 0.27], [c + Vector2(-size * 0.52, base_y), size * 0.17]]
+	var top: Vector2 = big[0] + Vector2(0, -big[1])
+	canvas.draw_line(top, top + Vector2(0, -size * 0.16), Color(0.8, 0.82, 0.85), 2.0)
+	canvas.draw_circle(top + Vector2(0, -size * 0.16), size * 0.05, Color(1.0, 0.3, 0.25))
+	for bubble: Array in bubbles:
+		_draw_hub_dome(canvas, bubble[0], bubble[1])
+	var foot := Rect2(c.x - size * 0.66, c.y + base_y, size * 1.32, size * 0.08)
+	canvas.draw_rect(foot, Color(0.6, 0.62, 0.66))
+	canvas.draw_rect(foot, Color(0.25, 0.3, 0.38), false, 1.0)
+	canvas.draw_rect(Rect2(big[0].x - size * 0.07, c.y + base_y - size * 0.16, size * 0.14, size * 0.16), Color(0.2, 0.25, 0.32))
 
 
 func _draw() -> void:
 	var size := player.map.hex_size if player.map else 36.0
-	var outer := Hex.corners(Vector2.ZERO, size * 0.82)
-	# Landing pad.
-	draw_colored_polygon(outer, Color(0.32, 0.34, 0.38))
-	var outline := outer.duplicate()
-	outline.append(outer[0])
 	# In the fog of war (see Visibility) a rival's hub shows in the colour of
 	# whoever the player last saw it belong to (grey if never seen), and not
 	# who's home.
 	var known := player.map == null or player.map.shows_owner(player.hex, player.id)
-	draw_polyline(outline, player.map.owner_color(player.hex, player.id) if player.map else player.get_color(), 3.0, true)
-	# Linked geodesic biome domes, like a chain of bubbles: a big one with
-	# the antenna and door, then a medium and a small one drawn in front.
-	var base_y := size * 0.34
-	var big := [Vector2(-size * 0.12, base_y), size * 0.42]
-	var bubbles := [big, [Vector2(size * 0.38, base_y), size * 0.27], [Vector2(-size * 0.52, base_y), size * 0.17]]
-	var top: Vector2 = big[0] + Vector2(0, -big[1])
-	draw_line(top, top + Vector2(0, -size * 0.16), Color(0.8, 0.82, 0.85), 2.0)
-	draw_circle(top + Vector2(0, -size * 0.16), size * 0.05, Color(1.0, 0.3, 0.25))
-	for bubble: Array in bubbles:
-		_draw_hub_dome(bubble[0], bubble[1])
-	var foot := Rect2(-size * 0.66, base_y, size * 1.32, size * 0.08)
-	draw_rect(foot, Color(0.6, 0.62, 0.66))
-	draw_rect(foot, Color(0.25, 0.3, 0.38), false, 1.0)
-	draw_rect(Rect2(big[0].x - size * 0.07, base_y - size * 0.16, size * 0.14, size * 0.16), Color(0.2, 0.25, 0.32))
+	draw_shape(self, Vector2.ZERO, size, player.map.owner_color(player.hex, player.id) if player.map else player.get_color())
+
 	# Badge: units at home.
 	if not known:
 		return

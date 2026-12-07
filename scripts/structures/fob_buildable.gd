@@ -11,8 +11,10 @@ extends Buildable
 ## Titanium and Sediment, plus COST_STEP of each for every one of that kind
 ## the colony has built (Player.fobs_built, Player.depots_built).
 ## It has MAX_HEALTH (5, kept on its tile): enemies demolish it
-## (from next door) or bomb it 1 health at a time, but can't capture it;
-## Builders repair it (RepairMission).
+## (from next door) or bomb it 1 health at a time, and can storm it to
+## capture it (see CaptureMission, Assaults); Builders repair it
+## (RepairMission). Every new FOB comes with FREE_GUARDS Guards inside, on
+## QRF duty there (see GuardUnit).
 
 const ID := "fob"
 ## Titanium and Sediment the first FOB (or Supply Depot) costs.
@@ -21,6 +23,8 @@ const BASE_COST := 5
 const COST_STEP := 5
 ## Health a new FOB has (see Fobs.damage()).
 const MAX_HEALTH := 5
+## Guards that come with every FOB built (not one captured).
+const FREE_GUARDS := 3
 
 
 func _init() -> void:
@@ -30,6 +34,7 @@ func _init() -> void:
 	build_turns = 1
 	structure_type = Structure.Type.FOB
 	blocks_movement = true
+	can_be_captured = true
 	max_health = MAX_HEALTH
 	carries_resources = true
 	requires = ["conveyor"]
@@ -93,6 +98,21 @@ func apply(map: HexMap, h: Vector2i, owner_faction: int) -> void:
 	var player: Player = map.players.get(owner_faction)
 	if player:
 		player.fobs_built += 1
+		add_guards(player, h)
+
+
+## Puts FREE_GUARDS new Guards inside `player`'s new FOB at `h`, on QRF
+## duty there with no time limit (like the hub's - see GuardUnit).
+static func add_guards(player: Player, h: Vector2i) -> void:
+	for i in FREE_GUARDS:
+		var guard := GuardUnit.new()
+		player.add_unit(guard)
+		guard.base = h
+		guard.hex = h
+		guard.global_position = player.map.hex_to_world(h)
+		player.assign_mission(guard, QrfMission.new())
+		guard.refresh_visibility()
+	player.unit_event.emit("%d Guards moved into the new FOB at (%d, %d)" % [FREE_GUARDS, h.x, h.y])
 
 
 ## The FOB is drawn this much bigger than a tile (see draw()).
@@ -106,7 +126,14 @@ func draw(canvas: CanvasItem, map: HexMap, h: Vector2i) -> void:
 	var s := map.hex_size
 	var c := Hex.to_pixel(h, s)
 	var tile := map.get_tile(h)
-	var colour := map.owner_color(h, tile.structure_owner)
+	draw_shape(canvas, c, s, map.owner_color(h, tile.structure_owner), map.is_supply_connected(h, tile.structure_owner))
+	draw_health_bar(canvas, c, s, tile.structure_health)
+
+
+## The FOB itself (no health bar) centred at `c`, for a hex of size `s`, in
+## its owner's `colour`, its beacon lit if `lit` - on the map, or in a
+## replay (StrikeView, BattleView).
+static func draw_shape(canvas: CanvasItem, c: Vector2, s: float, colour: Color, lit: bool) -> void:
 	var shell := Color(0.84, 0.82, 0.78)
 	var metal := Color(0.55, 0.57, 0.6)
 	var dark := Color(0.2, 0.2, 0.22)
@@ -147,12 +174,10 @@ func draw(canvas: CanvasItem, map: HexMap, h: Vector2i) -> void:
 	var top := c + Vector2(0, base_y - radius) * s
 	var tip := top + Vector2(0, -0.22) * s
 	canvas.draw_line(top, tip, dark, 2.0)
-	var lit := map.is_supply_connected(h, tile.structure_owner)
 	if lit:
 		canvas.draw_circle(tip, 0.09 * s, Color(colour, 0.35))
 	canvas.draw_circle(tip, 0.05 * s, colour if lit else colour.darkened(0.6))
 	canvas.draw_set_transform(Vector2.ZERO)
-	draw_health_bar(canvas, c, s, tile.structure_health)
 
 
 ## A health bar under the structure centred at `c` (`s`: the hex size) once

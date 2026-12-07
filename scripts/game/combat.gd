@@ -64,6 +64,16 @@ extends RefCounted
 ##
 ## The dice are seeded from the map seed, the turn and the battle, so the
 ## same game always plays out the same way.
+##
+## An assault on an FOB or Supply Depot (see Assaults, resolve_assault())
+## is fought differently: the defenders are unbreakable - they never break,
+## they stand their ground until they die - and rounds are fought one after
+## another, straight away in the same turn, until one side has nobody left
+## in the fight: there's always a winner. (If neither side can hurt the
+## other at all, the attackers give up and withdraw.)
+## Its report is a battle report with "kind": "assault" and the extra keys
+## listed at resolve_assault().
+
 
 
 ## Fights every battle in `battles`: an Array of battles, each an Array of
@@ -165,28 +175,110 @@ static func _sides_on(map: HexMap, hexes: Array[Vector2i], core: Array[Vector2i]
 
 ## Every unit in the battle as it is before the fight, for the report.
 static func _describe_units(sides: Dictionary) -> Dictionary:
-	var units := {}
+	var all: Array[Unit] = []
 	for side in sides:
 		for u: Unit in sides[side]:
-			units[u.id] = {
-				"name": u.display_name,
-				"type": u.unit_name,
-				"short": u.get_short_label(),
-				"silhouette": u.silhouette,
-				"unit_type": u.unit_type,
-				"faction": u.player.id,
-				"color": u.body_color,
-				"hex": u.hex,
-				"home": u.player.hex,
-				"hp": u.health,
-				"max_hp": u.max_health,
-			}
+			all.append(u)
+	return describe_units(all)
+
+
+## `list` as a report's "units" (see the top of this file): unit id ->
+## what it looks like and its HP now.
+static func describe_units(list: Array[Unit]) -> Dictionary:
+	var units := {}
+	for u in list:
+		units[u.id] = {
+			"name": u.display_name,
+			"type": u.unit_name,
+			"short": u.get_short_label(),
+			"silhouette": u.silhouette,
+			"unit_type": u.unit_type,
+			"faction": u.player.id,
+			"color": u.body_color,
+			"hex": u.hex,
+			"home": u.player.hex,
+			"hp": u.health,
+			"max_hp": u.max_health,
+		}
 	return units
+
+
+## An assault (see the top of this file): `attackers` storm the structure
+## at `target` (described by `what`, e.g. "Pink colony's FOB"), whose
+## `defenders` are inside it (unbreakable). Fights rounds until one side is
+## out of the fight, removes the dead and sends the broken off, and returns
+## the report: a battle report plus "kind": "assault", "structure":
+## Structure.Type, "owner": defending faction, "attacker": attacking
+## faction, "unbreakable": [defender ids], "won": true if the attackers
+## took it (every defender dead, an attacker still fighting).
+static func resolve_assault(map: HexMap, target: Vector2i, attackers: Array[Unit], defenders: Array[Unit],
+		what: String, turn: int) -> Dictionary:
+	var tile := map.get_tile(target)
+	var attacker_faction := attackers[0].player.id
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash([map.last_seed, turn, "assault", target])
+	var by_id := func(a: Unit, b: Unit) -> bool: return a.id < b.id
+	attackers.sort_custom(by_id)
+	defenders.sort_custom(by_id)
+	var sides := {attacker_faction: attackers.duplicate()}
+	if not defenders.is_empty():
+		sides[tile.structure_owner] = defenders.duplicate()
+	var core: Array[Vector2i] = [target]
+	var hexes: Array[Vector2i] = [target]
+	for u in attackers:
+		if not u.hex in hexes:
+			hexes.append(u.hex)
+	var report := {"kind": "assault", "core": core, "hexes": hexes,
+		"units": _describe_units(sides), "events": [], "structure": tile.structure,
+		"owner": tile.structure_owner, "attacker": attacker_faction,
+		"unbreakable": defenders.map(func(u: Unit) -> int: return u.id)}
+	report["initiative"] = _describe_initiative(sides)
+	report["opening"] = opening_turns(report["initiative"])
+	var fled: Array[Unit] = []
+	while sides.size() > 1:
+		var hp_before := _total_health(sides)
+		fled.append_array(_fight(sides, rng, report["events"], defenders))
+		if _total_health(sides) == hp_before:
+			# Nobody could hurt anybody: the attackers give up.
+			for u: Unit in attackers:
+				if u.health > 0 and not u in fled:
+					fled.append(u)
+			sides.erase(attacker_faction)
+			break
+		# Whoever's left fights on.
+		for side in sides.keys():
+			sides[side] = sides[side].filter(func(u: Unit) -> bool: return u.health > 0 and not u in fled)
+			if sides[side].is_empty():
+				sides.erase(side)
+	var won := sides.has(attacker_faction) and sides.size() == 1
+	report["won"] = won
+	var dead: Array[Unit] = []
+	for u in attackers + defenders:
+		if u.health <= 0:
+			dead.append(u)
+	var outcome := "taken by %s" % Faction.get_display_name(attacker_faction).to_lower() if won else "held"
+	report["message"] = "Assault on %s at (%d, %d): %s%s" % [what, target.x, target.y, outcome,
+		"" if report["events"].is_empty() else " - " + _describe_outcome(report["events"], dead, fled)]
+	for u in dead:
+		u.player.remove_unit(u)
+	for u in fled:
+		u.break_off()
+	return report
+
+
+## Every unit's HP in `sides` added up.
+static func _total_health(sides: Dictionary) -> int:
+	var total := 0
+	for side in sides:
+		for u: Unit in sides[side]:
+			total += maxi(u.health, 0)
+	return total
 
 
 ## One round of fire (see the top of this file), recording each step in
 ## `events`. Shuffles each side's list in place. Returns the units that fled.
-static func _fight(sides: Dictionary, rng: RandomNumberGenerator, events: Array) -> Array[Unit]:
+## Units in `unbreakable` never break (see resolve_assault()).
+static func _fight(sides: Dictionary, rng: RandomNumberGenerator, events: Array, unbreakable: Array[Unit] = []) -> Array[Unit]:
 	var fled: Array[Unit] = []
 	var order := _side_order(sides, rng)
 	# Side -> index in its list of the next unit to fire.
@@ -198,12 +290,12 @@ static func _fight(sides: Dictionary, rng: RandomNumberGenerator, events: Array)
 	# A big enough initiative lead takes extra turns at the start (the side
 	# that fires first already has one in the first round).
 	for k in opening_turns(_describe_initiative(sides)) - 1:
-		_take_turn(order[0], sides, order, next, rng, fled, events)
+		_take_turn(order[0], sides, order, next, rng, fled, events, unbreakable)
 	var fired := true
 	while fired:
 		fired = false
 		for side in order:
-			if _take_turn(side, sides, order, next, rng, fled, events):
+			if _take_turn(side, sides, order, next, rng, fled, events, unbreakable):
 				fired = true
 	return fled
 
@@ -213,7 +305,7 @@ static func _fight(sides: Dictionary, rng: RandomNumberGenerator, events: Array)
 ## turn came are skipped - the next one on the side fires in their place.
 ## Returns false if the side has nobody left to fire.
 static func _take_turn(side: Variant, sides: Dictionary, order: Array, next: Dictionary,
-		rng: RandomNumberGenerator, fled: Array[Unit], events: Array) -> bool:
+		rng: RandomNumberGenerator, fled: Array[Unit], events: Array, unbreakable: Array[Unit] = []) -> bool:
 	var list: Array = sides[side]
 	var i: int = next[side]
 	while i < list.size() and ((list[i] as Unit).health <= 0 or list[i] in fled):
@@ -224,7 +316,7 @@ static func _take_turn(side: Variant, sides: Dictionary, order: Array, next: Dic
 	var attacker: Unit = list[i]
 	# Armour fires twice in a row (Unit.shots_per_turn).
 	for shot in attacker.shots_per_turn:
-		if not _fire(attacker, sides, order, side, rng, fled, events):
+		if not _fire(attacker, sides, order, side, rng, fled, events, unbreakable):
 			break
 	return true
 
@@ -245,7 +337,7 @@ static func opening_turns(initiative: Dictionary) -> int:
 ## type it most prefers to shoot (see Unit.pick_preferred_targets()).
 ## Returns false if there was nobody left to shoot.
 static func _fire(attacker: Unit, sides: Dictionary, order: Array, side: Variant,
-		rng: RandomNumberGenerator, fled: Array[Unit], events: Array) -> bool:
+		rng: RandomNumberGenerator, fled: Array[Unit], events: Array, unbreakable: Array[Unit] = []) -> bool:
 	var targets: Array[Unit] = []
 	for other in order:
 		if attacker.player.is_ally(sides[other][0].player):  # Ourselves, or an ally.
@@ -268,7 +360,7 @@ static func _fire(attacker: Unit, sides: Dictionary, order: Array, side: Variant
 	var result := "hit"
 	if target.health <= 0:
 		result = "dead"
-	elif target.is_broken():
+	elif target.is_broken() and not target in unbreakable:
 		result = "broken"
 		fled.append(target)
 	events.append({"type": "shot", "from": attacker.id, "to": target.id,

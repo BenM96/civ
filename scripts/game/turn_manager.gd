@@ -161,6 +161,7 @@ func end_turn() -> void:
 ## Plays out the turn for every colony (the steps above).
 func resolve() -> void:
 	turn_ending.emit()
+	map.strikes.clear()
 
 	# 1. Orders (from any AI that hasn't planned yet).
 	plan_remaining_ais()
@@ -187,6 +188,11 @@ func resolve() -> void:
 	# 6. Work
 	for player in players:
 		player.units_work()
+
+	# 6b. Bombing and demolition of hubs, FOBs and depots this turn (for the
+	# replays), then FOBs and depots stormed (see Assaults).
+	battles.append_array(StructureStrikes.reports(map))
+	battles.append_array(Assaults.resolve(map, turn))
 
 	# 7. Production
 	for player in players:

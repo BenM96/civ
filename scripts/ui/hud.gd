@@ -303,15 +303,22 @@ func is_popup_open() -> bool:
 
 ## Replays a battle (see Combat) on a screen of its own and waits for it to
 ## finish. Returns true if the player chose to skip every remaining battle.
+## Assaults play as battles too (BattleView); bombing and demolition of
+## hubs, FOBs and depots have their own replay (StrikeView).
 func play_battle(report: Dictionary, map: HexMap) -> bool:
 	close_section()
-	var view := BattleView.new()
-	view.setup(report, map)
+	var kind: String = report.get("kind", "battle")
+	var view: Control
+	if kind == "demolish" or kind == "bomb":
+		view = StrikeView.new()
+	else:
+		view = BattleView.new()
+	view.call("setup", report, map)
 	view.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(view)
 	popups.raise_popup()  # Game over / winner stays on top.
-	view.play()
-	var skip_rest: bool = await view.finished
+	view.call("play")
+	var skip_rest: bool = await Signal(view, "finished")
 	view.queue_free()
 	return skip_rest
 

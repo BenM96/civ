@@ -129,7 +129,9 @@ func air_return() -> void:
 	# flight there and the battle have been shown.
 	unit.map.show_as_before(target)
 	unit.reveal_when_leaving(target)
+	var before := StructureStrikes.snapshot(unit.map, target)
 	DemolitionBuildable.new().apply(unit.map, target, unit.player.id)
+	StructureStrikes.record(unit.map, "bomb", target, unit, before)  # For the replay.
 	complete()
 
 
