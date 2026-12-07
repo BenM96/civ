@@ -45,14 +45,13 @@ var all_techs := false
 var world_seed := 0
 
 
-## A new game's starting setup: a Large map, you alone on team 1 against
-## four AIs in two pairs (teams 2 and 3).
+## A new game's starting setup: a Large map, you against four AIs, every
+## colony on a team of its own (a free-for-all).
 static func default_setup() -> GameSetup:
 	var setup := GameSetup.new()
 	setup.players.append(Entry.new(false, 0, 1))
 	for i in 4:
-		setup.add_ai()
-		setup.players[-1].team = 2 + i / 2
+		setup.add_ai()  # On a new team of its own.
 	return setup
 
 

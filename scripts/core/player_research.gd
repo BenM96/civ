@@ -84,6 +84,12 @@ func get_type_damage_bonus(attacker: Unit.UnitType, target: Unit.UnitType) -> in
 
 ## Extra movement points for every land unit (All-Terrain Drives).
 ## Extra tiles every vision-giving structure sees (CCTV - see Visibility).
+## Whether the colony's FOBs, extractors and belts give vision (CCTV - see
+## Tech.structure_vision, Visibility).
+func has_structure_vision() -> bool:
+	return get_researched_techs().any(func(tech: Tech) -> bool: return tech.structure_vision)
+
+
 func get_vision_bonus() -> int:
 	var bonus := 0
 	for tech in get_researched_techs():

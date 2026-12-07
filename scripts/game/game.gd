@@ -394,9 +394,7 @@ func _setup_turns(start_turn: int) -> void:
 	turns.auto_skip = auto_skip_turns
 	turns.turn_ending.connect(targeting.cancel)
 	turns.turn_ending.connect(func() -> void:
-		if _skip_paused:
-			_skip_paused = false
-			hud.set_hint(""))
+		_skip_paused = false)
 	turns.event_logged.connect(hud.log_event)
 	turns.turn_started.connect(func(turn: int) -> void:
 		hud.set_turn(turn)
@@ -753,8 +751,7 @@ func _exit_tree() -> void:
 ## can give orders. Ending it (End Turn, or Space again) carries on skipping.
 func _pause_skipping() -> void:
 	turns.player_acted()
-	_skip_paused = true
-	hud.set_hint("Paused on this turn - give your orders, then End Turn (Space) to carry on skipping")
+	_skip_paused = true  # (The round button shows End Turn again.)
 
 
 func _unhandled_input(event: InputEvent) -> void:

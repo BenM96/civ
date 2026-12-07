@@ -2,10 +2,9 @@ class_name HudTopBar
 extends PanelContainer
 ## The bar across the top of the screen (Hud.top_bar): the turn, every
 ## resource (stockpile and change per turn), command points and initiative,
-## the controls help (or a hint while picking a target) and Skip idle
-## turns. The End Turn button is round and sits apart, in the corner (see
-## RoundTurnButton); the bar keeps a gap for it. Its buttons emit the Hud's
-## signals.
+## a hint while picking a target, and Skip idle turns. The End Turn button
+## is round and sits apart, in the corner (see RoundTurnButton); the bar
+## keeps a gap for it. Its buttons emit the Hud's signals.
 
 var hud: Hud
 var _turn_label: Label
@@ -15,13 +14,12 @@ var _inventory_labels: Dictionary = {}
 var _command_points_label: Label
 var _initiative_label: Label
 var _hint_label: Label
-var _help_label: Label
 ## The round End Turn button (made here, but placed by the Hud over the
 ## bar's right-hand end - see Hud._build()).
 var end_turn_button: RoundTurnButton
 
 
-func _init(p_hud: Hud, shortcuts_text: String) -> void:
+func _init(p_hud: Hud) -> void:
 	hud = p_hud
 	anchor_right = 1.0
 	var top_style := UiStyle.bar_style()
@@ -54,26 +52,19 @@ func _init(p_hud: Hud, shortcuts_text: String) -> void:
 	_initiative_label.mouse_filter = Control.MOUSE_FILTER_PASS
 	_add_icon_item(top_row, TopBarIcon.new(TopBarIcon.Kind.INITIATIVE), _initiative_label,
 		"Initiative: +1 for each linked command point, plus the Initiative techs. Not stored.\nIn a battle the colony with the most initiative fires first (ties at random).")
-	# Hint (shown while choosing a target; replaces the controls help)
+	# Hint (shown while choosing a target), in the space before Skip idle turns.
 	_hint_label = Label.new()
 	_hint_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	_hint_label.add_theme_color_override("font_color", Color(1.0, 0.9, 0.4))
 	_hint_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_hint_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_hint_label.visible = false
+	_hint_label.modulate.a = 0.0  # Holds the space when there's no hint.
 	top_row.add_child(_hint_label)
-	_help_label = Label.new()
-	_help_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	_help_label.text = "WASD: pan   Wheel: zoom   %s   " % shortcuts_text
-	_help_label.modulate = Color(1, 1, 1, 0.6)
-	_help_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_help_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	top_row.add_child(_help_label)
 	var auto_end := CheckBox.new()
 	auto_end.text = "Skip idle turns"
 	auto_end.button_pressed = true
 	auto_end.focus_mode = Control.FOCUS_NONE
-	auto_end.tooltip_text = "Move straight on to the next turn when every unit is already busy at the start of a turn.\nTurns where you give orders are never ended for you.\nPress Space while turns are being skipped to stop on the current one; ending it carries on skipping."
+	auto_end.tooltip_text = "Move straight on to the next turn when every unit is already busy at the start of a turn.\nTurns where you give orders are never ended for you.\nClick the pause button (or press Space) while turns are being skipped to stop on the current one; ending it carries on skipping."
 	auto_end.toggled.connect(func(on: bool) -> void: hud.auto_end_toggled.emit(on))
 	top_row.add_child(auto_end)
 	var gap := Control.new()  # Room for the round button.
@@ -184,9 +175,7 @@ func set_waiting(names: PackedStringArray) -> void:
 		+ "\nClick to take your turn back and give more orders."
 
 
-## Shows a hint (e.g. while picking a target) in place of the controls help;
-## "" shows the help again.
+## Shows a hint (e.g. while picking a target); "" hides it.
 func set_hint(text: String) -> void:
 	_hint_label.text = text
-	_hint_label.visible = text != ""
-	_help_label.visible = text == ""
+	_hint_label.modulate.a = 1.0 if text != "" else 0.0

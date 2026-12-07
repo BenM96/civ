@@ -48,6 +48,10 @@ var extractor_bonus: Dictionary = {}
 ## How many tiles further every structure that gives vision sees through the
 ## fog of war (see Visibility, Player.get_vision_bonus()).
 var vision_bonus := 0
+## Whether this lets the colony's FOBs, extractors and belts see through the
+## fog of war at all (CCTV - see Visibility, Player.has_structure_vision()).
+## Without it only the hub (and units) see.
+var structure_vision := false
 
 
 ## Each tech is its own script in scripts/techs/tier_N/ that calls this from
@@ -97,6 +101,8 @@ func get_effect_text() -> String:
 	for type in extractor_bonus:
 		parts.append("%s extractors deliver %s more a turn." % [
 			ResourceDeposit.get_type_name(type), ResourceDeposit.format_amount(extractor_bonus[type])])
+	if structure_vision:
+		parts.append("Your FOBs, extractors and belts see through the fog of war (before this, only your hub and units do).")
 	if vision_bonus > 0:
 		parts.append("Your hub, FOBs, extractors and belts see %d tile%s further through the fog of war." % [
 			vision_bonus, "" if vision_bonus == 1 else "s"])

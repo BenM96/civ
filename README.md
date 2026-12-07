@@ -319,7 +319,7 @@ next costs that again.
 
 | Building | Tech | Needs | Most | What it does |
 |---|---|---|---|---|
-| Greenhouse | - | - | 1 (2 with Hydroponics I) | Grows 3 Biomass a turn. Every colony starts with one. |
+| Greenhouse | - | - | 1 (2 with Hydroponics II) | Grows 3 Biomass a turn. Every colony starts with one. |
 | Barracks | Barracks | - | 1 | Opens the Barracks room. Needed to train infantry. |
 | Garage | Garage | - | 1 | Opens the Garage room. Needed to train armour; repairs damaged armour. |
 | Hangar | Hangar | - | 1 | Opens the Hangar room. Needed to train air units. |
@@ -837,12 +837,15 @@ look around.)
 What gives vision:
 
 - every unit out on the map: its tile and the six around it;
-- your hub, and every FOB linked to it by belts: their tile and the six
-  around it;
+- your hub: its tile and the six around it;
+
+and, once you've researched **CCTV** (tier 1):
+
+- every FOB: its tile and the six around it;
 - every extractor linked to your hub: its tile and the six around it;
 - every belt linked to your hub: its own tile.
 
-**CCTV** (tier 4) lets every structure see 1 tile further. When an enemy
+**Radar Masts** (tier 4) lets every structure see 1 tile further. When an enemy
 unit comes into view, an "Enemy sighted" banner tells you where. The
 computer colonies' aircraft only go for targets they can see; otherwise
 they aren't limited by the fog yet.

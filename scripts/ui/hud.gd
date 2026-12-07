@@ -484,7 +484,7 @@ func _build() -> void:
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(root)
 
-	top_bar = HudTopBar.new(self, _shortcuts_text())
+	top_bar = HudTopBar.new(self)
 	root.add_child(top_bar)
 	# The round End Turn button: in the top right corner, over the end of the
 	# bar (which leaves a gap for it).
@@ -523,8 +523,9 @@ func _build() -> void:
 	# Right column (top right): the event log, then what's stopping turns
 	# being skipped.
 	var right := VBoxContainer.new()
-	# Left of the round End Turn button, so it never covers it.
-	_pin(right, Vector2(1, 0), Vector2(-RoundTurnButton.DIAMETER - 22, 52), Control.GROW_DIRECTION_BEGIN, Control.GROW_DIRECTION_END)
+	# Under the round End Turn button, lined up with its right edge.
+	_pin(right, Vector2(1, 0), Vector2(-10, 4 + RoundTurnButton.DIAMETER + RoundTurnButton.CAPTION_HEIGHT + 6),
+		Control.GROW_DIRECTION_BEGIN, Control.GROW_DIRECTION_END)
 	right.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	right.add_theme_constant_override("separation", 8)
 	root.add_child(right)
@@ -582,18 +583,6 @@ func _build() -> void:
 
 	game_menu = GameMenu.new(self)
 	add_child(game_menu)
-
-
-## e.g. "U: units   F: field   T: training   B: buildings"
-func _shortcuts_text() -> String:
-	var parts: PackedStringArray = []
-	for section in _panels:
-		var panel: HudPanel = _panels[section]
-		if not panel.on_bottom_bar:
-			continue
-		parts.append("%s: %s" % [OS.get_keycode_string(panel.shortcut), panel.button_text.to_lower()])
-	parts.append("%s: events" % OS.get_keycode_string(EVENTS_KEY))
-	return "   ".join(parts)
 
 
 ## Anchors a control to a point on the screen; it grows from there as its

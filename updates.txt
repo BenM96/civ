@@ -1,19 +1,11 @@
 Below are things I want to change. Read all of the items and lets make a plan to implement
 
-update how the next/end turn buttom works. lets make it bigger and round, so it is separate to the rest of the top panel. If it next have a 'jumping' arrow in the shape of a 'n'. if it is end turn it is a play icon. if it is auto skipping turn have it be a pause icon so the player can pause. clicking the button and pressing space bar do the exact same thing.
+chnag edefault game so everyone is on their own team
 
-don't allow to harvest gold if gold is full
+when i pause the turns you don't need to info in the top bar.
 
-end an escort mission when the escorted unit has ended it's mission or repeat mission
+you also don't need the button control in the top bar. clean it up
 
-you can't build fobs and depos on other players teritory
+move the waiting for you to under the end turn button, it is slighty to the side
 
-battle group seems to get stuck on escort mission. when escort comes back that are stuck in the airlock for a turn
-
-I think we need a new mission to cover a unit in the guard room, so guards are either qrf or guard. lets call this new mission guard. We will have to rename the existing gurad mission to patrol
-
-Lets also enhanse the patrole action to that units on patrol also find and destroy viable units within 3 radius, and then return to the target location
-
-units is a bettle group seem to be going back to hub to heal automatically rather than going to the fob. lets change that so it behaves in the same way guards do.
-
-lets make it more lax with what units can join or leave a battle group. Aloow the player to do this at any point.
+lets replace the green house tech in t1 with something. give me options

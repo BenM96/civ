@@ -466,6 +466,11 @@ func get_type_damage_bonus(attacker: Unit.UnitType, target: Unit.UnitType) -> in
 	return research.get_type_damage_bonus(attacker, target)
 
 
+## See PlayerResearch.has_structure_vision().
+func has_structure_vision() -> bool:
+	return research.has_structure_vision()
+
+
 ## See PlayerResearch.get_vision_bonus().
 func get_vision_bonus() -> int:
 	return research.get_vision_bonus()
