@@ -166,6 +166,10 @@ func get_join_refusal(unit: Unit, number: int) -> String:
 		return "%s is already in %s" % [unit.display_name, group.display_name]
 	if not unit.is_garrisoned():
 		return "%s isn't at home (in the hub or its FOB)" % unit.display_name
+	if player.fobs.is_depot(unit.base):
+		return "%s is based at a Supply Depot - rebase it first" % unit.display_name
+	if player.fobs.is_locked_in(unit):
+		return "enemy Infantry are about to storm its base - nobody can leave"
 	if unit.mission and not unit.can_cancel_mission():
 		return "%s can't be called off its mission right now" % unit.display_name
 	var refusal := "" if is_away(group) else get_edit_refusal(group)  # It waits for an away group.

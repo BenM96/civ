@@ -104,7 +104,7 @@ func _best_counter(choices: Array) -> UnitBlueprint:
 ## Our bases: the hub, then our FOBs linked to it.
 func _bases() -> Array[Vector2i]:
 	var bases: Array[Vector2i] = [ai.player.hex]
-	bases.append_array(ai.player.fobs.get_bases())
+	bases.append_array(ai.player.fobs.get_fob_bases())
 	return bases
 
 

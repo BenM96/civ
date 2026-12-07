@@ -1,7 +1,7 @@
 class_name BattleGroupsPanel
 extends HudPanel
 ## The colony's battle groups (see BattleGroups): on the left, the ground
-## military units in the hub that aren't in a group; on the right, a box per
+## military units at home (in the hub or an FOB) that aren't in a group; on the right, a box per
 ## group (1 to BattleGroupUnit.MAX_GROUPS) with its units and what its star
 ## is doing. Drag a unit card onto a group to put it in (a
 ## "join_battle_group" order, via hud.battle_group_join_requested), or back
@@ -9,8 +9,10 @@ extends HudPanel
 ## dragging, the places it can go light up green and the rest get a red
 ## cross; the card says what dropping it would do, or why it can't.
 ##
-## Units can only be moved while they're in the hub and their group is at
-## home with no orders; a group that's out is shown locked.
+## Units can only be moved while they're at home (in the hub or their FOB)
+## and their group is at home with no orders; a group that's out is shown
+## locked. A unit that joins a group based elsewhere walks there and is
+## based there (see BattleGroups.join()).
 
 const COLUMNS := 3
 const BOX_WIDTH := 215.0
@@ -81,15 +83,16 @@ func fill() -> void:
 ## (taking a unit out of its group).
 func _make_pool() -> PanelContainer:
 	var box := _box(BOX_COLOR)
-	box.tooltip_text = "Ground military units in the hub that aren't in a battle group. Drag one onto a group to put it in; drag a unit here from a group to take it out."
+	box.tooltip_text = "Ground military units at home (in the hub or an FOB) that aren't in a battle group. Drag one onto a group to put it in - it moves to the group's base if it's based elsewhere; drag a unit here from a group to take it out."
 	box.set_drag_forwarding(Callable(), _can_drop.bind(0), _drop.bind(0))
 	_boxes[0] = box
 	var column: VBoxContainer = box.get_child(0)
 	var units: Array[Unit] = []
 	for u in player.units:
-		if BattleGroups.can_be_grouped(u) and u.battle_group_id == 0 and u.is_in_hub():
+		if BattleGroups.can_be_grouped(u) and u.battle_group_id == 0 and u.is_garrisoned() \
+				and not player.fobs.is_depot(u.base):
 			units.append(u)
-	column.add_child(UiStyle.heading("Units in the hub" + ("  (%d)" % units.size() if not units.is_empty() else "")))
+	column.add_child(UiStyle.heading("Units at home" + ("  (%d)" % units.size() if not units.is_empty() else "")))
 	for u in units:
 		column.add_child(_make_unit_card(u))
 	if units.is_empty():
@@ -169,6 +172,8 @@ func _make_unit_card(unit: Unit) -> PanelContainer:
 	else:
 		hp.modulate = Color(1, 1, 1, 0.6)
 	top.add_child(hp)
+	if unit.base != null:
+		lines.add_child(_small_text("Based at %s" % player.fobs.place_name(unit.base)))
 	lines.add_child(_small_text(unit.get_status_text()))
 	return card
 

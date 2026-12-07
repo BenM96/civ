@@ -126,8 +126,9 @@ func prepare() -> void:
 		return  # Out chasing (or fighting, or on the way to its base): decides once there.
 	if turns_left == 0:
 		complete()
-	elif unit.is_injured() and base != null and unit.player.fobs.heals(unit):
-		pass  # Heals inside the FOB (a Medic is there), still on duty.
+	elif unit.is_injured() and base != null and (unit.player.fobs.heals(unit) or unit.is_broken() \
+			or unit.player.fobs.is_besieged(base)):
+		pass  # Heals inside the FOB (a Medic is there), broke and ran back to it, or can't leave: still on duty.
 	elif unit.is_injured() and unit.player.get_healing_room_for(unit) != null:
 		_off_to_heal = true
 		_leave_to_heal()
@@ -208,6 +209,9 @@ func on_arrived() -> void:
 func react() -> void:
 	if unit.engaged:
 		return  # Already fighting: stays put this turn.
+	if base != null and unit.hex == base and unit.player.fobs.is_besieged(base):
+		_chasing = null  # Enemies about to storm the FOB: stays in to defend it.
+		return
 	var group := unit.player.battle_groups.get_group_of(unit)
 	if group and group.mission is QrfMission:
 		_chasing = (group.mission as QrfMission).get_chasing()

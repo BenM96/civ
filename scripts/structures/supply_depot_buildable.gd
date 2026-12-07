@@ -18,6 +18,11 @@ extends Buildable
 ## FOB it has FobBuildable.MAX_HEALTH (5, kept on its tile): enemies demolish
 ## or bomb it 1 health at a time, flattening it at 0 (see Fobs.damage()), and
 ## Builders repair it (RepairMission).
+##
+## Units can be based at it (see Fobs): they wait in its Guard Room - their
+## only order is Rebase - and defend it if it's stormed. Builders on Medic
+## duty there heal them. Every new depot comes with FobBuildable.FREE_GUARDS
+## Guards in its Guard Room.
 
 const ID := "supply_depot"
 
@@ -81,6 +86,7 @@ func apply(map: HexMap, h: Vector2i, owner_faction: int) -> void:
 	var player: Player = map.players.get(owner_faction)
 	if player:
 		player.depots_built += 1
+		FobBuildable.add_guards(player, h)
 
 
 ## A Supply Depot: a squat storage shed with a ridged roof in its owner's

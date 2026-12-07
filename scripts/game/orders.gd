@@ -39,6 +39,10 @@ extends RefCounted
 ##   {"order": "research", "tech": tech id}   (see Tech, TechTrees)
 ##   {"order": "cancel_research", "tech": tech id}
 ##   {"order": "repair_hub"}   1 health back for Player.HUB_REPAIR_COST, once a turn
+##   {"order": "recruit_guard", "at": [x, y]}   a Guard at the hub, an FOB or a
+##       Supply Depot (see Fobs.recruit_guard())
+##   {"order": "heal_trip", "unit": id}   a hurt unit inside an FOB or depot goes
+##       to the hub to be healed or repaired, then back (see Player.send_to_hub_to_heal())
 ##   {"order": "debug_resources"}   TESTING ONLY - remove before release
 ##
 ## To add a new kind of action: add an order here (a helper and a case in
@@ -141,6 +145,16 @@ static func cancel_research(tech_id: String) -> Dictionary:
 ## Repairs 1 of the hub's health (see Player.repair_hub()).
 static func repair_hub() -> Dictionary:
 	return {"order": "repair_hub"}
+
+
+## Recruits a Guard at `at`: the hub, or one of our FOBs or depots.
+static func recruit_guard(at: Vector2i) -> Dictionary:
+	return {"order": "recruit_guard", "at": [at.x, at.y]}
+
+
+## Sends hurt `unit` from its FOB or depot to the hub to heal, then back.
+static func heal_trip(unit: Unit) -> Dictionary:
+	return {"order": "heal_trip", "unit": unit.id}
 
 
 ## TESTING ONLY - remove before release (with its case in submit() and the
@@ -249,6 +263,13 @@ func _carry_out(faction: int, order: Dictionary) -> String:
 			return "" if player.cancel_research(str(order.get("tech", ""))) else "not being researched"
 		"repair_hub":
 			return player.repair_hub()
+		"recruit_guard":
+			return player.fobs.recruit_guard(_to_hex(order.get("at")))
+		"heal_trip":
+			var unit := _own_unit(player, order)
+			if unit == null:
+				return "no such unit"
+			return player.send_to_hub_to_heal(unit)
 		"train":
 			var bp := player.get_blueprint(str(order.get("unit_type", "")))
 			if bp == null:
@@ -282,8 +303,13 @@ func get_player(faction: int) -> Player:
 static func get_invalid_reason(player: Player, unit: Unit, m: Mission) -> String:
 	if unit.state != Unit.State.IN_HUB:
 		return "%s is already out" % unit.display_name
-	if unit.room_id != MissionBriefingRoom.ID:
+	var guarding := unit.room_id == Fobs.GUARD_ROOM and unit.is_inside_fob()
+	if guarding and m.get_kind() != RebaseMission.kind_name():
+		return "%s is in the Guard Room - its only order is Rebase" % unit.display_name
+	if unit.room_id != MissionBriefingRoom.ID and not guarding:
 		return "%s must be in Mission Briefing to get orders" % unit.display_name
+	if player.fobs.is_locked_in(unit) and not m is QrfMission:
+		return "enemy Infantry are about to storm its base - nobody can leave"
 	if not unit.can_take(m.get_kind()):
 		return "%s can't %s" % [unit.display_name, m.get_kind().get_slice(":", 0)]
 	if unit is BattleGroupUnit:

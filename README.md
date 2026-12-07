@@ -96,70 +96,88 @@ rival's.
   your belts to count) or **demolish** it, freeing the control point.
 - Nobody can walk through another colony's command point, FOB, Supply Depot or hub
   (allies' included): units route round them. They can stop on a command
-  point to capture or demolish it, but never on another colony's hub or FOB -
-  those are demolished (and FOBs and depots stormed) from a tile next to
-  them.
+  point to capture or demolish it, but never on another colony's hub, FOB
+  or Supply Depot - those are demolished (and FOBs and depots stormed)
+  from a tile next to them.
 
 ### Forward Operating Bases (FOBs)
 
 Once you've researched **Forward Bases** (tier 2), a Builder can build an
-**FOB** - a small fort - on one of your conveyor belts (not on a deposit,
-control point or hub; ordering one lays the belt line out to it, like an
-extractor). The first costs 5 Titanium + 5 Sediment, and every FOB you
-build adds 5 of each (losing one doesn't lower the price). Supply Depots
-are priced the same way but separately: building one doesn't change the
-other's price.
-While you pick where to put one, a gold outline round the tile under the
-mouse shows its QRF range (5 tiles).
+**FOB** - a small fort - on any open land tile it can walk to (not on a
+deposit, control point or hub). It needs **no belts or foundations**: the
+Builder just walks there and builds it (built on one of your belts, it
+replaces the belt and still carries resources). The first costs 5
+Titanium + 5 Sediment, and every FOB you build adds 5 of each (losing one
+doesn't lower the price). Supply Depots are priced the same way but
+separately: building one doesn't change the other's price.
+While you pick where to put one, the tile under the mouse is outlined (the
+Builder's walk isn't drawn) with a gold ring showing its QRF range (5
+tiles).
 
 Every FOB you build comes with **3 free Guards** inside it, on QRF duty
-there with no time limit (like the hub's own - see Guards below). A
-captured FOB doesn't.
+there with no time limit (like the hub's own - see Guards below), and
+every Supply Depot with 3 in its Guard Room. A captured one doesn't.
 
-**Rebasing.** While at least one FOB is linked to your hub by belts, you
-can give a ground military unit (infantry or armour, not Guards) **Rebase**
-in Mission Briefing and pick the FOB (or, later, your hub) on the map. It
-walks there and is based there from then on:
+**Rebasing.** Once you have an FOB or a Supply Depot, you can give a
+ground military unit (infantry or armour, not Guards) **Rebase** in
+Mission Briefing and pick the FOB or depot (or, later, your hub) on the
+map. It walks there and is based there from then on:
 
-- It waits **inside** the FOB: off the map, like a unit in the hub, so it's
-  hidden and isn't drawn into battles next to the FOB. It still shows in
-  **Mission Briefing**, marked "(FOB)", and its orders set out from the FOB
-  (the route preview on the map starts there) and come back there. Only
-  units based there go inside - anyone else stopping on an FOB stays out
-  on the tile.
+- It waits **inside**: off the map, like a unit in the hub, so it's
+  hidden and isn't drawn into battles next to it. At an FOB it still
+  shows in **Mission Briefing**, marked "(FOB)", and its orders set out
+  from the FOB (the route preview on the map starts there) and come back
+  there. Only units based there go inside - anyone else stopping on it
+  stays out on the tile.
+- **At a Supply Depot** it waits in the depot's **Guard Room** and can't
+  be given orders: its only order is **Rebase** (the button on its card
+  in the depot's panel). Battle groups can't be based at a depot.
 - **QRF** stands by at the unit's base: in the QRF room for a unit based at
   the hub, inside the FOB for one based there (it sets off after enemies
   on your structures within 5 tiles of the FOB, and next to the FOB).
-- **Hurt or broken**, it goes to the hub to be healed (if the hub has a
-  Med Bay or Garage for it), then walks back to its FOB by itself. While a
-  Builder is on **Medic** duty at the FOB (see Medics, below), hurt
-  infantry go back to the FOB and heal there instead (broken ones still go
-  to the hub).
+  Depots have no QRF.
+- **Hurt**, it goes to the hub to be healed (if the hub has a Med Bay or
+  Garage for it), then walks back to its base by itself. While a Builder
+  is on **Medic** duty at the FOB or depot (see Medics, below), hurt
+  infantry go back there and heal there instead.
+- **Broken** (in battle), it runs back to its own base - its FOB or depot,
+  not the hub.
 - **Regroup**: units based at an FOB regroup there, standing by inside it.
 - **Battle groups** have one base: give the group's star Rebase and the
   whole group moves, and a unit that joins a group walks to its base.
-- If the FOB is **demolished or cut off** from the hub, everyone based
-  there is based at the hub again: anyone inside comes out (unhurt) at
-  once and walks home, and the rest come home to the hub after their
-  mission. The FOB can't be used as a base until it's linked again.
+  Units at home in the hub or an FOB can be moved between groups.
+- If the FOB or depot is **destroyed or captured**, everyone based there
+  is based at the hub again: anyone inside comes out (unhurt) at once and
+  walks home, and the rest come home to the hub after their mission.
 
-**Click your FOB** to open its panel: whether it's linked to the hub, and
-its rooms, holding the units inside - drag a unit between them like the
-hub's rooms:
+**Click your FOB or depot** to open its panel: its health, its Guards
+(with **Recruit Guard** - see Guards below), and its rooms, holding the
+units inside - drag a unit between them like the hub's rooms:
 
-- **QRF**: on QRF duty, standing by inside the FOB.
-- **Mission Briefing**: waiting for orders (dragging a unit here from QRF
-  takes it off duty).
+- **QRF** (FOB only): on QRF duty, standing by inside the FOB.
+- **Mission Briefing** (FOB only): waiting for orders (dragging a unit here
+  from QRF takes it off duty).
+- **Guard Room**: units here do nothing but guard it - they don't go out
+  on QRF, but they fight if it's stormed. Their only order is **Rebase**.
 - **Med Bay**: locked until a Builder is on **Medic** duty here; then it
   heals one injured infantry unit at a time for each Medic, like a hub
   room (the units being healed in a green box, the rest waiting in line -
   drag one onto another to change the order), and healed units move on to
-  Mission Briefing. Infantry coming back hurt go straight in. If the last
-  Medic leaves, anyone waiting goes back to the hub to heal.
+  Mission Briefing (the Guard Room at a depot). Infantry coming back hurt
+  go straight in. If the last Medic leaves, anyone waiting goes back to the
+  hub to heal.
 - **Return to Hub**: drop a unit here to rebase it to the hub.
 
-Units based there but out on a mission, or away healing at the hub, are
-listed underneath.
+Armour can't be repaired at an FOB or depot: hurt armour inside has a
+**Send for repair** button - it drives to the hub, is repaired there and
+comes back. Units based there but out on a mission, or away healing at
+the hub, are listed underneath.
+
+**Alerts.** A popup tells you when units inside one of your FOBs or depots
+are hurt and not healing - infantry with no Medic there, or any armour -
+with **Acknowledge**, **Show me** (opens its panel), **Send for repair**
+(for armour) and **Don't tell me again**. It comes once per FOB or depot,
+and again only once that's been sorted out and it happens anew.
 
 An FOB has **5 health**. Like a hub, enemy Infantry
 demolish it from next to it (each demolish, 3 turns, takes 1 health) and each
@@ -171,20 +189,22 @@ stand on it (they go round); a Bomber that flies onto it fights the QRF
 units inside. **Recall** (Field) brings an
 FOB's QRF unit home.
 
-**Storming an FOB.** Enemy Infantry can also **capture** an FOB. They wait
-3 turns on a tile next to it, then **every** one of their Infantry next to
-it (whatever its orders) goes in and fights everyone inside: QRF units,
-units waiting in Mission Briefing or the Med Bay, and Medics - but not
-armour, which can't fight in there: it shelters out of the way, and if
-the FOB falls it breaks and heads home to the hub. The
+**Storming an FOB or depot.** Enemy Infantry can also **capture** an FOB
+or Supply Depot. They wait 3 turns on a tile next to it - and while they
+wait, **nobody inside can leave**: QRF units stay in to defend it, orders
+to go out wait, and Rebase and Return to Hub are refused, though your
+other units can still come **in** to help. A popup warns you when it
+starts (**Acknowledge** or **Show me**). Then **every** one of their
+Infantry next to it (whatever its orders) goes in and fights everyone
+inside: QRF units, units in Mission Briefing, the Guard Room or the Med
+Bay, and Medics - but not armour, which can't fight in there: it shelters
+out of the way, and if it falls it breaks and heads home to the hub. The
 defenders are **Unbreakable**: they never break and run, they fight until
 they die. Rounds are fought one after another, straight away, until one
 side is gone, so there's always a winner. If the attackers win (or nobody
-was inside) the FOB is theirs, keeping its health; if every attacker dies
-or breaks, it holds. (If neither side could hurt the other at all, the
-attackers give up and withdraw.) Supply Depots are stormed the same way;
-nobody can be inside a depot, so it's the owner's units (not armour)
-standing next to it that defend it, Unbreakable.
+was inside) it's theirs, keeping its health; if every attacker dies or
+breaks, it holds. (If neither side could hurt the other at all, the
+attackers give up and withdraw.)
 - Each linked command point also gives you **+1 initiative**. Initiative
   isn't stored - like biomass, it's worked out each turn from your linked
   command points plus your Initiative techs. In a battle, the colony with
@@ -437,24 +457,29 @@ Give the Miner a repeating harvest order (see Missions) and it gathers on
 its own while your Builders build.
 
 **Medics.** Once you've researched **Field Medicine** (tier 4), a Builder
-can go on **Medic** duty (Mission Briefing): pick one of your FOBs, or
-your hub. It goes there and stays until you recall it (or, at the hub,
+can go on **Medic** duty (Mission Briefing): pick one of your FOBs or
+Supply Depots, or your hub. It goes there and stays until you recall it (or, at the hub,
 drag it out of the Med Bay):
 
-- **At an FOB** it stands on the FOB's tile and opens the FOB's Med Bay:
+- **At an FOB or depot** it stands on its tile and opens its Med Bay:
   each Medic there heals one injured infantry unit inside it 1 HP a turn,
   so two Medics heal two at once. An FOB with no Medic doesn't heal.
 - **At the hub** (which needs a Med Bay) it works in the Med Bay: one more
   unit heals there at a time for each Medic.
-- If its FOB is lost or cut off from the hub, it comes home.
+- If its FOB or depot is lost, it comes home.
 
 Every hub also starts with 3 **Guards**, its defence against early rushes.
 They start on QRF duty with no time limit, so they defend your structures
 and hub from turn 1 (see QRF under Missions). They hit as hard as Infantry
 and are infantry (they heal in the Med Bay), but eat no Biomass and can
 only do QRF. Take one off duty and QRF is the only order it can be given.
-They can't be trained, so a Guard that dies is gone for good. They take
-no part in Regroup or battle groups.
+They aren't trained: **Recruit Guard** (in the Central Hub, or an FOB's or
+depot's panel) adds one there at once, up to 3 at each place. It costs
+Gold only - 1, plus 1 for every military unit you've trained - and counts
+as one, so it raises the price of the next. Lost Guards aren't replaced by
+themselves (a tip explains this the first time one dies). Guards based at
+an FOB stand by on QRF there; at a Supply Depot they wait in its Guard
+Room. They take no part in Regroup or battle groups.
 
 Other units: Infantry cost 1 Gold + 2 Titanium,
 armour 1 Gold + 3 Titanium + 2 Sediment and air units 1 Gold + 2 Titanium +
@@ -485,7 +510,7 @@ Each ground unit's icon shows its short name, e.g. W, I, AA. Aircraft show no la
 |---|---|---|---|---|---|
 | Miner | Civilian | MI | Free (only 1) | 2 | Harvest |
 | Builder | Civilian | BU | 1 Gold, 1 Titanium | 2 | Build, Repair, Medic |
-| Guard | Infantry | G | Can't be trained (3 at the start, no Biomass) | - | QRF |
+| Guard | Infantry | G | Recruited, not trained: Gold only (3 at the start, no Biomass) | - | QRF |
 | Infantry | Infantry | I | 1 Gold, 2 Titanium | 3 | Move, guard, escort, capture, demolish, QRF |
 | Assault Infantry | Infantry | AS | 1 Gold, 2 Titanium, 1 Electrum | 3 | As Infantry |
 | AT Infantry | Infantry | AT | 1 Gold, 2 Titanium, 1 Electrum | 3 | As Infantry |
@@ -654,7 +679,7 @@ them. A bridge order goes to just the Builder you picked.
 | Repair | Builder | Take 5 Titanium + 5 Sediment to one of your damaged FOBs or Supply Depots and restore 1 of its 5 health (1 turn on the spot). Only offered while one is damaged |
 | Escort | Infantry, armour | Follow a unit from the hub wherever it goes, fighting beside it, and come home with it (not aircraft) |
 | Capture | Infantry | Take over an enemy extractor, conveyor belt or command point (3 turns on the spot), or storm an enemy FOB or Supply Depot (3 turns next to it, then a fight inside - see Storming an FOB) |
-| Demolish | Infantry | Tear down foundations, bridges, belts, extractors or command points (3 turns on the spot), or knock 1 health off an enemy hub or FOB from next to it, or a Supply Depot from on it (see Hub health) |
+| Demolish | Infantry | Tear down foundations, bridges, belts, extractors or command points (3 turns on the spot), or knock 1 health off an enemy hub, FOB or Supply Depot from next to it (see Hub health) |
 | QRF | Infantry, armour | Stand by at its base - the Quick Reaction Force room, or inside its FOB - and defend your extractors, belts and hub (see below) |
 | Regroup | Infantry, armour | Gather the whole ground army at home (units out finish their mission first; QRF units keep their job) and stand by like the QRF until every unit is home and healed, then the whole army goes to Mission Briefing (see The central hub's rooms) |
 | Rebase | Infantry, armour | Move the unit's base to one of your FOBs linked to the hub, or back to the hub (see FOBs) |

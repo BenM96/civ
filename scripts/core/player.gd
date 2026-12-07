@@ -46,6 +46,8 @@ signal hub_damaged(attacker: Player, health: int)
 
 ## The hub was repaired (see repair_hub()).
 signal hub_repaired(health: int)
+## One of our units was killed (see remove_unit()).
+signal unit_lost(unit: Unit)
 
 
 ## A unit being trained. Its cost has already been paid.
@@ -554,6 +556,7 @@ func remove_unit(unit: Unit) -> void:
 	if not units.has(unit):
 		return
 	units.erase(unit)
+	unit_lost.emit(unit)
 	unit.state_changed.disconnect(_on_unit_state_changed)
 	unit.mission_completed.disconnect(_on_unit_mission_completed)
 	unit.mission_failed.disconnect(_on_unit_mission_failed)
@@ -739,8 +742,12 @@ func _room_for_returning(unit: Unit) -> String:
 ## Where `unit` waits for its next orders at home: Mission Briefing - or, for
 ## a unit in a battle group (whose group gives its orders), its quarters
 ## (the Barracks or Garage). A group's star goes to Mission Briefing (while
-## its group regroups it waits in its quarters - see BattleGroups).
+## its group regroups it waits in its quarters - see BattleGroups). Inside a
+## Supply Depot it's based at, the depot's Guard Room (it gets no orders
+## there, only Rebase).
 func get_ready_room(unit: Unit) -> String:
+	if unit.base != null and unit.hex == unit.base and fobs.is_depot(unit.base):
+		return Fobs.GUARD_ROOM
 	if unit.battle_group_id != 0:
 		var quarters := get_quarters_for(unit)
 		if quarters:
@@ -788,6 +795,23 @@ func cancel_mission(unit: Unit) -> bool:
 		battle_groups.cancel(unit as BattleGroupUnit)
 		battle_groups.update_group(unit as BattleGroupUnit)
 	return true
+
+
+## Sends hurt `unit` from its FOB or depot to the hub to be healed or
+## repaired; it walks back once healed (see Unit.send_to_hub_to_heal()).
+## Returns "" or why not.
+func send_to_hub_to_heal(unit: Unit) -> String:
+	if unit.player != self:
+		return "not one of our units"
+	var refusal := unit.get_heal_trip_refusal()
+	if refusal != "":
+		return refusal
+	if unit.mission:
+		cancel_mission(unit)  # Off QRF standby: it takes it up again once back.
+	unit.send_to_hub_to_heal()
+	unit_event.emit("%s is heading to the hub to be %s" % [unit.display_name,
+		"repaired" if unit.unit_type == Unit.UnitType.ARMOUR else "healed"])
+	return ""
 
 
 ## See PlayerEconomy.give_materials().
@@ -1323,7 +1347,7 @@ func _on_unit_returned(unit: Unit) -> void:
 	var returned := take_back_materials(unit)
 	if not returned.is_empty():
 		parts.append("put back %s unused" % Cost.format(returned))
-	var where := "the FOB at (%d, %d)" % [unit.hex.x, unit.hex.y] if at_fob else "the hub"
+	var where := fobs.place_name(unit.hex)
 	if parts.is_empty():
 		unit_event.emit("%s returned to %s" % [unit.display_name, where])
 	else:

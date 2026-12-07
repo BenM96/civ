@@ -81,6 +81,7 @@ func get_count_text(count: int) -> String:
 
 func fill() -> void:
 	add(_make_health_row())
+	add(make_recruit_row(player.hex))
 	add_note("Drag units between rooms. Hover over a room to see what it's for.")
 	_room_boxes.clear()
 	var grid := GridContainer.new()
@@ -92,6 +93,26 @@ func fill() -> void:
 		_room_boxes[room.id] = box
 		grid.add_child(box)
 	add(grid)
+
+
+## How many Guards are based at `h` (the hub, or one of our FOBs or depots)
+## and the Recruit Guard button (see Fobs.recruit_guard()).
+func make_recruit_row(h: Vector2i) -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	var label := Label.new()
+	label.text = "Guards %d/%d" % [player.fobs.get_guards(h).size(), Fobs.MAX_GUARDS]
+	label.tooltip_text = "Guards defend where they're based: on QRF at the hub or an FOB, in a Supply Depot's Guard Room. They can only do that, and never leave their base for anything else."
+	label.mouse_filter = Control.MOUSE_FILTER_PASS
+	row.add_child(label)
+	var refusal := player.fobs.get_recruit_refusal(h)
+	var button := UiStyle.make_button("Recruit Guard (%s)" % Cost.format(player.fobs.get_guard_cost()),
+		func() -> void: hud.recruit_guard_requested.emit(h))
+	button.disabled = refusal != ""
+	button.tooltip_text = ("Can't: %s.\n\n" % refusal if refusal != "" else "") + \
+		"A new Guard joins straight away, up to %d here. Costs Gold only - and, like training any military unit, makes the next one cost 1 more." % Fobs.MAX_GUARDS
+	row.add_child(button)
+	return row
 
 
 ## The hub's health (enemy Infantry demolishing it take 1 off; at 0 the

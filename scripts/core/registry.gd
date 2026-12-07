@@ -69,4 +69,4 @@ static func tutorials() -> Array[GDScript]:
 		SupplyDepotTip, CommandPointTip, FobTip, LabworkTip, MedicTip,
 		BarracksTip, GarageTip, HangarTip, MedBayTip, RapidRecoveryTip, FlightCrewTip,
 		# Events.
-		FoodTip, EnemySightedTip, BattleTip, HubDamagedTip, HowToWinTip]
+		FoodTip, EnemySightedTip, BattleTip, HubDamagedTip, GuardLostTip, HowToWinTip]

@@ -38,13 +38,13 @@ static func compute(map: HexMap, viewer: Player) -> Dictionary:
 			continue
 		var bonus := colony.get_vision_bonus()
 		_see(map, seen, colony.hex, HUB_RANGE + bonus)
+		for h in colony.fobs.get_fob_bases():  # FOBs see whether linked or not.
+			_see(map, seen, h, FOB_RANGE + bonus)
 		for h in colony.get_network_tiles():
 			var tile := map.get_tile(h)
-			if tile == null:
+			if tile == null or tile.structure == Structure.Type.FOB:
 				continue
-			if tile.structure == Structure.Type.FOB:
-				_see(map, seen, h, FOB_RANGE + bonus)
-			elif tile.structure == Structure.Type.EXTRACTOR:
+			if tile.structure == Structure.Type.EXTRACTOR:
 				_see(map, seen, h, EXTRACTOR_RANGE + bonus)
 			elif Structure.carries_resources(tile.structure):
 				_see(map, seen, h, BELT_RANGE + bonus)

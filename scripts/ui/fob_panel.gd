@@ -1,11 +1,13 @@
 class_name FobPanel
 extends CentralHubPanel
-## One of our FOBs, opened by clicking it on the map (no bottom-bar button):
-## its health, whether it's linked to the hub, and its rooms (see Fobs.ROOMS)
-## holding the units inside, as cards like the Central Hub's: QRF, Mission
-## Briefing, the Med Bay (locked until a Builder is on Medic duty here - see
-## MedicMission) and
-## Return to Hub. Drag a unit between rooms to take it off QRF, send it to
+## One of our FOBs or Supply Depots, opened by clicking it on the map (no
+## bottom-bar button): its health, its Guards (with Recruit Guard), and its
+## rooms (see Fobs.get_rooms()) holding the units inside, as cards like the
+## Central Hub's - an FOB's QRF, Mission Briefing, Guard Room, Med Bay
+## (locked until a Builder is on Medic duty here - see MedicMission) and
+## Return to Hub; a depot's Guard Room, Med Bay and Return to Hub. Units in
+## the Guard Room have a Rebase button, and hurt armour a Send for repair
+## button (to the hub and back - see Player.send_to_hub_to_heal()). Drag a unit between rooms to take it off QRF, send it to
 ## be healed, or rebase it to the hub (a "move_room" order, via
 ## hud.room_move_requested). Units based here but out on a mission or away
 ## healing at the hub are listed underneath.
@@ -34,25 +36,29 @@ func _init(p_hud: Hud) -> void:
 
 func fill() -> void:
 	var tile := player.map.get_tile(fob)
-	if tile == null or tile.structure != Structure.Type.FOB or tile.structure_owner != player.id:
-		_add_wrapped_note("This FOB is gone.")
+	if tile == null or not Fobs.is_base_type(tile.structure) or tile.structure_owner != player.id:
+		_add_wrapped_note("It's gone.")
 		return
+	var depot := player.fobs.is_depot(fob)
 	add(_make_fob_health_row())
 	if player.fobs.get_health(fob) < FobBuildable.MAX_HEALTH:
 		_add_wrapped_note("Damaged: give a Builder Repair (%s each) to restore 1 health." % Cost.format(FobRepairBuildable.COST))
-	if player.is_supply_connected(fob):
-		_add_wrapped_note("Linked to the hub by belts: ground units can be based here (give them Rebase). Drag units between rooms.")
-	else:
-		var warning := _wrapped_note("NOT linked to the hub - it can't be used as a base, and units based here are based at the hub again. Reconnect its belts to use it again.")
+	add(make_recruit_row(fob))
+	if player.fobs.is_besieged(fob):
+		var warning := _wrapped_note("Enemy Infantry are waiting outside to storm it! Nobody inside can leave, and QRF units stay in to defend it. Units can still come in to help.")
 		warning.add_theme_color_override("font_color", CANT_DROP_COLOR)
 		add(warning)
+	if depot:
+		_add_wrapped_note("Ground units can be based here (give them Rebase): they wait in the Guard Room and defend it if it's stormed. Their only order is Rebase.")
+	else:
+		_add_wrapped_note("Ground units can be based here (give them Rebase). Drag units between rooms.")
 
 	_room_boxes.clear()
 	var grid := GridContainer.new()
 	grid.columns = 2
 	grid.add_theme_constant_override("h_separation", GAP)
 	grid.add_theme_constant_override("v_separation", GAP)
-	for room_id: String in Fobs.ROOMS:
+	for room_id: String in player.fobs.get_rooms(fob):
 		var box := _make_fob_room(room_id)
 		_room_boxes[room_id] = box
 		grid.add_child(box)
@@ -80,7 +86,7 @@ func fill() -> void:
 			card.modulate = Color(1, 1, 1, 0.6)
 			add(card)
 	if player.fobs.get_units(fob).is_empty():
-		_add_wrapped_note("No units based here. Give a ground unit Rebase (Mission Briefing) and pick this FOB.")
+		_add_wrapped_note("No units based here. Give a ground unit Rebase (Mission Briefing) and pick this %s." % ("depot" if depot else "FOB"))
 
 
 ## One of the FOB's rooms (see Fobs.ROOMS), as a box the unit cards can be
@@ -169,9 +175,9 @@ func _make_fob_health_row() -> HBoxContainer:
 	var health := player.fobs.get_health(fob)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 10)
-	row.tooltip_text = "Enemy Infantry next to the FOB demolish 1 health every %d turns, and each Bomber run takes 1; at 0 it's destroyed." % DemolitionBuildable.new().build_turns
+	row.tooltip_text = "Enemy Infantry next to it demolish 1 health every %d turns, and each Bomber run takes 1; at 0 it's destroyed." % DemolitionBuildable.new().build_turns
 	var label := Label.new()
-	label.text = "FOB health %d/%d" % [health, FobBuildable.MAX_HEALTH]
+	label.text = "%s health %d/%d" % ["Depot" if player.fobs.is_depot(fob) else "FOB", health, FobBuildable.MAX_HEALTH]
 	var share := float(health) / FobBuildable.MAX_HEALTH
 	var fill_color := Color(0.35, 0.85, 0.35)
 	if share <= 0.3:
@@ -220,6 +226,8 @@ func _fob_status(u: Unit) -> String:
 		if healing != "":
 			return healing
 		if u.state == Unit.State.IN_HUB:
+			if player.fobs.get_room_of(u) == Fobs.GUARD_ROOM:
+				return "Guarding" + (" - hurt, not healing" if u.is_injured() else "")
 			return "Waiting for orders" if u.needs_orders() else ("Waiting to be healed" if u.room_id == MedBayRoom.ID \
 				else "Waiting for its group's orders")
 		if u.state == Unit.State.DEPLOYING:
@@ -228,7 +236,7 @@ func _fob_status(u: Unit) -> String:
 	if u.mission:
 		return "Out: " + u.mission.get_progress_text().trim_prefix("QRF: ")
 	if u.state == Unit.State.RETURNING:
-		return "Heading back here"
+		return "Heading to the hub to heal - back here afterwards" if u.heading_to_heal else "Heading back here"
 	return "Rebasing here"
 
 
@@ -261,7 +269,34 @@ func _make_fob_card(u: Unit, status: String, room_id := "") -> PanelContainer:
 		hp.modulate = Color(1, 1, 1, 0.6)
 	top.add_child(hp)
 	lines.add_child(_small_text(status))
+	if room_id != "":
+		_add_card_buttons(lines, u, room_id)
 	return card
+
+
+## The buttons on the card of a unit inside: Rebase for one in the Guard
+## Room, Send for repair for hurt armour (it can't be repaired here).
+func _add_card_buttons(lines: VBoxContainer, u: Unit, room_id: String) -> void:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 6)
+	if room_id == Fobs.GUARD_ROOM and u.can_take(RebaseMission.kind_name()):
+		var rebase := UiStyle.make_button("Rebase", func() -> void: hud.mission_requested.emit(u, RebaseMission.kind_name(), 1))
+		rebase.tooltip_text = "Pick a new base for %s: the hub, or another FOB or Supply Depot." % u.display_name
+		if player.fobs.is_locked_in(u):
+			rebase.disabled = true
+			rebase.tooltip_text = "Can't: enemy Infantry are about to storm it - nobody can leave."
+		row.add_child(rebase)
+	if u.unit_type == Unit.UnitType.ARMOUR and u.is_injured():
+		var refusal := u.get_heal_trip_refusal()
+		var repair := UiStyle.make_button("Send for repair", func() -> void: hud.heal_trip_requested.emit(u))
+		repair.disabled = refusal != ""
+		repair.tooltip_text = ("Can't: %s.\n\n" % refusal if refusal != "" else "") + \
+			"Armour can't be repaired here. %s drives to the hub to be repaired, then comes back here." % u.display_name
+		row.add_child(repair)
+	if row.get_child_count() > 0:
+		lines.add_child(row)
+	else:
+		row.free()
 
 
 ## A battle group's block in FOB room `room_id` (whose units are `in_room`):

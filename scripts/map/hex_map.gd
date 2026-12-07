@@ -311,13 +311,13 @@ func get_world_rect() -> Rect2:
 
 
 ## Whether `faction`'s ground units may never stand on `h`: another colony's
-## hub or FOB (they go round, and work on it from next door).
+## hub, FOB or Supply Depot (they go round, and work on it from next door).
 func is_closed_to(h: Vector2i, faction: int) -> bool:
 	var hub := get_player_at(h)
 	if hub != null:
 		return hub.id != faction
 	var tile := get_tile(h)
-	return tile != null and tile.structure == Structure.Type.FOB and tile.structure_owner != faction
+	return tile != null and Fobs.is_base_type(tile.structure) and tile.structure_owner != faction
 
 
 ## Returns the path from `from` to `to`, NOT including `from`.
@@ -325,7 +325,7 @@ func is_closed_to(h: Vector2i, faction: int) -> bool:
 ## `faction`: whose unit is moving. Other colonies' command points, FOBs and
 ## hubs block it - it has to go round them. It can still end its move on a
 ## command point (`to`, to capture it), but never on another colony's hub or
-## FOB (those are demolished from next door - see is_closed_to()). It can
+## FOB or Supply Depot (those are demolished from next door - see is_closed_to()). It can
 ## always set off from where it is.
 func find_path(from: Vector2i, to: Vector2i, faction := Faction.NONE) -> Array[Vector2i]:
 	var result: Array[Vector2i] = []

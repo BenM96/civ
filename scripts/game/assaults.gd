@@ -6,12 +6,11 @@ extends RefCounted
 ## When a colony's Infantry have waited CaptureMission.CAPTURE_TURNS turns
 ## next to an enemy FOB or depot (CaptureMission.is_ready_to_storm()), every
 ## one of that colony's Infantry next to it goes in - whatever they were
-## doing - and fights everyone defending it:
-##   - an FOB: every unit inside (Fobs.get_units_inside()), Medics too -
-##     but not armour: it can't fight in there (it shelters inside; if the
-##     FOB falls it breaks and heads home to the hub);
-##   - a depot (nobody can be inside one): the owner's units, not armour,
-##     standing next to it.
+## doing - and fights everyone inside it (Fobs.get_units_inside()): QRF,
+## Mission Briefing, the Guard Room, the Med Bay and Medics - but not
+## armour, which can't fight in there (it shelters inside; if the FOB or
+## depot falls it breaks and heads home to the hub). While they wait, nobody
+## inside can leave (see Fobs.is_besieged()).
 ## The defenders are unbreakable (see Combat.resolve_assault()). If the
 ## attackers win - or there was nobody to fight - the structure is theirs
 ## (keeping its health), and the capture missions are done. There's always
@@ -68,8 +67,7 @@ static func _storm(map: HexMap, target: Vector2i, player: Player, missions: Arra
 	var sheltering: Array[Unit] = []  # Armour inside: out of the fight.
 	if owner:
 		defenders = get_defenders(map, target, owner)
-		if tile.structure == Structure.Type.FOB:
-			sheltering = owner.fobs.get_units_inside(target).filter(func(u: Unit) -> bool: return not u in defenders)
+		sheltering = owner.fobs.get_units_inside(target).filter(func(u: Unit) -> bool: return not u in defenders)
 	var what: String = (missions[0] as CaptureMission).get_what()
 	var bystanders := get_bystanders(map, target, attackers, defenders)
 	var report := Combat.resolve_assault(map, target, attackers, defenders, what, turn)
@@ -123,16 +121,6 @@ static func get_bystanders(map: HexMap, target: Vector2i, attackers: Array[Unit]
 
 
 ## Who defends `owner`'s FOB or depot at `target` (see the top of this file).
-static func get_defenders(map: HexMap, target: Vector2i, owner: Player) -> Array[Unit]:
-	var tile := map.get_tile(target)
-	if tile.structure == Structure.Type.FOB:
-		return owner.fobs.get_units_inside(target).filter(
-			func(u: Unit) -> bool: return u.unit_type != Unit.UnitType.ARMOUR)
-	var result: Array[Unit] = []
-	for u in owner.units:
-		if not u.fights or not u.is_in_world() or u.health <= 0 or u.flies or u.is_inside_fob() \
-				or u.unit_type == Unit.UnitType.ARMOUR:
-			continue
-		if Hex.distance(u.hex, target) <= 1 and map.get_player_at(u.hex) == null:
-			result.append(u)
-	return result
+static func get_defenders(_map: HexMap, target: Vector2i, owner: Player) -> Array[Unit]:
+	return owner.fobs.get_units_inside(target).filter(
+		func(u: Unit) -> bool: return u.unit_type != Unit.UnitType.ARMOUR)

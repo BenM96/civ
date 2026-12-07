@@ -45,6 +45,10 @@ signal location_requested(h: Vector2i)
 signal notice_shown(notice: Dictionary)
 ## Asks to move a unit to `index` in its room's healing queue (see Room).
 signal heal_order_requested(unit: Unit, index: int)
+## Recruit a Guard at the hub, or one of our FOBs or depots (see Fobs.recruit_guard()).
+signal recruit_guard_requested(h: Vector2i)
+## Send a hurt unit from its FOB or depot to the hub to heal (see Player.send_to_hub_to_heal()).
+signal heal_trip_requested(unit: Unit)
 ## Repair 1 of the hub's health (see Player.repair_hub()).
 signal repair_hub_requested
 ## Emitted when the section panel closes.
@@ -199,7 +203,7 @@ func show_fob(player: Player, h: Vector2i) -> void:
 	set_player(player)
 	var panel := _panels[Section.FOB] as FobPanel
 	panel.fob = h
-	panel.title = "FOB at (%d, %d)" % [h.x, h.y]
+	panel.title = "%s at (%d, %d)" % ["Supply Depot" if player.fobs.is_depot(h) else "FOB", h.x, h.y]
 	if _section == Section.FOB:
 		refresh()
 	else:

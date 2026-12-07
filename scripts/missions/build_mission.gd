@@ -60,8 +60,12 @@ static func menu_choices(player: Player, _unit: Unit) -> Array:
 				"Pick %s: lays foundations and %ss from the hub to it where missing, then builds the %s. Pays as it goes.\nCosts %s." % [b.site_name,
 					line_name, b.display_name, b.get_cost_text()], locked == "", "Can't yet: %s." % locked])
 		else:
-			choices.append(["build:" + b.id, "Build %s (%s)" % [b.display_name, b.get_cost_text()],
-				"Costs %s." % b.get_cost_text(), player.can_afford(b.cost)])
+			var locked := player.get_buildable_refusal(b)
+			var price := b.get_cost_at(player, player.hex)
+			var label := "Build %s (%s)" % [b.display_name, b.get_cost_now_text(player)]
+			choices.append(["build:" + b.id, label + ("  - %s" % locked if locked != "" else ""),
+				"Pick %s.\nCosts %s." % [b.site_name, b.get_cost_text()], locked == "" and player.can_afford(price),
+				"Can't yet: %s." % locked if locked != "" else "Need %s." % Cost.format(price)])
 	return choices
 
 
@@ -137,7 +141,7 @@ func get_work_turns() -> int:
 
 
 func get_cost() -> Dictionary:
-	return buildable.cost
+	return buildable.get_cost_at(unit.player, target) if unit and unit.player else buildable.cost
 
 
 ## The tile to work from when starting at `from`, or null if none is
@@ -190,6 +194,6 @@ func work() -> void:
 		return
 	_turns_worked += 1
 	if _turns_worked >= buildable.build_turns:
-		unit.use_materials(buildable.cost)  # Brought from the hub.
+		unit.use_materials(unit.materials.duplicate())  # All it brought from the hub.
 		buildable.apply(unit.map, target, unit.player.id)
 		complete()

@@ -69,7 +69,7 @@ func get_invalid_reason(u: Unit) -> String:
 			return "the hub needs a Med Bay first"
 		return ""
 	if not target in u.player.fobs.get_bases():
-		return "pick your hub or one of your FOBs (linked to the hub by belts)"
+		return "pick your hub or one of your FOBs or Supply Depots"
 	if u.map.find_path(u.hex, target, u.player.id).is_empty():
 		return "unreachable"
 	return ""

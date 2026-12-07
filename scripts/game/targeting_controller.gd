@@ -64,8 +64,8 @@ func on_left_click() -> void:
 	game.hud.hide_unit_popup()
 	if hover_hex == game.local_player.hex:
 		game.hud.show_hub(game.local_player)
-	elif tile and tile.structure == Structure.Type.FOB and tile.structure_owner == game.local_player.id:
-		game.hud.show_fob(game.local_player, hover_hex)
+	elif tile and Fobs.is_base_type(tile.structure) and tile.structure_owner == game.local_player.id:
+		game.hud.show_fob(game.local_player, hover_hex)  # An FOB or Supply Depot.
 	else:
 		game.hud.hide_hub()
 		var ours := _our_units_at(hover_hex)
@@ -181,6 +181,8 @@ func update_hover_info() -> void:
 				info += "\nRoute: %d tiles, ~%s (then returns home)" % [path.size(), label]
 			if not line and not mission.get_cost().is_empty():
 				info += "\nCost: %s" % Cost.format(mission.get_cost())
+			if kind == "build:" + FobBuildable.ID:
+				preview = [hover_hex]  # Just where it goes, not the Builder's walk.
 		else:
 			preview.append(hover_hex)
 			label = reason.left(1).to_upper() + reason.substr(1)
@@ -236,14 +238,17 @@ func _structure_info(tile: HexTile) -> String:
 		return text + " on a control point - NOT linked to the hub, doesn't count towards victory"
 	if tile.structure == Structure.Type.SUPPLY_DEPOT:
 		var health := "\nHealth %d/%d" % [tile.structure_health, FobBuildable.MAX_HEALTH]
+		if tile.structure_owner == game.local_player.id:
+			health += "\n%d unit(s) inside - click to see them" % game.local_player.fobs.get_units_inside(tile.coord).size()
 		if connected:
 			return text + " - linked to the hub: foundations and belts near it cost as if next to the hub" + health
 		return text + " - NOT linked to the hub, so it doesn't make building near it cheaper" + health
+	if tile.structure == Structure.Type.FOB:
+		if owner_player:
+			text += "\nHealth %d/%d" % [owner_player.fobs.get_health(tile.coord), FobBuildable.MAX_HEALTH]
+		if tile.structure_owner == game.local_player.id:
+			var inside := game.local_player.fobs.get_units_inside(tile.coord).size()
+			text += "\n%d unit(s) inside - click to see the FOB's units" % inside
+		return text
 	text += " - connected to the hub" if connected else " - not connected to the hub"
-	if tile.structure == Structure.Type.FOB and owner_player:
-		text += "\nHealth %d/%d" % [owner_player.fobs.get_health(tile.coord), FobBuildable.MAX_HEALTH]
-	if tile.structure == Structure.Type.FOB and tile.structure_owner == game.local_player.id:
-		var inside := game.local_player.units.filter(func(u: Unit) -> bool:
-			return u.hex == tile.coord and u.is_inside_fob()).size()
-		text += "\n%d QRF unit(s) inside - click to see the FOB's units" % inside
 	return text

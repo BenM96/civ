@@ -30,6 +30,8 @@ const BATTLE := "battle"
 const HUB_DAMAGED := "hub_damaged"
 ## A turn started. {"turn": int}
 const TURN_STARTED := "turn_started"
+## One of our Guards was killed. {"unit": Unit}
+const GUARD_LOST := "guard_lost"
 
 var game: Game
 ## Whether tips are shown. Turning them off drops any waiting.

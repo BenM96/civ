@@ -64,6 +64,8 @@ var targeting := TargetingController.new(self)
 var events := TurnEvents.new(self)
 ## The tutorial tips (see Tutorials).
 var tutorials: Tutorials
+## Popups about our FOBs and depots: under attack, hurt units not healing.
+var alerts: BaseAlerts
 ## Whether a new game starts with tutorial tips on (from its GameSetup).
 var _tips_on_start := true
 ## Seconds between refreshes of the Next button and the blockers list.
@@ -189,6 +191,16 @@ func _ready() -> void:
 		else:
 			hud.log_event("Can't repair the hub: %s" % reason)
 		hud.refresh())
+	hud.recruit_guard_requested.connect(func(h: Vector2i) -> void:
+		var reason := submit(Orders.recruit_guard(h))
+		if reason != "":
+			hud.log_event("Can't recruit a Guard: %s" % reason)
+		hud.refresh())
+	hud.heal_trip_requested.connect(func(unit: Unit) -> void:
+		var reason := submit(Orders.heal_trip(unit))
+		if reason != "":
+			hud.log_event("Can't send %s to the hub: %s" % [unit.display_name, reason])
+		hud.refresh())
 	hud.heal_order_requested.connect(func(unit: Unit, index: int) -> void:
 		var reason := submit(Orders.heal_order(unit, index))
 		if reason != "":
@@ -201,10 +213,12 @@ func _ready() -> void:
 	hud.save_requested.connect(save_game)
 	hud.load_requested.connect(load_game)
 	tutorials = Tutorials.new(self)
+	alerts = BaseAlerts.new(self)
 	if save.is_empty():
 		tutorials.set_enabled(_tips_on_start)
 	else:
 		tutorials.load_dict(save["tutorials"])
+		alerts.load_dict(save["tutorials"]["alerts"])
 	hud.tips_toggled.connect(tutorials.set_enabled)
 	local_player.unit_trained.connect(func(unit: Unit) -> void:
 		tutorials.on_event(Tutorials.UNIT_TRAINED, {"unit": unit}))
@@ -214,6 +228,9 @@ func _ready() -> void:
 		tutorials.on_event(Tutorials.EXTRACTOR_CONNECTED, {"type": type}))
 	local_player.hub_damaged.connect(func(_attacker: Player, health: int) -> void:
 		tutorials.on_event(Tutorials.HUB_DAMAGED, {"health": health}))
+	local_player.unit_lost.connect(func(unit: Unit) -> void:
+		if unit is GuardUnit:
+			tutorials.on_event(Tutorials.GUARD_LOST, {"unit": unit}))
 	hud.game_menu.visibility_changed.connect(func() -> void:
 		turns.paused = hud.game_menu.is_open())  # No turns skipped behind the menu.
 	local_player.inventory_changed.connect(_update_inventory)
@@ -265,7 +282,9 @@ func save_game() -> void:
 	if _game_over:
 		hud.log_event("The game is over - nothing to save.")
 		return
-	var data := SaveGame.capture(map, players, turns.turn, turns.win_goal_reached_already, tutorials.to_dict())
+	var tips := tutorials.to_dict()
+	tips["alerts"] = alerts.to_dict()  # Also only the local player's.
+	var data := SaveGame.capture(map, players, turns.turn, turns.win_goal_reached_already, tips)
 	var err := SaveGame.write_file(data)
 	hud.log_event("Game saved (turn %d)." % turns.turn if err == OK else "Couldn't save the game (error %d)." % err)
 
@@ -372,6 +391,7 @@ func _setup_turns(start_turn: int) -> void:
 		events.check_sightings()
 		events.show_notices.call_deferred()  # After any battles start (see there).
 		tutorials.on_event(Tutorials.TURN_STARTED, {"turn": turn})
+		alerts.check()
 		_update_inventory()
 		_refresh_markers())
 	turns.battles_fought.connect(_show_battles)
@@ -584,6 +604,7 @@ func _process(delta: float) -> void:
 		hud.set_blockers(_skip_blockers(), "Nothing - idle turns are skipped while something's under way." if turns.auto_skip
 			else "Nothing. (Skip idle turns is off, so every turn waits for you.)")
 	tutorials.update()
+	alerts.update()
 	targeting.update_hover(get_global_mouse_position())
 	if hud.unit_popup.is_open():
 		# Keep the unit popup beside its units as the camera and units move.

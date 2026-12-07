@@ -443,6 +443,73 @@ func show_tip(tip: Tutorial, on_closed: Callable) -> void:
 	fade.tween_property(center, "position:y", 0.0, 0.3).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 
 
+## An alert about one of our bases (see BaseAlerts): a warning icon, its
+## title and text, and `buttons` - [label, Callable] each (an empty Callable
+## just closes it); any of them closes it, then does its thing.
+## `on_closed()` is called when it's closed, before `popup_closed`. Blocks
+## the map until then.
+func show_alert(title: String, message: String, buttons: Array, on_closed: Callable) -> void:
+	if game_over:
+		return
+	if popup:
+		_waiting_popups.append(show_alert.bind(title, message, buttons, on_closed))
+		return
+	GameAudio.play("warning")
+	var shade := ColorRect.new()
+	shade.set_anchors_preset(Control.PRESET_FULL_RECT)
+	shade.color = Color(0, 0, 0, 0.0)
+	shade.mouse_filter = Control.MOUSE_FILTER_STOP  # Block clicks to the map.
+	hud.add_child(shade)
+	popup = shade
+	var center := CenterContainer.new()
+	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	shade.add_child(center)
+	var panel := PanelContainer.new()
+	var style := UiStyle.box_style(Color(0.12, 0.08, 0.06, 0.98), ALERT_COLOR, 2, 10)
+	style.set_content_margin_all(20)
+	panel.add_theme_stylebox_override("panel", style)
+	center.add_child(panel)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 12)
+	panel.add_child(box)
+	var header := HBoxContainer.new()
+	header.add_theme_constant_override("separation", 10)
+	box.add_child(header)
+	var icon := TextureRect.new()
+	icon.texture = UiStyle.svg_texture(WARNING_SVG)
+	icon.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
+	header.add_child(icon)
+	var title_label := Label.new()
+	title_label.text = title
+	title_label.add_theme_font_size_override("font_size", 26)
+	title_label.add_theme_color_override("font_color", ALERT_COLOR)
+	header.add_child(title_label)
+	var body := Label.new()
+	body.text = message
+	body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	body.custom_minimum_size.x = 520
+	body.add_theme_font_size_override("font_size", 17)
+	box.add_child(body)
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_END
+	row.add_theme_constant_override("separation", 12)
+	box.add_child(row)
+	for entry: Array in buttons:
+		var action: Callable = entry[1]
+		row.add_child(UiStyle.make_button(entry[0], func() -> void:
+			if popup != shade:
+				return  # Already closed.
+			shade.queue_free()
+			on_closed.call()
+			close_popup()
+			if action.is_valid():
+				action.call()))
+	panel.modulate.a = 0.0
+	var fade := shade.create_tween().set_parallel()
+	fade.tween_property(shade, "color:a", 0.45, 0.2)
+	fade.tween_property(panel, "modulate:a", 1.0, 0.25)
+
+
 ## A popup that can be closed was closed: show the next one waiting, or
 ## let play carry on (`popup_closed`) once there are none.
 func close_popup() -> void:

@@ -155,7 +155,7 @@ func send(u: Unit, kind: String, target: Vector2i) -> bool:
 func _base_on_the_way(u: Unit, target: Vector2i) -> Variant:
 	if not u.can_take(RebaseMission.kind_name()):
 		return null
-	var bases := player.fobs.get_bases()
+	var bases := player.fobs.get_fob_bases()
 	bases.append(player.hex)
 	var home := u.home_hex()
 	var found: Variant = null

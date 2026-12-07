@@ -1,12 +1,12 @@
 class_name FobBuildable
 extends Buildable
-## A Forward Operating Base: a fort out on the belt network. While it's
-## linked to its hub by belts, QRF units can be based there instead of the
-## hub (see QrfMission), standing by on the FOB and defending from it.
+## A Forward Operating Base: a fort anywhere on open land - it needs no belts
+## or foundations. Units can be based there instead of the hub (see Fobs,
+## RebaseMission): QRF units stand by in it and defend from it (see
+## QrfMission), others wait in Mission Briefing or its Guard Room.
 ##
-## Built like a command point: on top of one of our conveyor belts, which it
-## replaces (and still carries resources like one). Ordering one also lays
-## the foundations and belts from the hub to it. FOBs and Supply Depots are
+## A Builder walks to the tile and builds it there. Built on one of our
+## belts, it replaces it (and still carries resources like one). FOBs and Supply Depots are
 ## priced the same way, each kind on its own (cost_after()): BASE_COST
 ## Titanium and Sediment, plus COST_STEP of each for every one of that kind
 ## the colony has built (Player.fobs_built, Player.depots_built).
@@ -14,7 +14,8 @@ extends Buildable
 ## (from next door) or bomb it 1 health at a time, and can storm it to
 ## capture it (see CaptureMission, Assaults); Builders repair it
 ## (RepairMission). Every new FOB comes with FREE_GUARDS Guards inside, on
-## QRF duty there (see GuardUnit).
+## QRF duty there (see GuardUnit) - and every new Supply Depot with
+## FREE_GUARDS in its Guard Room.
 
 const ID := "fob"
 ## Titanium and Sediment the first FOB (or Supply Depot) costs.
@@ -37,9 +38,7 @@ func _init() -> void:
 	can_be_captured = true
 	max_health = MAX_HEALTH
 	carries_resources = true
-	requires = ["conveyor"]
-	line_of = "conveyor"
-	site_name = "a tile on one of your belts"
+	site_name = "an open land tile"
 
 
 ## What the next FOB (or Supply Depot) costs a colony that has built
@@ -63,16 +62,11 @@ func get_cost_text() -> String:
 
 
 func get_invalid_reason(map: HexMap, h: Vector2i) -> String:
-	var reason := get_site_reason(map, h)
-	if reason != "":
-		return reason
-	if map.get_tile(h).structure != Structure.Type.CONVEYOR:
-		return "needs a conveyor belt first"
-	return ""
+	return get_site_reason(map, h)
 
 
-## Why an FOB could never go at `h`, ignoring whether it has its foundation
-## and belt yet.
+## Why an FOB can't go at `h`: it needs open, passable land (or one of the
+## belts there).
 func get_site_reason(map: HexMap, h: Vector2i) -> String:
 	var tile := map.get_tile(h)
 	if tile == null or not tile.is_passable():
@@ -101,18 +95,13 @@ func apply(map: HexMap, h: Vector2i, owner_faction: int) -> void:
 		add_guards(player, h)
 
 
-## Puts FREE_GUARDS new Guards inside `player`'s new FOB at `h`, on QRF
-## duty there with no time limit (like the hub's - see GuardUnit).
+## Puts FREE_GUARDS new Guards inside `player`'s new FOB or Supply Depot at
+## `h`: on QRF duty with no time limit in an FOB (like the hub's - see
+## GuardUnit), in a depot's Guard Room (see Fobs.add_guard()).
 static func add_guards(player: Player, h: Vector2i) -> void:
 	for i in FREE_GUARDS:
-		var guard := GuardUnit.new()
-		player.add_unit(guard)
-		guard.base = h
-		guard.hex = h
-		guard.global_position = player.map.hex_to_world(h)
-		player.assign_mission(guard, QrfMission.new())
-		guard.refresh_visibility()
-	player.unit_event.emit("%d Guards moved into the new FOB at (%d, %d)" % [FREE_GUARDS, h.x, h.y])
+		player.fobs.add_guard(h)
+	player.unit_event.emit("%d Guards moved into the new %s" % [FREE_GUARDS, player.fobs.place_name(h).trim_prefix("the ")])
 
 
 ## The FOB is drawn this much bigger than a tile (see draw()).
@@ -120,13 +109,12 @@ const FOB_SCALE := 1.4
 
 
 ## An FOB: a pressurised habitat dome on a metal base, with an airlock door
-## and an antenna topped by a beacon in its owner's colour. The beacon glows
-## while it's linked to the hub and goes dark while it's cut off.
+## and an antenna topped by a beacon glowing in its owner's colour.
 func draw(canvas: CanvasItem, map: HexMap, h: Vector2i) -> void:
 	var s := map.hex_size
 	var c := Hex.to_pixel(h, s)
 	var tile := map.get_tile(h)
-	draw_shape(canvas, c, s, map.owner_color(h, tile.structure_owner), map.is_supply_connected(h, tile.structure_owner))
+	draw_shape(canvas, c, s, map.owner_color(h, tile.structure_owner), true)
 	draw_health_bar(canvas, c, s, tile.structure_health)
 
 

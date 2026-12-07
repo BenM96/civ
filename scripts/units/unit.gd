@@ -97,12 +97,16 @@ var display_name := ""
 var hex: Vector2i
 var player: Player
 ## Where this unit is based (see RebaseMission): the hex of one of its
-## colony's FOBs, or null for the hub. It sets out from there, comes back
-## there and waits there for orders (inside the FOB, off the map) - except
-## that hurt or broken it goes to the hub to heal first (see return_hex()).
+## colony's FOBs or Supply Depots, or null for the hub. It sets out from
+## there, comes back there and waits there for orders (inside, off the map)
+## - except that hurt it goes to the hub to heal first (see return_hex()).
 ## Only ground military units (and battle groups' stars) are ever based at
-## an FOB.
+## an FOB or depot - and Guards that came with one or were recruited there.
 var base: Variant = null
+## Sent from its FOB or depot to the hub to be healed or repaired (see
+## send_to_hub_to_heal()): it heads for the hub whatever its health, and
+## walks back once healed. Cleared once it's at the hub.
+var heading_to_heal := false
 var map: HexMap
 var state: State = State.IN_HUB
 var mission: Mission
@@ -331,12 +335,17 @@ func home_hex() -> Vector2i:
 ## it too (a Medic is there, see Fobs.heals()) and it isn't broken. It walks
 ## back to its FOB once healed (see UnitDuties.return_to_bases()). With
 ## nowhere to heal it, it just goes home to its base.
+##
+## A broken unit (see is_broken()) runs home to its own base, FOB or depot
+## included, rather than to the hub - unless it was sent to the hub to heal.
 func return_hex() -> Vector2i:
+	if heading_to_heal:
+		return player.hex
 	if base == null or not is_injured() or player.get_healing_room_for(self) == null:
 		return home_hex()
-	if is_broken() or not player.fobs.heals(self):
-		return player.hex
-	return base
+	if is_broken() or player.fobs.heals(self):
+		return base
+	return player.hex
 
 
 ## At home (not out on the map, nor walking back): in its hub, or inside the
@@ -345,12 +354,12 @@ func is_garrisoned() -> bool:
 	return is_in_hub() or is_inside_fob()
 
 
-## Inside the FOB it's based at (see base): waiting for orders or about to
-## set out, or on QRF standby there. Off the map like a unit in its hub -
-## not drawn, and out of reach of battles next to the FOB (though, like a
-## hub's, it fights an enemy that comes onto the FOB itself). Only units
-## based there go inside; anyone else stopping on the FOB stays outside.
-## If the FOB is destroyed or cut off from the hub, they're out on its tile
+## Inside the FOB or Supply Depot it's based at (see base): waiting for
+## orders or about to set out, in its Guard Room, or on QRF standby there.
+## Off the map like a unit in its hub - not drawn, and out of reach of
+## battles next to it (though, like a hub's, it fights an enemy that comes
+## onto it). Only units based there go inside; anyone else stopping on it
+## stays outside. If it's destroyed or captured, they're out on its tile
 ## again (and head home - see Fobs.check_bases()).
 func is_inside_fob() -> bool:
 	if map == null or base == null or hex != base:
@@ -358,8 +367,7 @@ func is_inside_fob() -> bool:
 	if state == State.RETURNING or (state == State.ON_MISSION and not mission is QrfMission):
 		return false  # Out on a mission, just passing through.
 	var tile := map.get_tile(hex)
-	return tile != null and tile.structure == Structure.Type.FOB and tile.structure_owner == player.id \
-		and player.is_supply_connected(hex)
+	return tile != null and Fobs.is_base_type(tile.structure) and tile.structure_owner == player.id
 
 
 ## At home in Mission Briefing - the player should give it something to do.
@@ -426,6 +434,7 @@ func to_dict() -> Dictionary:
 		"wait_turns_left": wait_turns_left,
 		"rejoin": rejoin_mission.to_dict() if rejoin_mission else null,
 		"stood_down": stood_down,
+		"heading_to_heal": heading_to_heal,
 		"battle_group": battle_group_id,
 		"health": health,
 		"cargo": SaveGame.resources_to_data(cargo),
@@ -453,6 +462,7 @@ func load_dict(data: Dictionary) -> void:
 		rejoin_mission.unit = self
 		rejoin_mission.load_dict(r_data)
 	stood_down = data["stood_down"]
+	heading_to_heal = data["heading_to_heal"]
 	battle_group_id = int(data["battle_group"])
 	health = int(data["health"])
 	cargo = SaveGame.resources_from_data(data["cargo"])
@@ -623,7 +633,9 @@ func start_turn() -> void:
 	movement_left = get_max_movement()
 	engaged = false
 	moved_this_turn = false
-	if state == State.DEPLOYING:
+	if state == State.DEPLOYING and _held_in_by_siege():
+		pass  # Waits inside until the enemies outside are gone.
+	elif state == State.DEPLOYING:
 		_set_state(State.ON_MISSION)
 		mission.begin()
 	elif state == State.ON_MISSION:
@@ -633,6 +645,13 @@ func start_turn() -> void:
 		fly_to(player.hex)  # Normally home already (see return_from_air()).
 	elif state == State.RETURNING and (not has_destination() or _path.back() != return_hex()):
 		set_destination(return_hex())  # Home may have changed (healed, base lost); if cut off, try again next turn.
+
+
+## Ordered out from inside its FOB or depot while enemies wait outside to
+## storm it: it stays in (see Fobs.is_locked_in()). QRF units stay too (see
+## QrfMission.react()).
+func _held_in_by_siege() -> bool:
+	return base != null and hex == base and not mission is QrfMission and player.fobs.is_besieged(base)
 
 
 ## "Work" step, after movement and combat: a unit that spent the whole turn
@@ -685,12 +704,38 @@ func _begin_return() -> void:
 
 ## Leaves the place it's waiting in and walks home (see return_hex()) - e.g.
 ## its FOB was lost under it. Does nothing unless it's at home with no
-## mission somewhere other than home.
+## mission somewhere other than home, or while it's locked in by enemies
+## about to storm its FOB or depot (see Fobs.is_locked_in()).
 func leave_for_home() -> void:
-	if state != State.IN_HUB or hex == return_hex():
+	if state != State.IN_HUB or hex == return_hex() or player.fobs.is_locked_in(self):
 		return
 	_set_state(State.RETURNING)
 	set_destination(return_hex())
+
+
+## Why this unit can't be sent from its FOB or depot to the hub to be healed
+## or repaired now (see send_to_hub_to_heal()), or "".
+func get_heal_trip_refusal() -> String:
+	if not is_inside_fob():
+		return "%s isn't inside its FOB or depot" % display_name
+	if not is_injured():
+		return "%s isn't hurt" % display_name
+	if player.get_healing_room_for(self) == null:
+		return "the hub has nowhere to heal %s" % display_name
+	if player.fobs.is_locked_in(self):
+		return "enemy Infantry are about to storm it - nobody can leave"
+	if mission and not can_cancel_mission():
+		return "%s can't be called off its mission right now" % display_name
+	return ""
+
+
+## Sends this hurt unit from its FOB or depot to the hub to be healed (or,
+## armour, repaired); once it's healed it walks back (see
+## UnitDuties.return_to_bases()). Use Player.send_to_hub_to_heal().
+func send_to_hub_to_heal() -> void:
+	heading_to_heal = true
+	_set_state(State.RETURNING)
+	set_destination(player.hex)
 
 
 ## Jumps straight to `target` (a flying unit; see AirUnit), whatever lies
@@ -725,6 +770,8 @@ func return_from_air() -> void:
 
 func _arrive_home() -> void:
 	_path.clear()
+	if hex == player.hex:
+		heading_to_heal = false
 	_set_state(State.IN_HUB)
 	returned_to_hub.emit(self)
 

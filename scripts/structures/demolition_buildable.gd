@@ -74,12 +74,12 @@ func get_invalid_reason(map: HexMap, h: Vector2i) -> String:
 	return ""
 
 
-## Hubs and FOBs (which other colonies' units can't walk onto) are worked on
-## from next door, and so are bridges.
+## Hubs, FOBs and Supply Depots (which other colonies' units can't walk
+## onto) are worked on from next door, and so are bridges.
 func works_from_adjacent(map: HexMap, h: Vector2i) -> bool:
 	var tile := map.get_tile(h)
 	return map.get_player_at(h) != null or (tile != null and (tile.terrain == Terrain.Type.BRIDGE \
-		or tile.structure == Structure.Type.FOB))
+		or Fobs.is_base_type(tile.structure)))
 
 
 func apply(map: HexMap, h: Vector2i, owner_faction: int) -> void:

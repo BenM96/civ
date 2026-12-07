@@ -223,7 +223,7 @@ func _pick_fob() -> Variant:
 	if ai.player.get_buildable_refusal(ai.player.get_buildable(FobBuildable.ID)) != "":
 		return null
 	for u in ai.player.units:
-		if u.mission is LineBuildMission and u.mission.get_kind() == "build:" + FobBuildable.ID \
+		if u.mission is BuildMission and u.mission.get_kind() == "build:" + FobBuildable.ID \
 				and not _is_done(u.mission.target, FobBuildable.ID):
 			return u.mission.target
 	return ai.sites.pick_fob_site()
@@ -236,7 +236,7 @@ func _pick_fob() -> Variant:
 func _cut_off_structures() -> Dictionary:
 	var repairs: Array[Vector2i] = []
 	var captured: Array[Vector2i] = []
-	var kinds := [Structure.Type.EXTRACTOR, Structure.Type.COMMAND_POINT, Structure.Type.SUPPLY_DEPOT, Structure.Type.FOB]
+	var kinds := [Structure.Type.EXTRACTOR, Structure.Type.COMMAND_POINT, Structure.Type.SUPPLY_DEPOT]  # FOBs need no belts.
 	for h in ai.map.tiles:
 		var tile: HexTile = ai.map.tiles[h]
 		if tile.structure_owner != ai.player.id or not tile.structure in kinds or ai.player.is_supply_connected(h):
@@ -340,6 +340,9 @@ func aim_extractor() -> void:
 		return
 	var target: Vector2i = project
 	var order_kind := "build:" + project_kind
+	if project_kind == FobBuildable.ID:
+		_aim_fob(target)
+		return
 	var plan: LineBuildMission = MissionRegistry.create(ai.player, order_kind, target)
 	var idle: Array[Unit] = []
 	for u in ai.player.get_units_needing_orders():
@@ -371,6 +374,21 @@ func aim_extractor() -> void:
 		for type in next_jobs[0].cost:
 			ai.budget.needed_first[type] = true
 	ai.budget.save_for(left)
+
+
+## An FOB needs no line: one idle Builder goes and builds it, once we can
+## pay; until then we save up for it.
+func _aim_fob(target: Vector2i) -> void:
+	for u in ai.player.units:
+		if u.mission is BuildMission and u.mission.get_kind() == "build:" + FobBuildable.ID and u.mission.target == target:
+			return
+	var cost := ai.player.get_buildable(FobBuildable.ID).get_cost_at(ai.player, target)
+	for u in ai.player.get_units_needing_orders():
+		if u.can_take("build") and Cost.fits(cost, ai.budget.left):
+			if ai._order(Orders.mission(u, "build:" + FobBuildable.ID, target)):
+				ai.budget.spend(u.materials)
+				return
+	ai.budget.save_for(cost)
 
 
 ## Deposits passing `wanted` (type, build distance) that we could put an

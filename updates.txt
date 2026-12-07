@@ -1,16 +1,9 @@
 Below are things I want to change. Read all of the items and lets make a plan to implement
 
-fobs get 3 free gurards in them when built
+Lets improve the AI.
 
-Allow players to capture fobs, the fobs must be empty for the cpature to work. if they are not empty start a battle with all units inside it. Lets have a specal battle animation for this.
+To test differn't ais we need to have multiple version in the same game. make some changes to allow this.
 
-For caturing a fob, have only attacking infantry to enter the fob and join the fight.
+Then make some updates to differn't ais and have them play against each other
 
-Lets add an effect called 'unbreakable' to the defending units in the fob. This effect stops them from breaking, they stand their ground until the die.
-
-new animations:
-When destroying a fob, hub or depot play an animation of the infantry units running up to the structure, laying dinomite, running away and then the dinomite explodings. Draw the other units standing by. IF multiple units do the destry action on the same turn on the same structure draw them all in the same animation
-
-When capturing a fob or depot have the infatry units enter the structure and have a fight within it as described above
-
-Have an animation for the bomber attacking these strutures, have it slowly fly over and drop bombs. If multiple do it in the same turn draw them all together
+For each game have a 1500 turn game. play 5 games of each itteration to make sure an ai didn't get a really good or bad start

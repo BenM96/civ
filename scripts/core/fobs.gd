@@ -1,7 +1,8 @@
 class_name Fobs
 extends RefCounted
-## A colony's FOBs (forward operating bases - see FobBuildable), held by its
-## Player as Player.fobs: which ones it can base QRF units at, their health
+## A colony's FOBs (forward operating bases - see FobBuildable) and Supply
+## Depots, held by its Player as Player.fobs: the places besides the hub
+## units can be based at (both kinds - "bases" here), their health
 ## (kept on each FOB's tile - HexTile.structure_health), damage and repair
 ## (Supply Depots' too, which have health the same way),
 ## and healing hurt infantry inside them (Builders on Medic duty there - see
@@ -19,13 +20,38 @@ func _init(p_player: Player) -> void:
 
 # --- Bases ---------------------------------------------------------------------
 
-## Our FOBs linked to the hub by belts - the places units can be based
-## besides the hub (see Unit.base, RebaseMission), nearest the hub first.
+## Whether units can be based in a structure of this type: an FOB or a
+## Supply Depot (neither needs to be linked to the hub).
+static func is_base_type(type: Structure.Type) -> bool:
+	return type == Structure.Type.FOB or type == Structure.Type.SUPPLY_DEPOT
+
+
+## Our FOBs and Supply Depots - the places units can be based besides the
+## hub (see Unit.base, RebaseMission), nearest the hub first.
 func get_bases() -> Array[Vector2i]:
+	return _bases_of(func(type: Structure.Type) -> bool: return is_base_type(type))
+
+
+## Our FOBs only (no Supply Depots), nearest the hub first: the bases QRF
+## units can stand by at.
+func get_fob_bases() -> Array[Vector2i]:
+	return _bases_of(func(type: Structure.Type) -> bool: return type == Structure.Type.FOB)
+
+
+## Whether our base at `h` is a Supply Depot (whose units can only wait in
+## its Guard Room and rebase).
+func is_depot(h: Variant) -> bool:
+	if h == null:
+		return false
+	var tile := player.map.get_tile(h)
+	return tile != null and tile.structure == Structure.Type.SUPPLY_DEPOT
+
+
+func _bases_of(accepts: Callable) -> Array[Vector2i]:
 	var result: Array[Vector2i] = []
-	for h: Vector2i in player.get_network_tiles():
-		var tile := player.map.get_tile(h)
-		if tile.structure == Structure.Type.FOB and tile.structure_owner == player.id:
+	for h: Vector2i in player.map.tiles:
+		var tile: HexTile = player.map.tiles[h]
+		if tile.structure_owner == player.id and accepts.call(tile.structure):
 			result.append(h)
 	var hub := player.hex
 	result.sort_custom(func(a: Vector2i, b: Vector2i) -> bool:
@@ -59,14 +85,14 @@ func get_units_inside(h: Vector2i) -> Array[Unit]:
 	return result
 
 
-## Whether a unit can be based at `h`: the hub, or one of our FOBs linked to
-## the hub by belts.
+## Whether a unit can be based at `h`: the hub, or one of our FOBs or
+## Supply Depots.
 func is_valid_base(h: Vector2i) -> bool:
 	return h == player.hex or h in get_bases()
 
 
-## Units based at an FOB that's gone, or cut off from the hub, are based at
-## the hub again: any waiting inside come out onto its tile and head home,
+## Units based at an FOB or depot that's gone (destroyed or captured) are
+## based at the hub again: any waiting inside come out onto its tile and head home,
 ## and the rest come home to the hub when they're done. Called whenever a
 ## tile changes (see Player).
 func check_bases() -> void:
@@ -76,7 +102,7 @@ func check_bases() -> void:
 			continue
 		var lost: Vector2i = u.base
 		u.base = null
-		player.unit_event.emit("%s: the FOB at (%d, %d) is gone or cut off - based at the hub again" % [
+		player.unit_event.emit("%s: the base at (%d, %d) is gone - based at the hub again" % [
 			u.display_name, lost.x, lost.y])
 		u.leave_for_home()
 		if not u.is_animating():
@@ -130,14 +156,25 @@ func repair(h: Vector2i) -> void:
 # --- Rooms -------------------------------------------------------------------------
 # Units inside an FOB are in one of its rooms, like the hub's (and with the
 # hub rooms' ids): QRF (standing by on QRF duty), Mission Briefing (waiting
-# for orders) and the Med Bay (healing - only while a Medic is there, and
-# only units it treats). Dropping a unit on Return to Hub
-# rebases it back to the hub (RebaseMission).
+# for orders), the Guard Room (doing nothing - there to defend it if it's
+# stormed, see Assaults) and the Med Bay (healing - only while a Medic is
+# there, and only units it treats). A Supply Depot has only the Guard Room
+# and the Med Bay: its units can't be given orders, only rebased. Dropping
+# a unit on Return to Hub rebases it back to the hub (RebaseMission).
 
 ## The pseudo-room that sends a unit back to be based at the hub.
 const RETURN_TO_HUB := "return_to_hub"
-## The FOB panel's rooms, in order.
-const ROOMS := [QrfRoom.ID, MissionBriefingRoom.ID, MedBayRoom.ID, RETURN_TO_HUB]
+## Where units wait doing nothing but guard the FOB or depot.
+const GUARD_ROOM := "guard_room"
+## An FOB's rooms, in order (see get_rooms()).
+const ROOMS := [QrfRoom.ID, MissionBriefingRoom.ID, GUARD_ROOM, MedBayRoom.ID, RETURN_TO_HUB]
+## A Supply Depot's.
+const DEPOT_ROOMS := [GUARD_ROOM, MedBayRoom.ID, RETURN_TO_HUB]
+
+
+## The rooms of our base at `h`: an FOB's (ROOMS) or a depot's (DEPOT_ROOMS).
+func get_rooms(h: Vector2i) -> Array:
+	return DEPOT_ROOMS if is_depot(h) else ROOMS
 
 
 static func get_room_name(room_id: String) -> String:
@@ -148,6 +185,8 @@ static func get_room_name(room_id: String) -> String:
 			return "Mission Briefing"
 		MedBayRoom.ID:
 			return "Med Bay"
+		GUARD_ROOM:
+			return "Guard Room"
 		RETURN_TO_HUB:
 			return "Return to Hub"
 	return room_id
@@ -160,13 +199,15 @@ static func get_room_description(room_id: String) -> String:
 		MissionBriefingRoom.ID:
 			return "Units based here wait for orders here. Give them orders in the Mission Briefing panel."
 		MedBayRoom.ID:
-			return "Open while a Builder is here on Medic duty (Field Medicine): each Medic heals one injured infantry unit at a time, %d HP a turn. Healed units move on to Mission Briefing." % MedicMission.HEAL_RATE
+			return "Open while a Builder is here on Medic duty (Field Medicine): each Medic heals one injured infantry unit at a time, %d HP a turn. Healed units move on to Mission Briefing (the Guard Room at a Supply Depot)." % MedicMission.HEAL_RATE
+		GUARD_ROOM:
+			return "Units here do nothing but guard it: they don't go out on QRF, but they all fight if enemy Infantry storm it. Their only order is Rebase."
 		RETURN_TO_HUB:
 			return "Drop a unit here to rebase it to the hub: it walks home and is based there from then on."
 	return ""
 
 
-## Whether the FOB at `h`'s Med Bay is in use: a Medic is there.
+## Whether the Med Bay of our base at `h` is in use: a Medic is there.
 func is_med_bay_open(h: Vector2i) -> bool:
 	return get_heal_slots(h) > 0
 
@@ -177,26 +218,20 @@ func is_med_bay_open(h: Vector2i) -> bool:
 func get_units_in_room(h: Vector2i, room_id: String) -> Array[Unit]:
 	var result: Array[Unit] = []
 	for u in get_units(h):
-		if not u.is_inside_fob():
-			continue
-		var in_room := false
-		match room_id:
-			QrfRoom.ID:
-				in_room = u.mission is QrfMission
-			MedBayRoom.ID:
-				in_room = u.room_id == MedBayRoom.ID and not u.mission is QrfMission
-			MissionBriefingRoom.ID:
-				in_room = not u.mission is QrfMission and u.room_id != MedBayRoom.ID
-		if in_room:
+		if u.is_inside_fob() and get_room_of(u) == room_id:
 			result.append(u)
 	return result
 
 
-## The FOB room `unit` (inside its FOB) is in.
+## The room `unit` (inside its FOB or depot) is in.
 func get_room_of(unit: Unit) -> String:
 	if unit.mission is QrfMission:
 		return QrfRoom.ID
-	return MedBayRoom.ID if unit.room_id == MedBayRoom.ID else MissionBriefingRoom.ID
+	if unit.room_id == MedBayRoom.ID:
+		return MedBayRoom.ID
+	if unit.room_id == GUARD_ROOM or is_depot(unit.base):
+		return GUARD_ROOM
+	return MissionBriefingRoom.ID
 
 
 ## Why `unit` can't be moved to FOB room `room_id` ("" if it can).
@@ -205,7 +240,7 @@ func get_room_move_refusal(unit: Unit, room_id: String) -> String:
 		return "not one of our units"
 	if not unit.is_inside_fob():
 		return "%s isn't inside its FOB" % unit.display_name
-	if not room_id in ROOMS:
+	if not room_id in get_rooms(unit.hex):
 		return "no such room"
 	if get_room_of(unit) == room_id:
 		return "%s is already in the %s" % [unit.display_name, get_room_name(room_id)]
@@ -227,6 +262,8 @@ func get_room_move_refusal(unit: Unit, room_id: String) -> String:
 		RETURN_TO_HUB:
 			if not unit.can_take(RebaseMission.kind_name()):
 				return "%s can't be rebased" % unit.display_name
+			if is_besieged(unit.hex):
+				return "enemy Infantry are about to storm it - nobody can leave"
 	return ""
 
 
@@ -252,17 +289,119 @@ func move_unit_to_room(unit: Unit, room_id: String) -> String:
 			return "" if player.assign_mission(unit, RebaseMission.new(player.hex)) \
 				else "%s can't head back to the hub right now" % unit.display_name
 	unit.set_room(room_id)
-	player.unit_event.emit("%s moved to the FOB's %s" % [unit.display_name, get_room_name(room_id)])
+	player.unit_event.emit("%s moved to the %s" % [unit.display_name, get_room_name(room_id)])
 	return ""
 
 
-## Where `unit` goes when it gets back to (or is stood down at) its FOB:
-## the Med Bay if it's hurt and a Medic there treats it, else the hub's
-## ready room (Mission Briefing, or its quarters in a battle group).
+## Where `unit` goes when it gets back to (or is stood down at) its FOB or
+## depot: the Med Bay if it's hurt and a Medic there treats it, else its
+## ready room (Mission Briefing, its quarters in a battle group, or a
+## depot's Guard Room - see Player.get_ready_room()).
 func room_for_arriving(unit: Unit) -> String:
 	if unit.is_injured() and heals(unit):
 		return MedBayRoom.ID
 	return player.get_ready_room(unit)
+
+
+# --- Under siege ---------------------------------------------------------------------
+
+## Whether enemy Infantry are waiting next to our FOB or depot at `h` to
+## storm it (see CaptureMission): nobody inside may leave until they're
+## gone or it's been stormed - QRF units stay in to defend it - though
+## units can still come in.
+func is_besieged(h: Variant) -> bool:
+	return not get_besiegers(h).is_empty()
+
+
+## The enemy units waiting next to our base at `h` to storm it.
+func get_besiegers(h: Variant) -> Array[Unit]:
+	var result: Array[Unit] = []
+	if h == null:
+		return result
+	for u in player.map.get_units_in_world():
+		if u.player == player or u.state != Unit.State.ON_MISSION or not u.mission is CaptureMission:
+			continue
+		var m := u.mission as CaptureMission
+		if m.target == h and u.hex == m.get_travel_hex():
+			result.append(u)
+	return result
+
+
+## Whether `unit` is inside its FOB or depot while enemies wait to storm
+## it, so can't leave (see is_besieged()).
+func is_locked_in(unit: Unit) -> bool:
+	return unit.is_inside_fob() and is_besieged(unit.hex)
+
+
+# --- Guards ----------------------------------------------------------------------------
+
+## How many Guards the hub or each FOB and depot can have (see recruit_guard()).
+const MAX_GUARDS := 3
+
+
+## Our Guards based at `h` (the hub's hex for the hub's), alive.
+func get_guards(h: Vector2i) -> Array[Unit]:
+	var result: Array[Unit] = []
+	for u in player.units:
+		if u is GuardUnit and u.home_hex() == h and u.health > 0:
+			result.append(u)
+	return result
+
+
+## What recruiting a Guard costs: Gold only - its share of a military
+## unit's price, which goes up with every one trained (see
+## PlayerTraining.get_training_cost()).
+func get_guard_cost() -> Dictionary:
+	return {ResourceDeposit.Type.GOLD: GuardUnit.GOLD_COST + player.military_trained}
+
+
+## Why a Guard can't be recruited at `h` (the hub, or one of our FOBs or
+## depots) now, or "".
+func get_recruit_refusal(h: Vector2i) -> String:
+	if not is_valid_base(h):
+		return "not one of our bases"
+	if get_guards(h).size() >= MAX_GUARDS:
+		return "already has %d Guards" % MAX_GUARDS
+	if not player.can_afford(get_guard_cost()):
+		return "need %s" % Cost.format(get_guard_cost())
+	return ""
+
+
+## Recruits a Guard at `h` straight away: on QRF at the hub or an FOB, in
+## the Guard Room at a depot. Returns "" or why not.
+func recruit_guard(h: Vector2i) -> String:
+	var refusal := get_recruit_refusal(h)
+	if refusal != "":
+		return refusal
+	var cost := get_guard_cost()
+	player.change_resources(cost, -1)
+	player.military_trained += 1
+	var guard := add_guard(h)
+	player.unit_event.emit("Recruited %s at %s (%s)" % [guard.display_name, place_name(h), Cost.format(cost)])
+	return ""
+
+
+## Puts a new Guard in our base at `h` (or the hub): on QRF duty with no
+## time limit at the hub or an FOB, waiting in a depot's Guard Room.
+func add_guard(h: Vector2i) -> Unit:
+	var guard := GuardUnit.new()
+	player.add_unit(guard)
+	guard.base = null if h == player.hex else h
+	guard.hex = h
+	guard.global_position = player.map.hex_to_world(h)
+	if is_depot(h):
+		guard.set_room(GUARD_ROOM)
+	else:
+		player.assign_mission(guard, QrfMission.new())
+	guard.refresh_visibility()
+	return guard
+
+
+## E.g. "the hub", "the FOB at (3, 4)" or "the Supply Depot at (3, 4)".
+func place_name(h: Vector2i) -> String:
+	if h == player.hex:
+		return "the hub"
+	return "the %s at (%d, %d)" % ["Supply Depot" if is_depot(h) else "FOB", h.x, h.y]
 
 
 # --- Healing (Medics) --------------------------------------------------------------
@@ -304,7 +443,7 @@ func get_healing_queue(h: Vector2i) -> Array[Unit]:
 	var waiting: Array[Unit] = []
 	for u in get_units(h):
 		if u.is_inside_fob() and u.is_injured() and heals(u) \
-				and (u.room_id == MedBayRoom.ID or u.mission is QrfMission):
+				and (u.room_id == MedBayRoom.ID or u.mission is QrfMission or get_room_of(u) == GUARD_ROOM):
 			waiting.append(u)
 	var order: Array[int] = []
 	for unit_id: int in healing_order.get(h, []):

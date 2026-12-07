@@ -1,7 +1,9 @@
 class_name RebaseMission
 extends Mission
 ## Moves a ground military unit's base (Unit.base) to one of its colony's
-## FOBs linked to the hub by belts, or back to the hub. The unit walks
+## FOBs or Supply Depots, or back to the hub. At a depot it waits in the
+## Guard Room and can only be rebased again (battle groups can't be based
+## at one). The unit walks
 ## there and is based there once it arrives: from then on it sets out from
 ## there, comes back there and waits there for orders, inside the FOB (it
 ## still goes to the hub to heal - see Unit.return_hex()). Given to a battle
@@ -31,7 +33,7 @@ static func menu_choices(player: Player, unit: Unit) -> Array:
 	if player.fobs.get_bases().is_empty() and unit.base == null:
 		return []
 	return [["rebase", "Rebase",
-		"Move this unit's base to one of your FOBs linked to the hub, or back to the hub. It walks there, and from then on sets out from there, comes back there and waits there for orders (it still goes to the hub to heal).", true]]
+		"Move this unit's base to one of your FOBs or Supply Depots, or back to the hub. It walks there, and from then on sets out from there, comes back there and waits there for orders (at a depot it only guards it). It still goes to the hub to heal.", true]]
 
 
 static func needs_target(_player: Player, _kind: String) -> bool:
@@ -39,7 +41,7 @@ static func needs_target(_player: Player, _kind: String) -> bool:
 
 
 static func target_hint(_player: Player, _kind: String) -> String:
-	return "a new base: your hub, or one of your FOBs"
+	return "a new base: your hub, or one of your FOBs or Supply Depots"
 
 
 func get_display_name() -> String:
@@ -53,6 +55,8 @@ func get_kind() -> String:
 func _place_name() -> String:
 	if unit and target == unit.player.hex:
 		return "the hub"
+	if unit and unit.player.fobs.is_depot(target):
+		return "the Supply Depot at (%d, %d)" % [target.x, target.y]
 	return "the FOB at (%d, %d)" % [target.x, target.y]
 
 
@@ -75,7 +79,11 @@ func get_target_hex() -> Variant:
 
 func get_invalid_reason(u: Unit) -> String:
 	if not u.player.fobs.is_valid_base(target):
-		return "pick your hub or one of your FOBs linked to it by belts"
+		return "pick your hub or one of your FOBs or Supply Depots"
+	if u.player.fobs.is_depot(target) and (u is BattleGroupUnit or u.battle_group_id != 0):
+		return "battle groups can't be based at a Supply Depot"
+	if u.player.fobs.is_locked_in(u):
+		return "enemy Infantry are about to storm its base - nobody can leave"
 	if target == u.home_hex() and u.hex == target:
 		return "already based there"
 	if u.hex != target and u.map.find_path(u.hex, target, u.player.id).is_empty():

@@ -4,14 +4,19 @@ extends Unit
 ## GUARDS_AT_START of them, on QRF duty with no time limit (see
 ## Game._create_player()). They hit as hard as Infantry and are infantry
 ## (so they take hits like Infantry and heal in the Med Bay), but they eat
-## no Biomass, can only do QRF duty, and can't be trained - once one is
-## lost, it's gone. They stay out of Regroup (they're already defending)
-## and out of battle groups. Pentagon icon, like Infantry. Every FOB built
-## comes with FobBuildable.FREE_GUARDS more, on QRF duty inside it.
+## no Biomass and can only do QRF duty. They aren't trained: they're
+## recruited straight into the hub, an FOB or a Supply Depot, up to
+## Fobs.MAX_GUARDS each, for Gold only (see Fobs.recruit_guard()). They stay
+## out of Regroup (they're already defending) and out of battle groups.
+## Pentagon icon, like Infantry. Every FOB or depot built comes with
+## FobBuildable.FREE_GUARDS more (on QRF in an FOB, in a depot's Guard Room).
 
 const NAME := "Guard"
 ## How many Guards every colony starts with.
 const GUARDS_AT_START := 3
+## Gold a recruit costs, before the rise every military unit trained adds
+## (see Fobs.get_guard_cost()).
+const GOLD_COST := 1
 
 
 func _init() -> void:
