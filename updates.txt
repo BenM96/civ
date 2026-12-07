@@ -1,9 +1,3 @@
 Below are things I want to change. Read all of the items and lets make a plan to implement
 
-Lets improve the AI.
-
-To test differn't ais we need to have multiple version in the same game. make some changes to allow this.
-
-Then make some updates to differn't ais and have them play against each other
-
-For each game have a 1500 turn game. play 5 games of each itteration to make sure an ai didn't get a really good or bad start
+add a test button on the main meue that gives the player all of the techs

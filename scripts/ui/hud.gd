@@ -47,8 +47,9 @@ signal notice_shown(notice: Dictionary)
 signal heal_order_requested(unit: Unit, index: int)
 ## Recruit a Guard at the hub, or one of our FOBs or depots (see Fobs.recruit_guard()).
 signal recruit_guard_requested(h: Vector2i)
-## Send a hurt unit from its FOB or depot to the hub to heal (see Player.send_to_hub_to_heal()).
-signal heal_trip_requested(unit: Unit)
+## Send a hurt unit from its FOB or depot to the hub to heal, or a battle
+## group's hurt units there (see Player.send_to_heal_at_hub()).
+signal heal_at_hub_requested(unit: Unit)
 ## Repair 1 of the hub's health (see Player.repair_hub()).
 signal repair_hub_requested
 ## Emitted when the section panel closes.
@@ -202,12 +203,19 @@ func show_hub(player: Player) -> void:
 func show_fob(player: Player, h: Vector2i) -> void:
 	set_player(player)
 	var panel := _panels[Section.FOB] as FobPanel
+	if _section == Section.FOB and panel.fob != h:
+		section_closed.emit(Section.FOB)  # Leaving the one shown.
 	panel.fob = h
 	panel.title = "%s at (%d, %d)" % ["Supply Depot" if player.fobs.is_depot(h) else "FOB", h.x, h.y]
 	if _section == Section.FOB:
 		refresh()
 	else:
 		open_section(Section.FOB)
+
+
+## The FOB or depot the FOB panel shows (or last showed).
+func get_fob_shown() -> Vector2i:
+	return (_panels[Section.FOB] as FobPanel).fob
 
 
 func hide_hub() -> void:
@@ -454,6 +462,8 @@ func set_blockers(entries: Array, idle_note: String) -> void:
 		if entry.has("at"):
 			var h: Vector2i = entry["at"]
 			on_click = func() -> void: location_requested.emit(h)
+		elif entry.has("open"):
+			on_click = entry["open"]
 		else:
 			var section: Section = entry["section"]
 			on_click = func() -> void: open_section(section)
@@ -461,7 +471,7 @@ func set_blockers(entries: Array, idle_note: String) -> void:
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		b.custom_minimum_size.x = 290
-		b.tooltip_text = "Show me" if entry.has("at") else "Open %s" % _panels[entry["section"]].title
+		b.tooltip_text = "Show me" if entry.has("at") else ("Open its panel" if entry.has("open") else "Open %s" % _panels[entry["section"]].title)
 		if entry.get("dimmed", false):
 			b.modulate = Color(1, 1, 1, 0.45)
 			b.tooltip_text += " (you've seen this - it won't stop idle turns being skipped until something new turns up)"

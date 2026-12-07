@@ -88,6 +88,18 @@ func show_title_screen() -> void:
 		load_button.tooltip_text = "No saved game yet."
 	_panel.add_child(load_button)
 	_panel.add_child(_spacer(12))
+	# For testing: the next single player game starts with every tech
+	# researched for every colony.
+	var all_techs := UiStyle.make_button("", func() -> void:
+		setup.all_techs = not setup.all_techs
+		show_title_screen())
+	all_techs.text = "Test: all techs %s" % ("ON" if setup.all_techs else "off")
+	all_techs.custom_minimum_size = Vector2(260, 32)
+	all_techs.tooltip_text = "For testing. When on, every colony (yours and the AIs') starts the next single player game with every tech researched."
+	if setup.all_techs:
+		_highlight(all_techs)
+	_panel.add_child(all_techs)
+	_panel.add_child(_spacer(12))
 	_panel.add_child(GameMenu.volume_row("Music", GameAudio.get_music_volume(), GameAudio.set_music_volume))
 	_panel.add_child(GameMenu.volume_row("Sound effects", GameAudio.get_sfx_volume(), GameAudio.set_sfx_volume))
 

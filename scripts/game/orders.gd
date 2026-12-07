@@ -41,8 +41,9 @@ extends RefCounted
 ##   {"order": "repair_hub"}   1 health back for Player.HUB_REPAIR_COST, once a turn
 ##   {"order": "recruit_guard", "at": [x, y]}   a Guard at the hub, an FOB or a
 ##       Supply Depot (see Fobs.recruit_guard())
-##   {"order": "heal_trip", "unit": id}   a hurt unit inside an FOB or depot goes
-##       to the hub to be healed or repaired, then back (see Player.send_to_hub_to_heal())
+##   {"order": "heal_at_hub", "unit": id}   a hurt unit inside an FOB or depot goes
+##       to the hub to be healed or repaired, then back; for a battle group's
+##       star, its hurt units inside (see Player.send_to_heal_at_hub())
 ##   {"order": "debug_resources"}   TESTING ONLY - remove before release
 ##
 ## To add a new kind of action: add an order here (a helper and a case in
@@ -153,8 +154,8 @@ static func recruit_guard(at: Vector2i) -> Dictionary:
 
 
 ## Sends hurt `unit` from its FOB or depot to the hub to heal, then back.
-static func heal_trip(unit: Unit) -> Dictionary:
-	return {"order": "heal_trip", "unit": unit.id}
+static func heal_at_hub(unit: Unit) -> Dictionary:
+	return {"order": "heal_at_hub", "unit": unit.id}
 
 
 ## TESTING ONLY - remove before release (with its case in submit() and the
@@ -265,11 +266,11 @@ func _carry_out(faction: int, order: Dictionary) -> String:
 			return player.repair_hub()
 		"recruit_guard":
 			return player.fobs.recruit_guard(_to_hex(order.get("at")))
-		"heal_trip":
+		"heal_at_hub":
 			var unit := _own_unit(player, order)
 			if unit == null:
 				return "no such unit"
-			return player.send_to_hub_to_heal(unit)
+			return player.send_to_heal_at_hub(unit)
 		"train":
 			var bp := player.get_blueprint(str(order.get("unit_type", "")))
 			if bp == null:
@@ -304,8 +305,8 @@ static func get_invalid_reason(player: Player, unit: Unit, m: Mission) -> String
 	if unit.state != Unit.State.IN_HUB:
 		return "%s is already out" % unit.display_name
 	var guarding := unit.room_id == Fobs.GUARD_ROOM and unit.is_inside_fob()
-	if guarding and m.get_kind() != RebaseMission.kind_name():
-		return "%s is in the Guard Room - its only order is Rebase" % unit.display_name
+	if guarding and not m.get_kind() in [RebaseMission.kind_name(), HealAtHubMission.kind_name()]:
+		return "%s is in the Guard Room - its only orders are Rebase and Heal at hub" % unit.display_name
 	if unit.room_id != MissionBriefingRoom.ID and not guarding:
 		return "%s must be in Mission Briefing to get orders" % unit.display_name
 	if player.fobs.is_locked_in(unit) and not m is QrfMission:

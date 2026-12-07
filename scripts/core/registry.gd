@@ -49,7 +49,7 @@ static func resources() -> Array[GDScript]:
 ## unit's own mission is never offered - no unit lists it as allowed.)
 static func missions() -> Array[GDScript]:
 	return [MoveMission, GuardMission, EscortMission, SortieMission, InterceptMission, CarpetBombMission,
-		QrfMission, RegroupMission, RebaseMission, CaptureMission, HarvestMission, ResearchMission, BuildMission,
+		QrfMission, RegroupMission, RebaseMission, HealAtHubMission, CaptureMission, HarvestMission, ResearchMission, BuildMission,
 		RepairMission, MedicMission, DemolishMission, BattleGroupMission]
 
 

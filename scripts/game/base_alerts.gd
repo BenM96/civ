@@ -11,8 +11,8 @@ extends RefCounted
 ##     healed - infantry with no Medic there, or armour, which is only ever
 ##     repaired at the hub. Once per base, until none there are left hurt and
 ##     not healing; "Don't tell me again" turns these off for the game. Hurt
-##     armour gets a "Send for repair" button (to the hub and back - see
-##     Player.send_to_hub_to_heal()).
+##     a "Heal at hub" button sends them all to the hub to be healed or
+##     repaired, then back (see HealAtHubMission).
 ##
 ## Both have Acknowledge and Show me (opens the base's panel, FobPanel).
 ## Whether the hurt-unit alerts are off is saved with the tutorial tips (see
@@ -98,15 +98,23 @@ func update() -> void:
 		title = "Hurt Units Not Healing"
 		var parts: PackedStringArray = []
 		if not infantry.is_empty():
-			parts.append("%s %s hurt at %s with no Medic there to heal %s. Send a Builder there on Medic duty (Field Medicine)." % [
-				_names(infantry), "is" if infantry.size() == 1 else "are", place, "it" if infantry.size() == 1 else "them"])
+			parts.append("%s %s hurt at %s with no Medic there to heal %s. Send a Builder there on Medic duty (Field Medicine), or send %s to the hub to heal." % [
+				_names(infantry), "is" if infantry.size() == 1 else "are", place, "it" if infantry.size() == 1 else "them",
+				"it" if infantry.size() == 1 else "them"])
 		if not armour.is_empty():
-			parts.append("%s %s damaged at %s. Armour can't be repaired there - send %s to the hub to be repaired; %s back afterwards." % [
-				_names(armour), "is" if armour.size() == 1 else "are", place, "it" if armour.size() == 1 else "them",
-				"it comes" if armour.size() == 1 else "they come"])
-			buttons.append(["Send for repair", func() -> void:
-				for u: Unit in armour:
-					game.hud.heal_trip_requested.emit(u)])
+			parts.append("%s %s damaged at %s. Armour can't be repaired there - send %s to the hub to be repaired." % [
+				_names(armour), "is" if armour.size() == 1 else "are", place, "it" if armour.size() == 1 else "them"])
+		parts.append("Heal at hub sends %s to the hub; %s back here afterwards." % [
+			"it" if hurt.size() == 1 else "them", "it comes" if hurt.size() == 1 else "they come"])
+		buttons.append(["Heal at hub", func() -> void:
+			var groups_sent := {}
+			for u: Unit in hurt:
+				if u.battle_group_id != 0:
+					if not groups_sent.has(u.battle_group_id):
+						groups_sent[u.battle_group_id] = true
+						game.hud.heal_at_hub_requested.emit(game.local_player.battle_groups.get_group_of(u))
+				else:
+					game.hud.heal_at_hub_requested.emit(u)])
 		message = "\n\n".join(parts)
 		buttons.append(["Don't tell me again", func() -> void: hurt_alerts_off = true])
 	buttons.push_front(["Show me", func() -> void:

@@ -196,8 +196,10 @@ func plan_healing() -> void:
 		if u.unit_type == Unit.UnitType.CIVILIAN or not _can_heal(u):
 			continue
 		if u.is_inside_fob():
-			var room := MedBayRoom.ID if ai.player.fobs.heals(u) else Fobs.RETURN_TO_HUB
-			ai._order(Orders.move_room(u, room))
+			if ai.player.fobs.heals(u):
+				ai._order(Orders.move_room(u, MedBayRoom.ID))
+			else:
+				ai._order(Orders.heal_at_hub(u))  # And back once healed.
 		else:
 			ai._order(Orders.move_room(u, ai.player.get_healing_room_for(u).id))
 

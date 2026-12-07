@@ -356,6 +356,8 @@ static func _fire(attacker: Unit, sides: Dictionary, order: Array, side: Variant
 	targets = attacker.pick_preferred_targets(targets)
 	var target := targets[rng.randi_range(0, targets.size() - 1)]
 	var amount := attacker.get_damage_against(target)
+	if target.player != attacker.player:
+		attacker.player.damage_dealt += mini(amount, target.health)
 	target.take_damage(amount)
 	var result := "hit"
 	if target.health <= 0:

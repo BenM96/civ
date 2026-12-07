@@ -22,6 +22,8 @@ class Entry:
 	var peer_id := 0
 	## In a network game, the name of the person playing it.
 	var player_name := ""
+	## Which AI plays it, if the computer does (see AiVersions).
+	var ai_version := AiVersions.GAME_AI
 
 	func _init(p_is_ai: bool, p_colour: int, p_team: int) -> void:
 		is_ai = p_is_ai
@@ -35,6 +37,9 @@ var map_size := MapSize.DEFAULT
 var players: Array[Entry] = []
 ## Whether tutorial tips are on (see Tutorials).
 var tutorial_tips := true
+## For testing: every colony starts with every tech researched (see
+## PlayerResearch.research_all()). Set from the main menu's test button.
+var all_techs := false
 ## The seed the world is built from (see Game._new_world()); 0 = a random
 ## world. A network game picks one so every computer builds the same world.
 var world_seed := 0
@@ -159,8 +164,8 @@ func to_dict() -> Dictionary:
 	var entries := []
 	for e in players:
 		entries.append({"is_ai": e.is_ai, "colour": e.colour, "team": e.team,
-			"peer_id": e.peer_id, "name": e.player_name})
-	return {"map_size": map_size, "tutorial_tips": tutorial_tips, "world_seed": world_seed,
+			"peer_id": e.peer_id, "name": e.player_name, "ai_version": e.ai_version})
+	return {"map_size": map_size, "tutorial_tips": tutorial_tips, "all_techs": all_techs, "world_seed": world_seed,
 		"players": entries}
 
 
@@ -168,10 +173,12 @@ static func from_dict(data: Dictionary) -> GameSetup:
 	var setup := GameSetup.new()
 	setup.map_size = clampi(int(data.get("map_size", MapSize.DEFAULT)), 0, MapSize.count() - 1)
 	setup.tutorial_tips = bool(data.get("tutorial_tips", true))
+	setup.all_techs = bool(data.get("all_techs", false))
 	setup.world_seed = int(data.get("world_seed", 0))
 	for d: Dictionary in data.get("players", []):
 		var e := Entry.new(bool(d.get("is_ai", true)), int(d.get("colour", 0)), int(d.get("team", 1)))
 		e.peer_id = int(d.get("peer_id", 0))
 		e.player_name = str(d.get("name", ""))
+		e.ai_version = str(d.get("ai_version", AiVersions.GAME_AI))
 		setup.players.append(e)
 	return setup

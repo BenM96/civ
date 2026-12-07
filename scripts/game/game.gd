@@ -68,6 +68,8 @@ var tutorials: Tutorials
 var alerts: BaseAlerts
 ## Whether a new game starts with tutorial tips on (from its GameSetup).
 var _tips_on_start := true
+## Whether a new game starts with every tech researched (GameSetup.all_techs).
+var _all_techs_on_start := false
 ## Seconds between refreshes of the Next button and the blockers list.
 const BLOCKERS_REFRESH := 0.2
 var _blockers_wait := 0.0
@@ -99,6 +101,8 @@ func _ready() -> void:
 	var tech_trees := TechTrees.new(map.last_seed)
 	for player in players:
 		player.tech_trees = tech_trees
+		if _all_techs_on_start:
+			player.research.research_all()
 	net = NetSession.main
 	var network := net != null and net.in_game()
 	if network:
@@ -114,7 +118,7 @@ func _ready() -> void:
 	if not network or net.is_host():
 		for player in players:
 			if player.is_ai and not player.collapsed:
-				ais.append(AiController.new(player, map, orders))
+				ais.append(AiVersions.create(player.ai_version, player, map, orders))
 	_setup_turns(start_turn)
 	if network:
 		net_game = NetGame.new(self, net)
@@ -130,7 +134,12 @@ func _ready() -> void:
 	local_player.unit_event.connect(hud.log_event)
 	local_player.units_changed.connect(_refresh_markers)
 	hud.end_turn_requested.connect(_on_end_turn_pressed)
-	hud.section_closed.connect(func(section: Hud.Section) -> void: attention.dismiss_section(section))
+	hud.section_closed.connect(func(section: Hud.Section) -> void:
+		attention.dismiss_section(section)
+		if section == Hud.Section.FOB:
+			attention.dismiss_guards_at(hud.get_fob_shown())
+		elif section == Hud.Section.HUB:
+			attention.dismiss_guards_at(local_player.hex))
 	hud.mission_requested.connect(targeting.begin)
 	hud.cancel_mission_requested.connect(func(unit: Unit) -> void:
 		if submit(Orders.cancel_mission(unit)) == "":
@@ -196,8 +205,8 @@ func _ready() -> void:
 		if reason != "":
 			hud.log_event("Can't recruit a Guard: %s" % reason)
 		hud.refresh())
-	hud.heal_trip_requested.connect(func(unit: Unit) -> void:
-		var reason := submit(Orders.heal_trip(unit))
+	hud.heal_at_hub_requested.connect(func(unit: Unit) -> void:
+		var reason := submit(Orders.heal_at_hub(unit))
 		if reason != "":
 			hud.log_event("Can't send %s to the hub: %s" % [unit.display_name, reason])
 		hud.refresh())
@@ -327,6 +336,7 @@ func _new_world() -> void:
 	var setup := pending_setup if pending_setup != null else GameSetup.default_setup()
 	pending_setup = null
 	_tips_on_start = setup.tutorial_tips
+	_all_techs_on_start = setup.all_techs
 	if setup.world_seed != 0:
 		seed(setup.world_seed)  # The same world on every computer of a network game.
 	map.width = MapSize.width(setup.map_size)
@@ -350,6 +360,7 @@ func _create_player(faction: int, spot: Vector2i, entry: GameSetup.Entry) -> Pla
 	new_player.is_ai = entry.is_ai
 	new_player.team = entry.team
 	new_player.colour = entry.colour
+	new_player.ai_version = entry.ai_version
 	players_root.add_child(new_player)
 	new_player.place(map, spot)
 	map.remove_deposit(spot)
@@ -627,7 +638,11 @@ func _skip_blockers() -> Array:
 			text = "%d unit(s) need orders" % local_player.get_units_needing_orders().filter(
 				func(u: Unit) -> bool: return u.repeats_left == 0).size()
 		# Dismissed ones stay, greyed out: they don't stop auto-skip.
-		entries.append({"text": text, "section": Attention.SECTIONS[issue], "dimmed": not active})
+		var entry := {"text": text, "section": Attention.SECTIONS[issue], "dimmed": not active}
+		if issue == Attention.Issue.GUARDS:
+			entry["section"] = Hud.Section.HUB  # For its tooltip; it opens the base.
+			entry["open"] = _open_guards  # The same Callable each time, so the list isn't rebuilt.
+		entries.append(entry)
 	var by_hex := {}  # Hex -> [ours?, owner, unit names].
 	for contact: Dictionary in turns.get_contacts():
 		var u: Unit = contact["unit"]
@@ -655,7 +670,29 @@ func _on_end_turn_pressed() -> void:
 		turns.end_turn()
 		return
 	targeting.cancel()
-	hud.open_section(Attention.SECTIONS[issue])
+	_open_issue(issue)
+
+
+func _open_guards() -> void:
+	_open_issue(Attention.Issue.GUARDS)
+
+
+## Opens the panel for `issue`: for Guards, the first base that can recruit
+## one (its FOB panel, or the Central Hub).
+func _open_issue(issue: Attention.Issue) -> void:
+	if issue != Attention.Issue.GUARDS:
+		hud.open_section(Attention.SECTIONS[issue])
+		return
+	var h: Variant = attention.get_guard_base()
+	if h == null:
+		var all := local_player.fobs.get_bases().filter(func(b: Vector2i) -> bool:
+			return local_player.fobs.get_recruit_refusal(b) == "")
+		h = all[0] if not all.is_empty() else local_player.hex
+	if h == local_player.hex:
+		hud.open_section(Hud.Section.HUB)
+	else:
+		camera.focus_on(map.hex_to_world(h))
+		hud.show_fob(local_player, h)
 
 
 ## Enter: ends the turn without stopping at Next.
@@ -681,7 +718,7 @@ func _take_turn_back() -> bool:
 func add_ai(player: Player) -> void:
 	if player.collapsed or ais.any(func(ai: AiController) -> bool: return ai.player == player):
 		return
-	var ai := AiController.new(player, map, orders)
+	var ai := AiVersions.create(player.ai_version, player, map, orders)
 	ais.append(ai)
 	turns.ais.append(ai)
 

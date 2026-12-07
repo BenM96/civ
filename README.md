@@ -158,7 +158,11 @@ units inside - drag a unit between them like the hub's rooms:
 - **Mission Briefing** (FOB only): waiting for orders (dragging a unit here
   from QRF takes it off duty).
 - **Guard Room**: units here do nothing but guard it - they don't go out
-  on QRF, but they fight if it's stormed. Their only order is **Rebase**.
+  on QRF, but they fight if it's stormed. Their only orders are **Rebase**
+  and **Heal at hub**.
+- **Airlock**: units given a mission here (Heal at hub, Rebase, any order
+  from Mission Briefing) wait in it to set out at the end of the turn;
+  drag one out to call the mission off.
 - **Med Bay**: locked until a Builder is on **Medic** duty here; then it
   heals one injured infantry unit at a time for each Medic, like a hub
   room (the units being healed in a green box, the rest waiting in line -
@@ -168,15 +172,18 @@ units inside - drag a unit between them like the hub's rooms:
   hub to heal.
 - **Return to Hub**: drop a unit here to rebase it to the hub.
 
-Armour can't be repaired at an FOB or depot: hurt armour inside has a
-**Send for repair** button - it drives to the hub, is repaired there and
-comes back. Units based there but out on a mission, or away healing at
+Every hurt unit inside has a **Heal at hub** button (the Heal at hub
+mission): it goes to the Airlock, sets out at the end of the turn, heals
+(or, armour, is repaired) at the hub and walks back - still based there
+the whole time. Armour can only be repaired this way. A battle group's
+block has the button too when any of its units there is hurt: only its
+hurt units go. Units based there but out on a mission, or away healing at
 the hub, are listed underneath.
 
 **Alerts.** A popup tells you when units inside one of your FOBs or depots
 are hurt and not healing - infantry with no Medic there, or any armour -
-with **Acknowledge**, **Show me** (opens its panel), **Send for repair**
-(for armour) and **Don't tell me again**. It comes once per FOB or depot,
+with **Acknowledge**, **Show me** (opens its panel), **Heal at hub** and
+**Don't tell me again**. It comes once per FOB or depot,
 and again only once that's been sorted out and it happens anew.
 
 An FOB has **5 health**. Like a hub, enemy Infantry
@@ -480,6 +487,12 @@ as one, so it raises the price of the next. Lost Guards aren't replaced by
 themselves (a tip explains this the first time one dies). Guards based at
 an FOB stand by on QRF there; at a Supply Depot they wait in its Guard
 Room. They take no part in Regroup or battle groups.
+
+While a Guard can be recruited somewhere (a place under 3 Guards, and you
+can afford one), the End Turn button says **Next** and idle turns stop
+being skipped, like unit training: Next opens that FOB's or depot's panel
+(or the Central Hub), and closing it dismisses that place until it's on
+offer anew. The list down the right shows it as "Guard available at ...".
 
 Other units: Infantry cost 1 Gold + 2 Titanium,
 armour 1 Gold + 3 Titanium + 2 Sediment and air units 1 Gold + 2 Titanium +

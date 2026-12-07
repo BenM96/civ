@@ -5,12 +5,15 @@ extends CentralHubPanel
 ## rooms (see Fobs.get_rooms()) holding the units inside, as cards like the
 ## Central Hub's - an FOB's QRF, Mission Briefing, Guard Room, Med Bay
 ## (locked until a Builder is on Medic duty here - see MedicMission) and
-## Return to Hub; a depot's Guard Room, Med Bay and Return to Hub. Units in
-## the Guard Room have a Rebase button, and hurt armour a Send for repair
-## button (to the hub and back - see Player.send_to_hub_to_heal()). Drag a unit between rooms to take it off QRF, send it to
-## be healed, or rebase it to the hub (a "move_room" order, via
-## hud.room_move_requested). Units based here but out on a mission or away
-## healing at the hub are listed underneath.
+## Return to Hub; a depot's Guard Room, Med Bay and Return to Hub. Both
+## have an Airlock, where units given a mission wait to set out at the end
+## of the turn (drag one out to call it off). Units in the Guard Room have
+## a Rebase button, and every hurt unit a Heal at hub button - a battle
+## group's block too, for its hurt units here (to the hub and back - see
+## HealAtHubMission, Player.send_to_heal_at_hub()). Drag a unit between
+## rooms to take it off QRF, send it to be healed, or rebase it to the hub
+## (a "move_room" order, via hud.room_move_requested). Units based here but
+## out on a mission or away healing at the hub are listed underneath.
 ##
 ## The Med Bay heals like a hub room: a green box at the top holds the units
 ## being healed now (one per Medic), and the injured units waiting are listed next in
@@ -79,7 +82,7 @@ func fill() -> void:
 	if not away.is_empty():
 		add(UiStyle.heading("Based here, away (%d)" % away.size()))
 		for u in away:
-			var at_hub := u.is_in_hub() or (u.state == Unit.State.RETURNING and u.return_hex() == player.hex)
+			var at_hub := u.is_in_hub() or u.mission is HealAtHubMission
 			var status := ("Away: %s - back here afterwards" % ("healing at the hub" if u.is_in_hub() else "heading to the hub to heal")) \
 				if at_hub else _fob_status(u)
 			var card := _make_fob_card(u, status)
@@ -275,7 +278,7 @@ func _make_fob_card(u: Unit, status: String, room_id := "") -> PanelContainer:
 
 
 ## The buttons on the card of a unit inside: Rebase for one in the Guard
-## Room, Send for repair for hurt armour (it can't be repaired here).
+## Room, Heal at hub for a hurt one (not one already setting out).
 func _add_card_buttons(lines: VBoxContainer, u: Unit, room_id: String) -> void:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 6)
@@ -286,13 +289,8 @@ func _add_card_buttons(lines: VBoxContainer, u: Unit, room_id: String) -> void:
 			rebase.disabled = true
 			rebase.tooltip_text = "Can't: enemy Infantry are about to storm it - nobody can leave."
 		row.add_child(rebase)
-	if u.unit_type == Unit.UnitType.ARMOUR and u.is_injured():
-		var refusal := u.get_heal_trip_refusal()
-		var repair := UiStyle.make_button("Send for repair", func() -> void: hud.heal_trip_requested.emit(u))
-		repair.disabled = refusal != ""
-		repair.tooltip_text = ("Can't: %s.\n\n" % refusal if refusal != "" else "") + \
-			"Armour can't be repaired here. %s drives to the hub to be repaired, then comes back here." % u.display_name
-		row.add_child(repair)
+	if u.is_injured() and room_id != AirlockRoom.ID:
+		row.add_child(_heal_at_hub_button(u))
 	if row.get_child_count() > 0:
 		lines.add_child(row)
 	else:
@@ -329,6 +327,8 @@ func _make_fob_group_block(group: BattleGroupUnit, room_id: String, in_room: Arr
 		lines.add_child(_small_text(_fob_status(group)))
 	for u in here:
 		lines.add_child(_make_member_row(u))
+	if here.any(func(u: Unit) -> bool: return u.is_injured()):
+		lines.add_child(_heal_at_hub_button(group))
 	var away := members.size() - here.size()
 	if away > 0:
 		lines.add_child(_small_text("+%d elsewhere" % away if not here.is_empty() or star_here else "Its units are elsewhere"))
@@ -344,6 +344,20 @@ func _make_fob_group_block(group: BattleGroupUnit, room_id: String, in_room: Arr
 		card.set_drag_forwarding(Callable(), _can_drop_room.bind(room_id, null), _drop_room.bind(room_id, null))
 	card.tooltip_text = "\n".join(tip)
 	return card
+
+
+## A Heal at hub button for hurt `u` - or, for a battle group's star, for
+## the group's hurt units inside an FOB or depot: they go to the hub to be
+## healed (armour repaired), then come back.
+func _heal_at_hub_button(u: Unit) -> Button:
+	var refusal := player.get_heal_at_hub_refusal(u)
+	var b := UiStyle.make_button("Heal at hub", func() -> void: hud.heal_at_hub_requested.emit(u))
+	b.disabled = refusal != ""
+	var what := ("%s's hurt units here go" % u.display_name) if u is BattleGroupUnit else ("%s goes" % u.display_name)
+	b.tooltip_text = ("Can't: %s.\n\n" % refusal if refusal != "" else "") + \
+		"%s to the hub to be healed (armour repaired), then come%s back here. They set out at the end of the turn." % [
+			what, "" if u is BattleGroupUnit else "s"]
+	return b
 
 
 # --- Drag and drop -------------------------------------------------------------

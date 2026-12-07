@@ -132,6 +132,14 @@ var buildings_built := 0
 ## Part of the saved game.
 var fobs_built := 0
 var depots_built := 0
+## For comparing AIs (see tools/ai_tournament.gd): HP of other colonies'
+## units this colony's units have shot away, and health points it has
+## knocked off other colonies' hubs, FOBs and Supply Depots. Part of the
+## saved game.
+var damage_dealt := 0
+var structure_damage := 0
+## Which AI plays this colony, if the computer does (see AiVersions).
+var ai_version := AiVersions.GAME_AI
 
 ## One of every building type, for looking up names, costs and limits.
 var building_types: Array[Building] = Building.create_all()
@@ -797,21 +805,57 @@ func cancel_mission(unit: Unit) -> bool:
 	return true
 
 
-## Sends hurt `unit` from its FOB or depot to the hub to be healed or
-## repaired; it walks back once healed (see Unit.send_to_hub_to_heal()).
-## Returns "" or why not.
-func send_to_hub_to_heal(unit: Unit) -> String:
+## Why hurt `unit` (inside its FOB or depot) can't be sent to the hub to
+## heal now (see HealAtHubMission), or "". For a battle group's star: why
+## none of its units inside can.
+func get_heal_at_hub_refusal(unit: Unit) -> String:
 	if unit.player != self:
 		return "not one of our units"
-	var refusal := unit.get_heal_trip_refusal()
+	if unit is BattleGroupUnit:
+		var reason := "none of its units here is hurt"
+		for u in _heal_at_hub_members(unit as BattleGroupUnit):
+			reason = get_heal_at_hub_refusal(u)
+			if reason == "":
+				return ""
+		return reason
+	if not unit.can_take(HealAtHubMission.kind_name()):
+		return "%s can't go to be healed" % unit.display_name
+	if unit.mission is HealAtHubMission:
+		return "%s is already going" % unit.display_name
+	if unit.mission and not unit.can_cancel_mission():
+		return "%s can't be called off its mission right now" % unit.display_name
+	return HealAtHubMission.new().get_invalid_reason(unit)
+
+
+## Sends hurt `unit` from its FOB or depot to the hub to be healed (or
+## repaired), on a Heal at hub mission; it walks back once healed. Calls off
+## anything it hadn't set out on (QRF standby). Given a battle group's star,
+## sends every hurt unit of the group that's inside an FOB or depot (the
+## rest of the group stays). Returns "" or why not.
+func send_to_heal_at_hub(unit: Unit) -> String:
+	if unit is BattleGroupUnit:
+		var sent := 0
+		var reason := "none of its units here is hurt"
+		for u in _heal_at_hub_members(unit as BattleGroupUnit):
+			var r := send_to_heal_at_hub(u)
+			if r == "":
+				sent += 1
+			else:
+				reason = r
+		return "" if sent > 0 else reason
+	var refusal := get_heal_at_hub_refusal(unit)
 	if refusal != "":
 		return refusal
 	if unit.mission:
-		cancel_mission(unit)  # Off QRF standby: it takes it up again once back.
-	unit.send_to_hub_to_heal()
-	unit_event.emit("%s is heading to the hub to be %s" % [unit.display_name,
-		"repaired" if unit.unit_type == Unit.UnitType.ARMOUR else "healed"])
-	return ""
+		cancel_mission(unit)  # Off QRF standby.
+	unit.set_room(MissionBriefingRoom.ID)
+	return "" if assign_mission(unit, HealAtHubMission.new()) else "%s can't go to the hub right now" % unit.display_name
+
+
+## The units of `group` that are hurt and inside an FOB or depot.
+func _heal_at_hub_members(group: BattleGroupUnit) -> Array[Unit]:
+	return battle_groups.get_members(group).filter(func(u: Unit) -> bool:
+		return u.is_inside_fob() and u.is_injured())
 
 
 ## See PlayerEconomy.give_materials().
@@ -1142,6 +1186,8 @@ func is_wiped_out() -> bool:
 
 ## See Hub.damage().
 func damage_hub(attacker: Player) -> void:
+	if attacker and attacker != self and hub_health > 0:
+		attacker.structure_damage += 1
 	hub.damage(attacker)
 
 
@@ -1199,6 +1245,9 @@ func to_dict() -> Dictionary:
 		"buildings_built": buildings_built,
 		"fobs_built": fobs_built,
 		"depots_built": depots_built,
+		"damage_dealt": damage_dealt,
+		"structure_damage": structure_damage,
+		"ai_version": ai_version,
 		"regroup_active": regroup_active,
 		"inventory": SaveGame.resources_to_data(inventory),
 		"units_named": _units_ever_had.duplicate(),
@@ -1265,6 +1314,9 @@ func load_dict(data: Dictionary) -> void:
 	buildings_built = int(data["buildings_built"])
 	fobs_built = int(data["fobs_built"])
 	depots_built = int(data["depots_built"])
+	damage_dealt = int(data["damage_dealt"])
+	structure_damage = int(data["structure_damage"])
+	ai_version = str(data["ai_version"])
 	regroup_active = bool(data["regroup_active"])
 	fobs.load_dict(data)
 	hub.load_dict(data)

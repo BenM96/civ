@@ -170,6 +170,17 @@ func cancel_research(tech_id: String) -> bool:
 	return true
 
 
+## For testing (GameSetup.all_techs): every tech on this game's trees
+## researched at once, for free, in tree order.
+func research_all() -> void:
+	for tree: Array in tech_trees.trees:
+		for tech_id: String in tree:
+			if not tech_id in researched:
+				researched.append(tech_id)
+	research_queue.clear()
+	player.research_changed.emit()
+
+
 func finish_research() -> void:
 	if research_queue.is_empty():
 		return

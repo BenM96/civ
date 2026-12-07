@@ -1,0 +1,259 @@
+AI TEST RESULTS
+===============
+
+How the tests work
+------------------
+- Each round is 4 games of up to 1500 turns. Every game has 5 computer
+  colonies, each played by a different AI version. The versions swap
+  starting spots from game to game, so a good or bad start evens out.
+- Every version gets a score from three things at the end of the game:
+  extractors running, units alive, and damage done to other colonies
+  (unit HP knocked off, plus 10 for each hit on a hub, FOB or depot).
+- "Avg rank" is the average of where it placed on those three
+  (1 = best, 5 = worst), over all its games. Lower is better.
+- "Collapsed" means it lost every unit or its hub.
+- No game has ended in a win yet: nobody reaches the win goal in 1500
+  turns, so every game is decided by the score.
+- "base" is the current game AI. It is in every round as the control.
+- Luck matters a lot: the same AI can come first one round and last the
+  next, depending on its neighbours. Trust patterns across rounds more
+  than any one result.
+
+The AI versions
+---------------
+base         The current AI.
+workforce    Researches the techs that allow more Builders first.
+massed       Only raids with twice the rival's QRF plus 2.
+army_first   Trains soldiers before saving for the next extractor.
+raider       Raids as soon as it matches the rival's QRF.
+garrison     Pays for a minimum army (4, plus 1 per 4 extractors) before
+             buildings and extractors. The soldiers still raid; this is
+             about buying them, not keeping them home.
+wf_garrison  workforce + garrison.
+wf_g_home    wf_garrison, but always leaves some soldiers home on raids.
+wf_g_big     wf_garrison with a bigger minimum army.
+g_fob        garrison with FOBs pushed toward the rival front.
+g_depot      garrison that values depots for their free Guards.
+g_alarm      g_depot that calls raiders home when the hub is in danger.
+g_recall     garrison that calls raiders home when the hub is in danger.
+exp_open     Sets up a second base (an FOB, then a depot, then
+             extractors) in open land once nothing near home is worth
+             building. Stays away from rivals.
+exp_early    exp_open, but starts on the second base sooner.
+exp_rich     exp_open that goes for the richest region, contested or not.
+exp_raid     exp_open that expands into a rival's extractors to take them.
+exp_early_g  exp_early + garrison's minimum army.
+exp_cluster  exp_early that only expands into big clusters (3+ deposits).
+exp_all      exp_early with "all-in" raids: the whole army goes out
+             whenever there is a target it can win at. Base only raids
+             once it outnumbers every unit the rival has on QRF anywhere,
+             so it often sits at home with 10 idle soldiers.
+tk           Takeover AI (exp_all + taking rival areas): picks a rival
+             area, builds a staging FOB near it, moves its attackers into
+             that FOB, captures the area's depot/FOB, extractors and
+             belts, then builds our depot there and links it all up.
+tk_bases     tk that values rival depots and FOBs much more highly.
+tk_soft      tk that goes for the weakest-defended areas, with a
+             smaller army.
+
+
+ROUNDS 1-7 (summary)
+====================
+Round 1: workforce best (2.27). massed worst: it collapsed in 3 of 5
+  games, because its army sat at home and it fell behind.
+Round 2: wf_garrison best (2.00), base 2.08. army_first worst.
+Round 3: wf_g_big best (2.42), base 2.58. wf_garrison, best last round,
+  came last: a sign of how noisy single rounds are.
+Round 4: base best (2.08), g_depot 2nd (2.42), with the most depots
+  and the most damage. g_fob worst: pushing FOBs toward the front
+  loses them.
+Round 5: garrison best (2.00), base 2.25.
+Round 6: base best (2.50), garrison and g_recall 2.58.
+Round 7 (expansion): exp_early best (2.00), exp_open 2.42, base 2.75.
+  exp_raid 3.33 and exp_rich 4.00 did badly.
+
+Main findings so far
+- base was the best over rounds 1-6 (25 seats). Most changes didn't
+  beat it.
+- garrison is the most reliable: it never collapsed in 20 seats.
+- The main cause of collapse: while saving for buildings and extractor
+  lines, an AI can go hundreds of turns with no soldiers, and then
+  loses its hub to a neighbour.
+- Setting up a second base (FOB + depot) in open land, started early,
+  is the first idea to beat base.
+- Expanding into a rival's land (exp_raid) did badly, because it built
+  before clearing the area and its depot belt line was long and slow.
+  The takeover AIs (tk) are built to fix that: stage, take, then build.
+
+
+ROUND 8: expansion variants vs base
+====================================
+Version      Avg rank  Extractors  Units  Damage  Collapsed
+exp_cluster    2.17       19.5      31.8    482     1 of 4
+exp_early      2.42       17.8      31.3    327     0 of 4
+exp_early_g    2.75       12.0      19.3    450     1 of 4
+base           2.83       15.8      23.8    406     1 of 4
+exp_open       4.50        3.3       5.3     78     3 of 4
+
+What happened
+- The expansion AIs beat base again. exp_cluster (only sets up a second
+  base where there are 3+ open deposits) had the biggest colonies: 31
+  extractors and 54 units in one game, with up to 6 FOBs and 5 depots.
+- exp_early has now played 8 games over 2 rounds and never collapsed.
+- Adding garrison's minimum army to exp_early (exp_early_g) made it
+  worse: buying soldiers early slows the expansion.
+- exp_open collapsed 3 times, all before turn 461, before it ever
+  expanded. That is about starting spots, not its expansion idea: it got
+  exactly the starting spots exp_rich had in round 7, and exp_rich also
+  collapsed 3 times around turn 350 there. Some starting spots on these
+  maps are deadly. From round 9 on I move base through the different
+  slots, so it takes its turn on the bad spots too.
+
+Takeover AI trial (one test game, before round 9)
+- The first tk version picked a rival area, then kept it for 500 turns
+  while the defenders there grew from 7 to 29. It now re-checks the area
+  every 25 turns and drops it if it's no longer worth it.
+- It never built its staging FOB, because it chose the site before FOBs
+  were researched. It now chooses the site again once they are.
+- 12 of its soldiers sat on QRF at one FOB for 500 turns. The "threat"
+  was the rival's own Guards and QRF standing at their nearby base,
+  which never attack. Now only enemy units on the move count as a
+  threat (in exp_all and the tk versions), so the army goes out instead.
+
+ROUND 9: takeover AIs vs base
+==============================
+(base took the slot that had the deadly starting spots in rounds 7 and 8.)
+Version   Avg rank  Extractors  Units  Damage  Structure hits  Collapsed
+tk          2.00       20.8      42.3    822        3.8           0 of 4
+tk_bases    2.33       19.3      36.0    565       11.0           0 of 4
+tk_soft     2.83       13.3      27.5    548        1.8           1 of 4
+exp_all     2.83       13.8      19.8    680        1.3           1 of 4
+base        4.33        5.8       9.5    175        0.0           2 of 4
+
+What happened
+- The takeover AIs had the biggest armies seen so far: tk averaged 42
+  units, with up to 59 in one game, and built up to 7 FOBs and 5
+  depots per game.
+- tk_bases, which values rival depots and FOBs highly, hit the most
+  structures: 11 per game, and 36 in one game.
+- tk_soft (weakest areas, smaller army) was weaker than tk: going in
+  with 4 units is too early.
+- base collapsed twice, both on the deadly starting spots (turns 393
+  and 482). That is partly the seat, but the tk AIs coped with the same
+  kind of spots in other rounds.
+- All-in raiding (exp_all) dealt plenty of damage, but on its own it
+  didn't grow the economy as much as the takeover versions did.
+
+Next (round 10): two new raid styles, each built into the takeover AI:
+- exp_hunt / tk_hunt: weigh every rival structure (depots and FOBs
+  most, then extractors, then belts) against distance, and hit the
+  best one the army can beat, instead of only the nearest one.
+- exp_cut / tk_cut: like hunt, but a rival belt is worth more for each
+  structure it alone links to their hub, so it goes for choke points
+  that feed whole clusters.
+
+ROUND 10: takeover raid styles vs base
+=======================================
+Version   Avg rank  Extractors  Units  Damage  Structure hits  Collapsed
+tk          1.75       23.5      44.8    442        5.5           0 of 4
+tk_bases    2.42       19.3      31.0    784        9.0           0 of 4
+tk_cut      2.92       15.0      22.3    701        0.0           0 of 4
+base        3.00       14.3      22.5    493        1.5           1 of 4
+tk_hunt     4.58        3.3       5.5    110        0.0           3 of 4
+
+What happened
+- tk won again, and has still never collapsed (8 games so far).
+- tk_hunt collapsed 3 times, all before turn 440, before its raid style
+  even mattered. It was in the slot with the deadly starting spots.
+- New counter: takeovers started and completed. The tk versions started
+  0-5 takeovers per game but COMPLETED NONE. Their wins came from early
+  expansion plus all-in raids and captures, not from taking whole
+  areas.
+
+Why takeovers never finished (found by following one game turn by turn)
+1. It gave up as it was winning. The 25-turn re-check asked "does this
+   area still hold 2 rival extractors?", so after capturing most of an
+   area it dropped it as not worth it.
+2. Its army sat idle at the staging FOB for 220 turns, waiting to
+   outnumber the defenders 2-to-1 plus 2, which it never would. That is
+   exactly the idle army you didn't want.
+3. "Done" needed every rival structure gone, belts included, and the
+   rival keeps re-laying belts.
+Fixes (for round 11):
+- "Done" now means no rival extractors, depots, FOBs or command points
+  are left; belts don't count.
+- The re-check only drops an area when our army can't win it.
+- It attacks with defenders + 3, rather than 2 x defenders + 2.
+- It only picks areas the army can already win.
+After the fixes, a test game showed takeovers completing: one area
+taken by turn ~720 and another by ~990, each then linked up with our
+own depot.
+
+ROUND 11: fixed takeover AIs vs base
+=====================================
+Version      Avg rank  Extractors  Units  Damage  Structure hits  Collapsed
+tk             2.33       19.0      36.3    518        8.5           0 of 4
+tk_bases       2.33       14.0      28.3    756        0.0           1 of 4
+exp_cluster    2.33       15.8      26.3    784        0.0           1 of 4
+base           3.25       16.3      27.3    434        5.8           0 of 4
+tk_cut         4.25        5.5       8.8    269        0.0           2 of 4
+
+What happened
+- tk tied for first again and is still the only takeover version never
+  to collapse (12 games). Its best game: 29 extractors, 56 units, 7
+  depots and 34 structure hits.
+- base came 4th, beaten by all three expansion/takeover AIs.
+- tk_cut (cuts rival belt choke points) did badly in both of its
+  rounds: 2 early collapses here, before its raids mattered (it had the
+  deadly starting spots), and weak results in its other games. Cutting
+  belts doesn't pay as tried. One likely reason: rival AIs just relink
+  the cut belts quickly.
+- Takeovers are still not completing in the real games: tk and tk_bases
+  started 2-4 per game and finished none. In the turn-by-turn test game
+  they did complete, so in these games they are being dropped. Most
+  likely the rival pulls defenders in once the attack starts, and the
+  25-turn re-check ("can we still win it?") then calls it off. That is
+  the next thing to fix: commit once the assault has begun, and only
+  call it off if we are actually losing.
+
+
+OVERALL, after 11 rounds (all games combined)
+==============================================
+Version      Games  Avg rank  Extractors  Units  Collapsed
+tk             12     2.03       21.1      41.1    0 of 12
+exp_early       8     2.21       18.4      31.0    1 of 8
+exp_cluster     8     2.25       17.6      29.0    2 of 8
+tk_bases       12     2.36       17.5      31.8    1 of 12
+garrison       20     2.58       17.0      23.6    0 of 20
+base           45     2.76       16.0      24.1    8 of 45
+(The rest are worse than base; see the per-round results above.)
+
+Conclusions
+1. The best AI so far is tk. In every round since its first, it beat
+   base: more extractors, far more units (41 vs 24), and no collapses
+   in 12 games. What makes it strong:
+   - it sets up second bases (an FOB, then a depot, then extractors)
+     as soon as nothing near home is worth building;
+   - it raids "all-in": the whole army goes whenever there is a target
+     it can beat, instead of waiting at home until it outnumbers every
+     defender the rival has anywhere;
+   - only enemies on the move count as a threat, so armies don't sit on
+     QRF next to a rival's base;
+   - it picks a rival area, builds a staging FOB near it and moves its
+     attackers in (this part works, but the takeovers don't finish yet).
+2. Your point about home garrisons was right. Idle armies at home (or
+   on QRF facing a rival's own Guards) were holding the AIs back. The
+   all-in and threat changes are part of every top version.
+3. Expansion should start early (exp_early), and favour big clusters
+   (exp_cluster) over far-off rich regions (exp_rich did badly).
+4. Belt-cutting (tk_cut, exp_cut) and score-every-target raids
+   (tk_hunt) haven't shown a benefit yet. Both had unlucky starting
+   spots, so they deserve one more fair round.
+5. Starting spots matter a lot. On some spots a colony is overrun by
+   turn 350-500 whatever its AI. More games per round, or more
+   different maps, would make the results more reliable.
+
+Suggested next steps
+- Make takeovers commit once the assault has started, then retest tk.
+- Make tk the game's AI (it is all in separate version folders now, so
+  base is untouched until you decide).

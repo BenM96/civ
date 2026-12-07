@@ -103,9 +103,9 @@ var player: Player
 ## Only ground military units (and battle groups' stars) are ever based at
 ## an FOB or depot - and Guards that came with one or were recruited there.
 var base: Variant = null
-## Sent from its FOB or depot to the hub to be healed or repaired (see
-## send_to_hub_to_heal()): it heads for the hub whatever its health, and
-## walks back once healed. Cleared once it's at the hub.
+## Just reached the hub on a Heal at hub mission (see HealAtHubMission):
+## the hub is home for that moment, so it goes in to be healed rather than
+## back to its FOB. Cleared once it's in.
 var heading_to_heal := false
 var map: HexMap
 var state: State = State.IN_HUB
@@ -307,6 +307,8 @@ func can_take(kind: String) -> bool:
 		return unit_type != UnitType.CIVILIAN and can_take("qrf")
 	if kind == RebaseMission.kind_name():
 		return BattleGroups.can_be_grouped(self)  # Ground military units.
+	if kind == HealAtHubMission.kind_name():
+		return unit_type != UnitType.CIVILIAN and not flies and not self is BattleGroupUnit  # Guards too.
 	return kind.get_slice(":", 0) in allowed_missions
 
 
@@ -711,31 +713,6 @@ func leave_for_home() -> void:
 		return
 	_set_state(State.RETURNING)
 	set_destination(return_hex())
-
-
-## Why this unit can't be sent from its FOB or depot to the hub to be healed
-## or repaired now (see send_to_hub_to_heal()), or "".
-func get_heal_trip_refusal() -> String:
-	if not is_inside_fob():
-		return "%s isn't inside its FOB or depot" % display_name
-	if not is_injured():
-		return "%s isn't hurt" % display_name
-	if player.get_healing_room_for(self) == null:
-		return "the hub has nowhere to heal %s" % display_name
-	if player.fobs.is_locked_in(self):
-		return "enemy Infantry are about to storm it - nobody can leave"
-	if mission and not can_cancel_mission():
-		return "%s can't be called off its mission right now" % display_name
-	return ""
-
-
-## Sends this hurt unit from its FOB or depot to the hub to be healed (or,
-## armour, repaired); once it's healed it walks back (see
-## UnitDuties.return_to_bases()). Use Player.send_to_hub_to_heal().
-func send_to_hub_to_heal() -> void:
-	heading_to_heal = true
-	_set_state(State.RETURNING)
-	set_destination(player.hex)
 
 
 ## Jumps straight to `target` (a flying unit; see AirUnit), whatever lies

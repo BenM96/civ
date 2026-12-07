@@ -133,6 +133,8 @@ func get_health(h: Vector2i) -> int:
 ## to Rubble - and any units inside an FOB come out (see check_bases()).
 ## Returns the health left.
 func damage(h: Vector2i, attacker: Player) -> int:
+	if attacker and attacker != player:
+		attacker.structure_damage += 1
 	var health := get_health(h) - 1
 	if health > 0:
 		player.map.get_tile(h).structure_health = health
@@ -156,20 +158,23 @@ func repair(h: Vector2i) -> void:
 # --- Rooms -------------------------------------------------------------------------
 # Units inside an FOB are in one of its rooms, like the hub's (and with the
 # hub rooms' ids): QRF (standing by on QRF duty), Mission Briefing (waiting
-# for orders), the Guard Room (doing nothing - there to defend it if it's
-# stormed, see Assaults) and the Med Bay (healing - only while a Medic is
-# there, and only units it treats). A Supply Depot has only the Guard Room
-# and the Med Bay: its units can't be given orders, only rebased. Dropping
-# a unit on Return to Hub rebases it back to the hub (RebaseMission).
+# for orders), the Airlock (given a mission, waiting to set out at the end
+# of the turn - drag one out to call it off), the Guard Room (doing nothing
+# - there to defend it if it's stormed, see Assaults) and the Med Bay
+# (healing - only while a Medic is there, and only units it treats). A
+# Supply Depot has only the Guard Room, the Airlock and the Med Bay: its
+# units can't be given orders, only rebased or sent to heal at the hub.
+# Dropping a unit on Return to Hub rebases it back to the hub
+# (RebaseMission).
 
 ## The pseudo-room that sends a unit back to be based at the hub.
 const RETURN_TO_HUB := "return_to_hub"
 ## Where units wait doing nothing but guard the FOB or depot.
 const GUARD_ROOM := "guard_room"
 ## An FOB's rooms, in order (see get_rooms()).
-const ROOMS := [QrfRoom.ID, MissionBriefingRoom.ID, GUARD_ROOM, MedBayRoom.ID, RETURN_TO_HUB]
+const ROOMS := [QrfRoom.ID, MissionBriefingRoom.ID, AirlockRoom.ID, GUARD_ROOM, MedBayRoom.ID, RETURN_TO_HUB]
 ## A Supply Depot's.
-const DEPOT_ROOMS := [GUARD_ROOM, MedBayRoom.ID, RETURN_TO_HUB]
+const DEPOT_ROOMS := [GUARD_ROOM, AirlockRoom.ID, MedBayRoom.ID, RETURN_TO_HUB]
 
 
 ## The rooms of our base at `h`: an FOB's (ROOMS) or a depot's (DEPOT_ROOMS).
@@ -185,6 +190,8 @@ static func get_room_name(room_id: String) -> String:
 			return "Mission Briefing"
 		MedBayRoom.ID:
 			return "Med Bay"
+		AirlockRoom.ID:
+			return "Airlock"
 		GUARD_ROOM:
 			return "Guard Room"
 		RETURN_TO_HUB:
@@ -200,8 +207,10 @@ static func get_room_description(room_id: String) -> String:
 			return "Units based here wait for orders here. Give them orders in the Mission Briefing panel."
 		MedBayRoom.ID:
 			return "Open while a Builder is here on Medic duty (Field Medicine): each Medic heals one injured infantry unit at a time, %d HP a turn. Healed units move on to Mission Briefing (the Guard Room at a Supply Depot)." % MedicMission.HEAL_RATE
+		AirlockRoom.ID:
+			return "Units with a mission wait here to set out at the end of the turn. Drag one out to call its mission off."
 		GUARD_ROOM:
-			return "Units here do nothing but guard it: they don't go out on QRF, but they all fight if enemy Infantry storm it. Their only order is Rebase."
+			return "Units here do nothing but guard it: they don't go out on QRF, but they all fight if enemy Infantry storm it. Their only orders are Rebase and Heal at hub."
 		RETURN_TO_HUB:
 			return "Drop a unit here to rebase it to the hub: it walks home and is based there from then on."
 	return ""
@@ -227,6 +236,8 @@ func get_units_in_room(h: Vector2i, room_id: String) -> Array[Unit]:
 func get_room_of(unit: Unit) -> String:
 	if unit.mission is QrfMission:
 		return QrfRoom.ID
+	if unit.state == Unit.State.DEPLOYING and unit.mission:
+		return AirlockRoom.ID  # Given a mission, setting out at the end of the turn.
 	if unit.room_id == MedBayRoom.ID:
 		return MedBayRoom.ID
 	if unit.room_id == GUARD_ROOM or is_depot(unit.base):
@@ -249,6 +260,8 @@ func get_room_move_refusal(unit: Unit, room_id: String) -> String:
 	if unit.mission and not unit.can_cancel_mission():
 		return "%s can't be called off its mission right now" % unit.display_name
 	match room_id:
+		AirlockRoom.ID:
+			return "units only go to the Airlock when given a mission"
 		QrfRoom.ID:
 			if not unit.can_take("qrf"):
 				return "%s can't do QRF duty" % unit.display_name
