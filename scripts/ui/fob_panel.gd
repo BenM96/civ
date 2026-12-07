@@ -14,6 +14,9 @@ extends CentralHubPanel
 ## being healed now (one per Medic), and the injured units waiting are listed next in
 ## healing order. Drag one onto another of them to change the order (a
 ## "heal_order" order, via hud.heal_order_requested).
+##
+## A battle group's star and units in a room share one compact block, as in
+## the hub (see _make_fob_group_block()).
 
 ## The FOB shown. Set by Hud.show_fob().
 var fob := Vector2i.ZERO
@@ -36,7 +39,7 @@ func fill() -> void:
 		return
 	add(_make_fob_health_row())
 	if player.fobs.get_health(fob) < FobBuildable.MAX_HEALTH:
-		_add_wrapped_note("Damaged: give a Builder Repair FOB (%s each) to restore 1 health." % Cost.format(FobRepairBuildable.COST))
+		_add_wrapped_note("Damaged: give a Builder Repair (%s each) to restore 1 health." % Cost.format(FobRepairBuildable.COST))
 	if player.is_supply_connected(fob):
 		_add_wrapped_note("Linked to the hub by belts: ground units can be based here (give them Rebase). Drag units between rooms.")
 	else:
@@ -133,9 +136,20 @@ func _make_fob_room(room_id: String) -> PanelContainer:
 			if not u in ordered:
 				ordered.append(u)
 		units = ordered
+	# A battle group's star and units here share one compact block (in the
+	# place of the first of them); units waiting to heal keep their own cards
+	# so the healing queue can still be reordered.
+	var queue := player.fobs.get_healing_queue(fob)
+	var groups_shown := {}
 	for u in units:
-		if not u in healing_now:
+		if u in healing_now:
+			continue
+		var group := _group_of(u)
+		if group == null or u in queue:
 			column.add_child(_make_fob_card(u, _fob_status(u), room_id))
+		elif not groups_shown.has(group.id):
+			groups_shown[group.id] = true
+			column.add_child(_make_fob_group_block(group, room_id, units))
 	if units.is_empty():
 		column.add_child(UiStyle.note("Empty"))
 	return box
@@ -247,6 +261,53 @@ func _make_fob_card(u: Unit, status: String, room_id := "") -> PanelContainer:
 		hp.modulate = Color(1, 1, 1, 0.6)
 	top.add_child(hp)
 	lines.add_child(_small_text(status))
+	return card
+
+
+## A battle group's block in FOB room `room_id` (whose units are `in_room`):
+## like the hub's (CentralHubPanel._make_group_block()) - a heading for the
+## group, then a small row for each of its units here. It drags as a whole,
+## as the star, when the star is here.
+func _make_fob_group_block(group: BattleGroupUnit, room_id: String, in_room: Array[Unit]) -> PanelContainer:
+	var card := _card(group.body_color)
+	var star_here := group in in_room
+	var members := player.battle_groups.get_members(group)
+	var queue := player.fobs.get_healing_queue(fob)
+	var here: Array[Unit] = []
+	for u in members:
+		if u in in_room and not u in queue:
+			here.append(u)
+	var lines: VBoxContainer = card.get_child(0)
+	var top := HBoxContainer.new()
+	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	lines.add_child(top)
+	var name_label := Label.new()
+	name_label.text = group.display_name
+	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	top.add_child(name_label)
+	var count := Label.new()
+	count.text = "%d unit%s" % [members.size(), "" if members.size() == 1 else "s"]
+	count.add_theme_font_size_override("font_size", 12)
+	count.modulate = Color(1, 1, 1, 0.6)
+	top.add_child(count)
+	if star_here:
+		lines.add_child(_small_text(_fob_status(group)))
+	for u in here:
+		lines.add_child(_make_member_row(u))
+	var away := members.size() - here.size()
+	if away > 0:
+		lines.add_child(_small_text("+%d elsewhere" % away if not here.is_empty() or star_here else "Its units are elsewhere"))
+	var tip := PackedStringArray([group.display_name + (": " + group.get_status_text() if star_here else "")])
+	for u in members:
+		tip.append("  %s (HP %d/%d) - %s" % [u.display_name, u.health, u.max_health, u.get_status_text()])
+	if star_here:
+		tip.append("Drag to another room to move the group.")
+		card.mouse_default_cursor_shape = Control.CURSOR_DRAG
+		card.set_drag_forwarding(_drag_unit.bind(group, card), _can_drop_room.bind(room_id, null), _drop_room.bind(room_id, null))
+	else:
+		tip.append("Its star is elsewhere - drag the star to move the group.")
+		card.set_drag_forwarding(Callable(), _can_drop_room.bind(room_id, null), _drop_room.bind(room_id, null))
+	card.tooltip_text = "\n".join(tip)
 	return card
 
 

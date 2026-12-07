@@ -69,7 +69,7 @@ func _init(p_hud: Hud, shortcuts_text: String) -> void:
 	auto_end.text = "Skip idle turns"
 	auto_end.button_pressed = true
 	auto_end.focus_mode = Control.FOCUS_NONE
-	auto_end.tooltip_text = "Move straight on to the next turn when every unit is already busy at the start of a turn.\nTurns where you give orders are never ended for you."
+	auto_end.tooltip_text = "Move straight on to the next turn when every unit is already busy at the start of a turn.\nTurns where you give orders are never ended for you.\nPress Space while turns are being skipped to stop on the current one; ending it carries on skipping."
 	auto_end.toggled.connect(func(on: bool) -> void: hud.auto_end_toggled.emit(on))
 	top_row.add_child(auto_end)
 	end_turn_button = UiStyle.make_button(Hud.END_TURN_TEXT, func() -> void: hud.end_turn_requested.emit())

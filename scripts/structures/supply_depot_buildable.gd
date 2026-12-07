@@ -9,11 +9,13 @@ extends Buildable
 ##
 ## Built like an FOB: on top of one of our conveyor belts, which it replaces
 ## (and still carries resources like one). Ordering one also lays the
-## foundations and belts from the hub to it. It shares the FOB's price (see
-## FobBuildable.cost_after()), which goes up with every FOB or depot the
-## colony has built. Other colonies' Infantry
-## can capture it (it then works for them, if linked to their hub), but
-## nothing can destroy it: demolition and bombing don't touch it.
+## foundations and belts from the hub to it. It's priced like an FOB (see
+## FobBuildable.cost_after()), going up with every depot the colony has
+## built (FOBs don't count). Other colonies' Infantry
+## can capture it (it then works for them, if linked to their hub). Like an
+## FOB it has FobBuildable.MAX_HEALTH (5, kept on its tile): enemies demolish
+## or bomb it 1 health at a time, flattening it at 0 (see Fobs.damage()), and
+## Builders repair it (RepairMission).
 
 const ID := "supply_depot"
 
@@ -26,7 +28,7 @@ func _init() -> void:
 	structure_type = Structure.Type.SUPPLY_DEPOT
 	blocks_movement = true
 	can_be_captured = true
-	can_be_demolished = false
+	max_health = FobBuildable.MAX_HEALTH
 	carries_resources = true
 	requires = ["conveyor"]
 	line_of = "conveyor"
@@ -34,11 +36,11 @@ func _init() -> void:
 
 
 func get_cost_at(player: Player, _h: Vector2i) -> Dictionary:
-	return FobBuildable.cost_after(player.forward_built) if player else cost
+	return FobBuildable.cost_after(player.depots_built) if player else cost
 
 
 func get_cost_text() -> String:
-	return FobBuildable.shared_cost_text()
+	return FobBuildable.cost_text_for("Supply Depots")
 
 
 func get_invalid_reason(map: HexMap, h: Vector2i) -> String:
@@ -74,7 +76,9 @@ func is_built_at(map: HexMap, h: Vector2i, faction: int) -> bool:
 
 func apply(map: HexMap, h: Vector2i, owner_faction: int) -> void:
 	map.set_structure(h, Structure.Type.SUPPLY_DEPOT, owner_faction)
-	FobBuildable.count_built(map, owner_faction)
+	var player: Player = map.players.get(owner_faction)
+	if player:
+		player.depots_built += 1
 
 
 ## A Supply Depot: a squat storage shed with a ridged roof in its owner's
@@ -115,3 +119,4 @@ func draw(canvas: CanvasItem, map: HexMap, h: Vector2i) -> void:
 	var lamp := c + Vector2(0.3, -0.18) * s
 	canvas.draw_circle(lamp, 0.08 * s, dark)
 	canvas.draw_circle(lamp, 0.055 * s, light)
+	FobBuildable.draw_health_bar(canvas, c, s, tile.structure_health)

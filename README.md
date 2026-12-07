@@ -104,9 +104,10 @@ rival's.
 Once you've researched **Forward Bases** (tier 2), a Builder can build an
 **FOB** - a small fort - on one of your conveyor belts (not on a deposit,
 control point or hub; ordering one lays the belt line out to it, like an
-extractor). FOBs and Supply Depots share one price: the first costs 5
-Titanium + 5 Sediment, and every FOB or depot you build adds 5 of each
-(captured depots don't count, and losing one doesn't lower the price).
+extractor). The first costs 5 Titanium + 5 Sediment, and every FOB you
+build adds 5 of each (losing one doesn't lower the price). Supply Depots
+are priced the same way but separately: building one doesn't change the
+other's price.
 While you pick where to put one, a gold outline round the tile under the
 mouse shows its QRF range (5 tiles).
 
@@ -158,7 +159,7 @@ listed underneath.
 An FOB has **5 health** and can't be captured. Like a hub, enemy Infantry
 demolish it from next to it (each demolish, 3 turns, takes 1 health) and each
 Bomber run takes 1; at 0 it's flattened to Rubble and any QRF units inside
-come out. A damaged FOB shows a health bar. Give a Builder **Repair FOB**
+come out. A damaged FOB shows a health bar. Give a Builder **Repair**
 (5 Titanium + 5 Sediment) to restore 1 health a trip; repeat it for more.
 Your own Infantry demolish your own FOB in one go. Enemy ground units can't
 stand on it (they go round); a Bomber that flies onto it fights the QRF
@@ -463,7 +464,7 @@ Each ground unit's icon shows its short name, e.g. W, I, AA. Aircraft show no la
 | Unit | Type | Label | Cost | Turns | Missions |
 |---|---|---|---|---|---|
 | Miner | Civilian | MI | Free (only 1) | 2 | Harvest |
-| Builder | Civilian | BU | 1 Gold, 1 Titanium | 2 | Build, Repair FOB, Medic |
+| Builder | Civilian | BU | 1 Gold, 1 Titanium | 2 | Build, Repair, Medic |
 | Guard | Infantry | G | Can't be trained (3 at the start, no Biomass) | - | QRF |
 | Infantry | Infantry | I | 1 Gold, 2 Titanium | 3 | Move, guard, escort, capture, demolish, QRF |
 | Assault Infantry | Infantry | AS | 1 Gold, 2 Titanium, 1 Electrum | 3 | As Infantry |
@@ -618,16 +619,16 @@ them. A bridge order goes to just the Builder you picked.
 | Harvest | Miner | Bring back 1 resource from a deposit |
 | Research | Miner (needs Labwork) | Stay in the hub (Break Room) working in the lab: +0.1 Electrum a turn, with no time limit, until you drag it out. It can't harvest meanwhile |
 | Build | Builder | Foundation, bridge, conveyor belt, extractor, command point, FOB or Supply Depot |
-| Repair FOB | Builder | Take 5 Titanium + 5 Sediment to one of your damaged FOBs and restore 1 of its 5 health (1 turn on the spot). Only offered while an FOB is damaged |
+| Repair | Builder | Take 5 Titanium + 5 Sediment to one of your damaged FOBs or Supply Depots and restore 1 of its 5 health (1 turn on the spot). Only offered while one is damaged |
 | Escort | Infantry, armour | Follow a unit from the hub wherever it goes, fighting beside it, and come home with it (not aircraft) |
 | Capture | Infantry | Take over an enemy extractor, conveyor belt, command point or Supply Depot (3 turns on the spot) |
-| Demolish | Infantry | Tear down foundations, bridges, belts, extractors or command points (3 turns on the spot), or knock 1 health off an enemy hub or FOB from next to it (see Hub health) |
+| Demolish | Infantry | Tear down foundations, bridges, belts, extractors or command points (3 turns on the spot), or knock 1 health off an enemy hub or FOB from next to it, or a Supply Depot from on it (see Hub health) |
 | QRF | Infantry, armour | Stand by at its base - the Quick Reaction Force room, or inside its FOB - and defend your extractors, belts and hub (see below) |
 | Regroup | Infantry, armour | Gather the whole ground army at home (units out finish their mission first; QRF units keep their job) and stand by like the QRF until every unit is home and healed, then the whole army goes to Mission Briefing (see The central hub's rooms) |
 | Rebase | Infantry, armour | Move the unit's base to one of your FOBs linked to the hub, or back to the hub (see FOBs) |
 | Sortie | Chopper, Fighter, Fighter Bomber | Fly straight to any tile but a hub and fight there (see below) |
 | Intercept | Chopper, Fighter, Fighter Bomber | Stand by in the Hangar and fly at enemy aircraft that come into your territory (see below) |
-| Carpet Bomb | Bomber | Fly to a tile and flatten everything man-made on it, or knock 1 health off an enemy hub or FOB, in one turn (see below) |
+| Carpet Bomb | Bomber | Fly to a tile and flatten everything man-made on it, or knock 1 health off an enemy hub, FOB or Supply Depot, in one turn (see below) |
 
 **Aircraft.** Aircraft don't walk, and every flight takes one turn. Before
 anyone on the ground moves, each aircraft on a sortie or carpet bombing
@@ -659,7 +660,9 @@ not needed stay on standby.
 **Carpet Bomb.** The Bomber's only mission. Pick something man-made or an
 enemy hub; if the Bomber comes through the battle there, it flattens
 everything man-made on the tile (leaving Rubble, or the Chasm for a bridge)
-or knocks 1 health off the hub, in the same turn. Its guns can't hurt ground
+or knocks 1 health off the hub, in the same turn. A foundation can't go on
+Rubble: a Builder laying foundations (or belts over them) clears it first,
+by itself - a free turn's work - then carries on. Its guns can't hurt ground
 units at all, and do only 2 to aircraft.
 
 **QRF (quick reaction force).** QRF units don't move with everyone else.
@@ -715,14 +718,19 @@ While you pick where to put one, rings round the tile under the mouse show
 the bands: green within 5 tiles (1 each), yellow within 10 (3 each) and
 orange within 20 (10 each; 20 beyond).
 
-- It shares the FOB's price: the first costs 5 Titanium + 5 Sediment, and
-  every FOB or depot you build adds 5 of each (10 + 10 for the second,
-  15 + 15 for the third...).
+- The first costs 5 Titanium + 5 Sediment, and every depot you build adds
+  5 of each (10 + 10 for the second, 15 + 15 for the third...). FOBs are
+  priced separately (captured depots don't count, and losing one doesn't
+  lower the price).
 - Its light is green while it's linked and red while it's cut off - then it
   doesn't lower any prices until the link is restored.
 - Enemy Infantry can **capture** it (it then works for them, if linked to
-  their hub), but nothing can destroy it: it can't be demolished or bombed.
-  Enemy units can't walk through it, but can stop on it to capture it.
+  their hub). Like an FOB it has **5 health**: each enemy demolish (from on
+  the depot, 3 turns) or Bomber run takes 1, and at 0 it's flattened to
+  Rubble. A damaged depot shows a health bar; give a Builder **Repair** to
+  restore 1 health a trip. Your own Infantry demolish your own depot in one
+  go. Enemy units can't walk through it, but can stop on it to capture or
+  demolish it.
 
 ### Movement
 
@@ -778,7 +786,7 @@ off; the menu turns them back on. Every tip is its own file in
 | H / M / G / F / T / B / R | Central Hub, Mission Briefing, Battle Groups, In the Field, Training, Buildings, Research panels |
 | E | Show or hide the event log (hidden at the start; also the log button at the right end of the bottom bar) |
 | Drag a unit card | Move a unit between the hub's rooms (Central Hub panel) |
-| Space | End turn (or Next) |
+| Space | End turn (or Next); while idle turns are being skipped, stop on this turn |
 | Enter | End turn (skips Next) |
 | F5 / F9 | Save / load (also in the Esc menu) |
 
@@ -805,6 +813,10 @@ closed it, or one that went off offer and came back).
 The **Waiting on you** list down the right of the screen, under Events,
 always shows what's stopping turns being skipped: click an entry to open
 its panel, or, for units in enemy territory, to centre the map on them.
+
+To stop on a turn that is being skipped, press **Space**: play waits on
+that turn so you can give orders, and ending it (End Turn, or Space again)
+carries on skipping.
 
 Units waiting in Mission Briefing work the same way: closing Mission
 Briefing with units still in it lets the turn end, and it only stops you

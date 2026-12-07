@@ -170,7 +170,7 @@ func update_hover_info() -> void:
 					var b: Buildable = job[0]
 					var n: int = job[1]
 					info += "\n  %d %s%s - %s" % [n, b.display_name, "" if n == 1 else "s",
-						Cost.format(job[2])]
+						Cost.format(job[2]) if not job[2].is_empty() else "free"]
 				info += "\nTotal %s, paid job by job" % label
 			else:
 				var trip_turns := unit.estimate_turns(path)
@@ -235,9 +235,10 @@ func _structure_info(tile: HexTile) -> String:
 			return text + " on a control point - linked to the hub, counts towards victory"
 		return text + " on a control point - NOT linked to the hub, doesn't count towards victory"
 	if tile.structure == Structure.Type.SUPPLY_DEPOT:
+		var health := "\nHealth %d/%d" % [tile.structure_health, FobBuildable.MAX_HEALTH]
 		if connected:
-			return text + " - linked to the hub: foundations and belts near it cost as if next to the hub"
-		return text + " - NOT linked to the hub, so it doesn't make building near it cheaper"
+			return text + " - linked to the hub: foundations and belts near it cost as if next to the hub" + health
+		return text + " - NOT linked to the hub, so it doesn't make building near it cheaper" + health
 	text += " - connected to the hub" if connected else " - not connected to the hub"
 	if tile.structure == Structure.Type.FOB and owner_player:
 		text += "\nHealth %d/%d" % [owner_player.fobs.get_health(tile.coord), FobBuildable.MAX_HEALTH]

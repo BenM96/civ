@@ -39,11 +39,16 @@ static func create(player: Player, kind: String, p_target: Vector2i) -> Mission:
 static func menu_choices(player: Player, _unit: Unit) -> Array:
 	var choices := []
 	for b in player.buildables:
+		if b.id == ClearRubbleBuildable.ID:
+			continue  # Only ever done on the way to a foundation.
 		# Line jobs pay as they go, so they're always offered; the order
 		# itself says if you can't afford to start.
+		var shown := b.requires.filter(func(r: String) -> bool: return r != ClearRubbleBuildable.ID)
 		if b.line_of == b.id:
-			var extra := "" if b.requires.is_empty() else " (and %ss where missing)" % " / ".join(
-				b.requires.map(func(r: String) -> String: return player.get_buildable(r).display_name))
+			var extra := "" if shown.is_empty() else " (and %ss where missing)" % " / ".join(
+				shown.map(func(r: String) -> String: return player.get_buildable(r).display_name))
+			if b.id == "foundation":
+				extra = " (clearing any rubble first)"
 			choices.append(["build:" + b.id, "Build %ss (%s each)" % [b.display_name, b.get_cost_text()],
 				"Pick a tile: builds a %s%s on every tile from the hub to there, paying as it goes. Stops and comes home if you run out." % [
 					b.display_name, extra], true])

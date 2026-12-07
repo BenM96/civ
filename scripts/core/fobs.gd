@@ -2,7 +2,8 @@ class_name Fobs
 extends RefCounted
 ## A colony's FOBs (forward operating bases - see FobBuildable), held by its
 ## Player as Player.fobs: which ones it can base QRF units at, their health
-## (kept on each FOB's tile - HexTile.structure_health), damage and repair,
+## (kept on each FOB's tile - HexTile.structure_health), damage and repair
+## (Supply Depots' too, which have health the same way),
 ## and healing hurt infantry inside them (Builders on Medic duty there - see
 ## MedicMission).
 
@@ -68,37 +69,42 @@ func check_bases() -> void:
 
 # --- Health ----------------------------------------------------------------------
 
-## Whether any of our FOBs is damaged (so Repair FOB has something to do).
+## Whether any of our FOBs or Supply Depots is damaged (so Repair has
+## something to do).
 func has_damaged() -> bool:
 	for h in player.map.tiles:
 		var tile: HexTile = player.map.tiles[h]
-		if tile.structure == Structure.Type.FOB and tile.structure_owner == player.id \
+		if tile.structure_owner == player.id and DemolitionBuildable.has_health(tile) \
 				and tile.structure_health < FobBuildable.MAX_HEALTH:
 			return true
 	return false
 
 
-## The health of our FOB at `h` (FobBuildable.MAX_HEALTH unless damaged).
+## The health of our FOB or Supply Depot at `h` (FobBuildable.MAX_HEALTH
+## unless damaged).
 func get_health(h: Vector2i) -> int:
 	return player.map.get_tile(h).structure_health
 
 
-## `attacker` demolished or bombed part of our FOB at `h`: 1 health off. At
-## 0 it's destroyed like anything else demolished - flattened to Rubble -
-## and any units inside come out (see check_bases()). Returns the health left.
+## `attacker` demolished or bombed part of our FOB or Supply Depot at `h`: 1
+## health off. At 0 it's destroyed like anything else demolished - flattened
+## to Rubble - and any units inside an FOB come out (see check_bases()).
+## Returns the health left.
 func damage(h: Vector2i, attacker: Player) -> int:
 	var health := get_health(h) - 1
 	if health > 0:
 		player.map.get_tile(h).structure_health = health
 		player.map.mark_dirty(h)
-		player.unit_event.emit("Our FOB at (%d, %d) was damaged by the %s: %d/%d health left" % [
-			h.x, h.y, Faction.get_display_name(attacker.id).to_lower() if attacker else "enemy", health, FobBuildable.MAX_HEALTH])
+		player.unit_event.emit("Our %s at (%d, %d) was damaged by the %s: %d/%d health left" % [
+			Structure.get_display_name(player.map.get_tile(h).structure), h.x, h.y,
+			Faction.get_display_name(attacker.id).to_lower() if attacker else "enemy", health, FobBuildable.MAX_HEALTH])
 		return health
 	DemolitionBuildable.flatten(player.map, h, attacker.id if attacker else Faction.NONE)
 	return 0
 
 
-## A Builder repaired our FOB at `h` (see RepairMission): 1 health back.
+## A Builder repaired our FOB or Supply Depot at `h` (see RepairMission): 1
+## health back.
 func repair(h: Vector2i) -> void:
 	var tile := player.map.get_tile(h)
 	tile.structure_health = mini(tile.structure_health + 1, FobBuildable.MAX_HEALTH)
@@ -255,7 +261,8 @@ func get_heal_rate() -> int:
 func get_medics(h: Vector2i) -> Array[Unit]:
 	var result: Array[Unit] = []
 	for u in player.units:
-		if u.mission is MedicMission and (u.mission as MedicMission).target == h 				and (u.mission as MedicMission).is_on_duty():
+		if u.mission is MedicMission and (u.mission as MedicMission).target == h \
+				and (u.mission as MedicMission).is_on_duty():
 			result.append(u)
 	return result
 
@@ -268,7 +275,8 @@ func get_heal_slots(h: Vector2i) -> int:
 ## Whether the FOB `unit` is based at would heal it while it's inside:
 ## infantry, while a Medic is there.
 func heals(unit: Unit) -> bool:
-	return UnitTypeInfo.of(unit.unit_type).heals_at_fobs and unit.base != null 		and get_heal_slots(unit.base) > 0
+	return UnitTypeInfo.of(unit.unit_type).heals_at_fobs and unit.base != null \
+		and get_heal_slots(unit.base) > 0
 
 
 ## The injured units inside the FOB at `h` it heals, in healing order: the

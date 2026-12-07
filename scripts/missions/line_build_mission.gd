@@ -274,6 +274,12 @@ func work() -> void:
 	layer.apply(map, h, unit.player.id)
 	_built[layer.display_name] = _built.get(layer.display_name, 0) + 1
 	_turns_worked = 0
+	# A free job (clearing rubble) needs no trip home first: carry straight on
+	# with this tile's next job if what we brought pays for it (see _job_cost()).
+	var next := plan.pending_layers(unit.player, map, h)
+	if layer.get_cost_at(unit.player, h).is_empty() and not next.is_empty() \
+			and Cost.fits(next[0].get_cost_at(unit.player, h), unit.materials):
+		return  # Works on it next turn.
 	if _has_unclaimed_jobs():
 		_go_home()
 	else:
@@ -370,10 +376,17 @@ func _cheapest_blocked_job() -> Array:
 	return best
 
 
-## What a [tile, layer] job costs.
+## What a [tile, layer] job costs - for a free one (clearing rubble), what
+## the tile's next job costs, so the Builder brings it along and carries
+## straight on (see work()).
 func _job_cost(job: Array) -> Dictionary:
 	var layer: Buildable = job[1]
-	return layer.get_cost_at(unit.player, job[0])
+	var cost := layer.get_cost_at(unit.player, job[0])
+	if cost.is_empty():
+		var pending := plan.pending_layers(unit.player, unit.map, job[0])
+		if pending.size() > 1:
+			cost = pending[1].get_cost_at(unit.player, job[0])
+	return cost
 
 
 ## Whether this Builder isn't needed: more Builders are on this order than

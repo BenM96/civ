@@ -6,17 +6,18 @@ extends Buildable
 ##
 ## Built like a command point: on top of one of our conveyor belts, which it
 ## replaces (and still carries resources like one). Ordering one also lays
-## the foundations and belts from the hub to it. FOBs and Supply Depots share
-## one price (cost_after()): BASE_COST Titanium and Sediment, plus COST_STEP of
-## each for every FOB or depot the colony has built (Player.forward_built).
+## the foundations and belts from the hub to it. FOBs and Supply Depots are
+## priced the same way, each kind on its own (cost_after()): BASE_COST
+## Titanium and Sediment, plus COST_STEP of each for every one of that kind
+## the colony has built (Player.fobs_built, Player.depots_built).
 ## It has MAX_HEALTH (5, kept on its tile): enemies demolish it
 ## (from next door) or bomb it 1 health at a time, but can't capture it;
 ## Builders repair it (RepairMission).
 
 const ID := "fob"
-## Titanium and Sediment the first FOB or Supply Depot costs.
+## Titanium and Sediment the first FOB (or Supply Depot) costs.
 const BASE_COST := 5
-## Added to each for every FOB or Supply Depot built before.
+## Added to each for every FOB (or, for a depot, every depot) built before.
 const COST_STEP := 5
 ## Health a new FOB has (see Fobs.damage()).
 const MAX_HEALTH := 5
@@ -36,31 +37,24 @@ func _init() -> void:
 	site_name = "a tile on one of your belts"
 
 
-## What the next FOB or Supply Depot costs a colony that has built `built`
-## of them already.
+## What the next FOB (or Supply Depot) costs a colony that has built
+## `built` of that kind already.
 static func cost_after(built: int) -> Dictionary:
 	var amount := BASE_COST + COST_STEP * maxi(built, 0)
 	return {ResourceDeposit.Type.TITANIUM: amount, ResourceDeposit.Type.SEDIMENT: amount}
 
 
-## The shared FOB / Supply Depot description of the price.
-static func shared_cost_text() -> String:
-	return "%s, +%d of each for every FOB or Supply Depot you've built" % [Cost.format(cost_after(0)), COST_STEP]
-
-
-## Counts a newly built FOB or Supply Depot towards the next one's price.
-static func count_built(map: HexMap, owner_faction: int) -> void:
-	var player: Player = map.players.get(owner_faction)
-	if player:
-		player.forward_built += 1
+## The price, for an FOB or (`plural` "Supply Depots") a depot.
+static func cost_text_for(plural: String) -> String:
+	return "%s, +%d of each for every one of your %s you've built" % [Cost.format(cost_after(0)), COST_STEP, plural]
 
 
 func get_cost_at(player: Player, _h: Vector2i) -> Dictionary:
-	return cost_after(player.forward_built) if player else cost
+	return cost_after(player.fobs_built) if player else cost
 
 
 func get_cost_text() -> String:
-	return shared_cost_text()
+	return cost_text_for("FOBs")
 
 
 func get_invalid_reason(map: HexMap, h: Vector2i) -> String:
@@ -96,7 +90,9 @@ func is_built_at(map: HexMap, h: Vector2i, faction: int) -> bool:
 
 func apply(map: HexMap, h: Vector2i, owner_faction: int) -> void:
 	map.set_structure(h, Structure.Type.FOB, owner_faction)
-	count_built(map, owner_faction)
+	var player: Player = map.players.get(owner_faction)
+	if player:
+		player.fobs_built += 1
 
 
 ## The FOB is drawn this much bigger than a tile (see draw()).
@@ -156,14 +152,19 @@ func draw(canvas: CanvasItem, map: HexMap, h: Vector2i) -> void:
 		canvas.draw_circle(tip, 0.09 * s, Color(colour, 0.35))
 	canvas.draw_circle(tip, 0.05 * s, colour if lit else colour.darkened(0.6))
 	canvas.draw_set_transform(Vector2.ZERO)
-	# Health bar under it once it's been damaged (like the hub's).
-	var health := tile.structure_health
-	if health < MAX_HEALTH:
-		var bar := Rect2(c + Vector2(-0.5, 0.52) * s, Vector2(1.0, 0.12) * s)
-		canvas.draw_rect(bar.grow(1.5), Color(0.05, 0.05, 0.05))
-		var share := float(health) / MAX_HEALTH
-		var fill := Color(0.35, 0.85, 0.35) if share > 0.6 else (Color(1.0, 0.75, 0.2) if share > 0.3 else Color(1.0, 0.3, 0.25))
-		canvas.draw_rect(Rect2(bar.position, Vector2(bar.size.x * share, bar.size.y)), fill)
-		for i in range(1, MAX_HEALTH):
-			var x := bar.position.x + bar.size.x * i / MAX_HEALTH
-			canvas.draw_line(Vector2(x, bar.position.y), Vector2(x, bar.end.y), Color(0, 0, 0, 0.6), 1.0)
+	draw_health_bar(canvas, c, s, tile.structure_health)
+
+
+## A health bar under the structure centred at `c` (`s`: the hex size) once
+## it's been damaged (like the hub's): an FOB's or a Supply Depot's.
+static func draw_health_bar(canvas: CanvasItem, c: Vector2, s: float, health: int) -> void:
+	if health >= MAX_HEALTH:
+		return
+	var bar := Rect2(c + Vector2(-0.5, 0.52) * s, Vector2(1.0, 0.12) * s)
+	canvas.draw_rect(bar.grow(1.5), Color(0.05, 0.05, 0.05))
+	var share := float(health) / MAX_HEALTH
+	var fill := Color(0.35, 0.85, 0.35) if share > 0.6 else (Color(1.0, 0.75, 0.2) if share > 0.3 else Color(1.0, 0.3, 0.25))
+	canvas.draw_rect(Rect2(bar.position, Vector2(bar.size.x * share, bar.size.y)), fill)
+	for i in range(1, MAX_HEALTH):
+		var x := bar.position.x + bar.size.x * i / MAX_HEALTH
+		canvas.draw_line(Vector2(x, bar.position.y), Vector2(x, bar.end.y), Color(0, 0, 0, 0.6), 1.0)

@@ -1,17 +1,16 @@
 Below are things I want to change. Read all of the items and lets make a plan to implement
 
-Lets make the battle groups look samller in the hub/room view. If a battle group and a battle group unit is in the same room can we make the units much smaller have have them as a list within the battle group.
+fobs get 3 free gurards in them when built
 
+Allow players to capture fobs, the fobs must be empty for the cpature to work. if they are not empty start a battle with all units inside it. Lets have a specal battle animation for this.
 
-Show me what it looks like before commiting.
+For caturing a fob, have only attacking infantry to enter the fob and join the fight.
 
-Any questions?s
+Lets add an effect called 'unbreakable' to the defending units in the fob. This effect stops them from breaking, they stand their ground until the die.
 
-Lets update the cost of fob and suply depots. Have them cost 5titainium and 5 sediment and increase in cost by 5 with each one that has been built. Add them together so building one increases the other
+new animations:
+When destroying a fob, hub or depot play an animation of the infantry units running up to the structure, laying dinomite, running away and then the dinomite explodings. Draw the other units standing by. IF multiple units do the destry action on the same turn on the same structure draw them all in the same animation
 
+When capturing a fob or depot have the infatry units enter the structure and have a fight within it as described above
 
-When a unit is returning to hub it doesn't have an option to cancel a reuring mission, have it still have a recall button to stop it leaving again
-
-in combat do all air units go first? I would just like air units to go to the top of their respective player lists. so if p1 has 5 choppers and p2 has 5 infatry they still take in in turns
-
-when a click on a battle group on a map don't list the indiviual units.
+Have an animation for the bomber attacking these strutures, have it slowly fly over and drop bombs. If multiple do it in the same turn draw them all together

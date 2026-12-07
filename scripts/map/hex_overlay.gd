@@ -47,7 +47,8 @@ func set_ranges(center: Vector2i, rings: Array) -> void:
 			_ranges.clear()
 			queue_redraw()
 		return
-	if center == _ranges_center and _ranges.size() == rings.size() 			and _ranges.map(func(r: Dictionary) -> String: return r["label"]) == rings.map(func(r: Array) -> String: return r[1]):
+	if center == _ranges_center and _ranges.size() == rings.size() \
+			and _ranges.map(func(r: Dictionary) -> String: return r["label"]) == rings.map(func(r: Array) -> String: return r[1]):
 		return  # Already showing these.
 	_ranges_center = center
 	_ranges.clear()

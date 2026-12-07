@@ -274,9 +274,17 @@ func _team_holds_every_control_point(team: int) -> bool:
 
 # --- Auto-skip -------------------------------------------------------------
 
-## The player did something this turn, so it's theirs to end.
+## The player did something this turn, so it's theirs to end. (Pressing
+## Space while a turn is about to be skipped does this too - see
+## is_skipping().) Skipping starts again from the next turn.
 func player_acted() -> void:
 	_skip_this_turn = false
+
+
+## Whether this turn is about to be skipped (Skip idle turns), so Space
+## stops on it instead of ending it (see Game).
+func is_skipping() -> bool:
+	return _skip_this_turn and auto_skip and not paused and not showing_battles and not _stopped
 
 
 func set_auto_skip(enabled: bool) -> void:

@@ -72,6 +72,8 @@ var _blockers_wait := 0.0
 
 ## Set once someone wins or loses; stops input.
 var _game_over := false
+## Space stopped Skip idle turns on this turn (see _pause_skipping()).
+var _skip_paused := false
 ## A starvation report (see Player.starve()) waiting for this turn's battle
 ## replays to finish before its popup shows; {} if none.
 var _pending_starvation: Dictionary = {}
@@ -359,6 +361,10 @@ func _setup_turns(start_turn: int) -> void:
 	turns.turn = start_turn
 	turns.auto_skip = auto_skip_turns
 	turns.turn_ending.connect(targeting.cancel)
+	turns.turn_ending.connect(func() -> void:
+		if _skip_paused:
+			_skip_paused = false
+			hud.set_hint(""))
 	turns.event_logged.connect(hud.log_event)
 	turns.turn_started.connect(func(turn: int) -> void:
 		hud.set_turn(turn)
@@ -668,6 +674,14 @@ func _exit_tree() -> void:
 		net.leave()  # Left the game (Main menu, Quit...).
 
 
+## Space while idle turns are being skipped: stop on this turn so the player
+## can give orders. Ending it (End Turn, or Space again) carries on skipping.
+func _pause_skipping() -> void:
+	turns.player_acted()
+	_skip_paused = true
+	hud.set_hint("Paused on this turn - give your orders, then End Turn (Space) to carry on skipping")
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	if _game_over or hud.is_popup_open():
 		return
@@ -682,7 +696,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		if key.keycode == KEY_ENTER or key.keycode == KEY_KP_ENTER:
 			_end_turn_skipping_next()
 		elif key.keycode == KEY_SPACE:
-			_on_end_turn_pressed()
+			if turns.is_skipping():
+				_pause_skipping()
+			else:
+				_on_end_turn_pressed()
 		elif key.keycode == KEY_F5:
 			save_game()
 		elif key.keycode == KEY_F9:

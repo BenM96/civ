@@ -4,6 +4,8 @@ extends Buildable
 ## road) and that conveyor belts and extractors must be built on. It costs
 ## Sediment, more the further it is from the colony's hub or nearest linked
 ## Supply Depot (see SEDIMENT_BY_DISTANCE and Player.get_build_distance()).
+## It can't go on rubble: it requires the rubble cleared first
+## (ClearRubbleBuildable), which line orders do by themselves.
 
 ## [furthest distance from the hub (or a linked Supply Depot), Sediment] bands, nearest first; anything
 ## beyond the last band costs FAR_SEDIMENT.
@@ -17,6 +19,7 @@ func _init() -> void:
 	cost = {ResourceDeposit.Type.SEDIMENT: 1}
 	build_turns = 1
 	line_of = "foundation"
+	requires = [ClearRubbleBuildable.ID]
 
 
 ## Sediment for a foundation `distance` tiles from its hub.
@@ -43,7 +46,17 @@ func get_invalid_reason(map: HexMap, h: Vector2i) -> String:
 		return "a bridge already counts as a foundation"
 	if tile.terrain == Terrain.Type.FOUNDATION:
 		return "already has a foundation"
+	if tile.terrain == Terrain.Type.RUBBLE:
+		return "the rubble has to be cleared first"
 	return ""
+
+
+## Rubble is fine for planning: it gets cleared first.
+func get_site_reason(map: HexMap, h: Vector2i) -> String:
+	var tile := map.get_tile(h)
+	if tile != null and tile.terrain == Terrain.Type.RUBBLE:
+		return ""
+	return get_invalid_reason(map, h)
 
 
 func is_built_at(map: HexMap, h: Vector2i, _faction: int) -> bool:

@@ -8,10 +8,10 @@ extends Buildable
 ##
 ## An enemy hub can be demolished too, from a tile next to it: each
 ## demolition knocks 1 off its health (see Hub.damage()), and at 0 the
-## colony is knocked out. So can an enemy FOB, the same way: it has
-## FobBuildable.MAX_HEALTH (5), and at 0 it's flattened (see Player.fobs.damage()).
-## A Supply Depot can't be demolished at all (Buildable.can_be_demolished),
-## nor anything under it - only captured.
+## colony is knocked out. So can an enemy FOB or Supply Depot, the same way:
+## each has FobBuildable.MAX_HEALTH (5), and at 0 it's flattened (see
+## Player.fobs.damage()). (An FOB is worked on from next door; a depot from
+## its own tile.)
 ## Used by DemolishMission and CarpetBombMission; Infantry do this, not
 ## Builders.
 
@@ -23,17 +23,26 @@ func _init() -> void:
 	build_turns = 3
 
 
-## A base (a hub or an FOB) still standing on `h` after `attacker_faction`
-## hit it: {"hub": true for a hub, "health": what's left, "max": its full
-## health}, or {} if there's none (it was flattened, or it isn't a base).
+## Something with health (a hub, FOB or Supply Depot) still standing on `h`
+## after `attacker_faction` hit it: {"hub": true for a hub, "name" (e.g.
+## "FOB"), "health": what's left, "max": its full health}, or {} if there's
+## none (it was flattened, or has no health).
 static func get_damaged_base(map: HexMap, h: Vector2i, attacker_faction: int) -> Dictionary:
 	var hub := map.get_player_at(h)
 	if hub:
-		return {"hub": true, "health": hub.hub_health, "max": Hub.MAX_HEALTH}
+		return {"hub": true, "name": Player.HUB_NAME, "health": hub.hub_health, "max": Hub.MAX_HEALTH}
 	var tile := map.get_tile(h)
-	if tile == null or tile.structure != Structure.Type.FOB or tile.structure_owner == attacker_faction:
+	if tile == null or not has_health(tile) or tile.structure_owner == attacker_faction:
 		return {}
-	return {"hub": false, "health": tile.structure_health, "max": FobBuildable.MAX_HEALTH}
+	return {"hub": false, "name": Structure.get_display_name(tile.structure), "health": tile.structure_health,
+		"max": FobBuildable.MAX_HEALTH}
+
+
+## Whether the structure on `tile` takes damage a bit at a time (an FOB or
+## Supply Depot - see Buildable.max_health) rather than going in one go.
+static func has_health(tile: HexTile) -> bool:
+	var buildable := Structure.get_buildable(tile.structure)
+	return buildable != null and buildable.max_health > 0
 
 
 ## Whether anything on `tile` was made by people.
@@ -79,9 +88,9 @@ func apply(map: HexMap, h: Vector2i, owner_faction: int) -> void:
 		hub.damage_hub(map.players.get(owner_faction))
 		return
 	var tile := map.get_tile(h)
-	var fob_owner: Player = map.players.get(tile.structure_owner) if tile.structure == Structure.Type.FOB else null
-	if fob_owner and fob_owner.id != owner_faction:  # Our own goes in one go.
-		fob_owner.fobs.damage(h, map.players.get(owner_faction))  # Flattens it at 0.
+	var damaged_owner: Player = map.players.get(tile.structure_owner) if has_health(tile) else null
+	if damaged_owner and damaged_owner.id != owner_faction:  # Our own goes in one go.
+		damaged_owner.fobs.damage(h, map.players.get(owner_faction))  # Flattens it at 0.
 		return
 	flatten(map, h, owner_faction)
 
