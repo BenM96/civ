@@ -18,7 +18,7 @@ extends RefCounted
 ##       (see Player.repeat_orders()).
 ##       group: true (from the HUD) - a Builder's line job becomes the job all
 ##       Builders join (see Player.start_builder_group()).
-##       kind: "move", "guard", "harvest", "capture", "demolish", "repair", "qrf", "regroup", "sortie", "intercept", "carpet_bomb",
+##       kind: "move", "patrol", "guard", "harvest", "capture", "demolish", "repair", "qrf", "regroup", "sortie", "intercept", "carpet_bomb",
 ##       "escort:<unit id>" or "build:<buildable id>" (see MissionRegistry)
 ##       Given to a Battle Group unit, it's the group's order (see
 ##       BattleGroups.give_mission()); groups may repeat any order.
@@ -194,6 +194,13 @@ func _carry_out(faction: int, order: Dictionary) -> String:
 			var reason := get_invalid_reason(player, unit, m)
 			if reason != "":
 				return reason
+			if unit.mission is GuardMission:
+				player.cancel_mission(unit)  # Off Guard for its new order.
+				if not player.assign_mission(unit, m):
+					player.fobs.put_on_guard(unit)
+					return "can't do that"
+				unit.set_repeats(_to_hex(order.get("target")), 0)
+				return ""
 			if unit is BattleGroupUnit:
 				return player.battle_groups.give_mission(unit as BattleGroupUnit, m.get_kind(),
 					_to_hex(order.get("target")), int(order.get("repeats", 1)))
@@ -208,7 +215,7 @@ func _carry_out(faction: int, order: Dictionary) -> String:
 			# Regroup given to one unit regroups the whole army.
 			if m is RegroupMission and not player.regroup_active:
 				player.start_regroup()
-			if m is QrfMission or m is ResearchMission:
+			if m is QrfMission or m is ResearchMission or m is GuardMission:
 				unit.set_repeats(_to_hex(order.get("target")), 0)  # Standing duties: no repeats.
 				return ""
 			var repeats := int(order.get("repeats", 1))
@@ -302,11 +309,12 @@ func get_player(faction: int) -> Player:
 ## mission's own get_invalid_reason() checks, plus whether this unit may do
 ## that kind of mission at all, is at home, and can be paid for.
 static func get_invalid_reason(player: Player, unit: Unit, m: Mission) -> String:
-	if unit.state != Unit.State.IN_HUB:
+	var on_guard := unit.mission is GuardMission and unit.is_inside_fob()
+	if unit.state != Unit.State.IN_HUB and not on_guard:
 		return "%s is already out" % unit.display_name
-	var guarding := unit.room_id == Fobs.GUARD_ROOM and unit.is_inside_fob()
+	var guarding := on_guard or (unit.room_id == Fobs.GUARD_ROOM and unit.is_inside_fob())
 	if guarding and not m.get_kind() in [RebaseMission.kind_name(), HealAtHubMission.kind_name()]:
-		return "%s is in the Guard Room - its only orders are Rebase and Heal at hub" % unit.display_name
+		return "%s is on Guard - its only orders are Rebase and Heal at hub (drag it out of the Guard Room for others)" % unit.display_name
 	if unit.room_id != MissionBriefingRoom.ID and not guarding:
 		return "%s must be in Mission Briefing to get orders" % unit.display_name
 	if player.fobs.is_locked_in(unit) and not m is QrfMission:

@@ -123,7 +123,7 @@ func best_depot(h: Vector2i, buildable_id: String) -> Dictionary:
 	var best := {}
 	for i in route.size() - 1:
 		var site := route[i]
-		if depot.get_site_reason(ai.map, site) != "":
+		if depot.get_site_reason(ai.map, site) != "" or ai.map.is_enemy_territory(site, player.id):
 			continue
 		var total := depot_cost + _route_cost(route, buildable_id, site)
 		if total < direct and (best.is_empty() or total < best["cost"]):
@@ -195,7 +195,7 @@ func pick_fob_site() -> Variant:
 	var best: Variant = null
 	var best_count := 0
 	for h in player.get_network_tiles():
-		if h == player.hex or fob.get_site_reason(map, h) != "":
+		if h == player.hex or fob.get_site_reason(map, h) != "" or map.is_enemy_territory(h, player.id):
 			continue
 		if not exposed.any(func(e: Vector2i) -> bool: return Hex.distance(e, h) <= QrfMission.RANGE):
 			continue

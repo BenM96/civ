@@ -107,6 +107,11 @@ var base: Variant = null
 ## the hub is home for that moment, so it goes in to be healed rather than
 ## back to its FOB. Cleared once it's in.
 var heading_to_heal := false
+## Joined a battle group while out on a mission of its own (see
+## BattleGroups.join()): it finishes it before taking part in the group -
+## its regroup doesn't wait for it, and it gets no group orders. Cleared
+## once it's home.
+var joining_group := false
 var map: HexMap
 var state: State = State.IN_HUB
 var mission: Mission
@@ -340,14 +345,23 @@ func home_hex() -> Vector2i:
 ##
 ## A broken unit (see is_broken()) runs home to its own base, FOB or depot
 ## included, rather than to the hub - unless it was sent to the hub to heal.
+## So does a hurt unit in a battle group based at an FOB (stays_at_base_hurt()).
 func return_hex() -> Vector2i:
 	if heading_to_heal:
 		return player.hex
-	if base == null or not is_injured() or player.get_healing_room_for(self) == null:
+	if base == null or not is_injured() or player.get_healing_room_for(self) == null or stays_at_base_hurt():
 		return home_hex()
 	if is_broken() or player.fobs.heals(self):
 		return base
 	return player.hex
+
+
+## A hurt unit in a battle group based at an FOB stays there, like the
+## units on Guard: healed in its Med Bay while a Medic is there, otherwise
+## waiting (send it with Heal at hub - see HealAtHubMission). It never goes
+## off to the hub to heal by itself.
+func stays_at_base_hurt() -> bool:
+	return base != null and battle_group_id != 0
 
 
 ## At home (not out on the map, nor walking back): in its hub, or inside the
@@ -366,7 +380,7 @@ func is_garrisoned() -> bool:
 func is_inside_fob() -> bool:
 	if map == null or base == null or hex != base:
 		return false
-	if state == State.RETURNING or (state == State.ON_MISSION and not mission is QrfMission):
+	if state == State.RETURNING or (state == State.ON_MISSION and not (mission is QrfMission or mission is GuardMission)):
 		return false  # Out on a mission, just passing through.
 	var tile := map.get_tile(hex)
 	return tile != null and Fobs.is_base_type(tile.structure) and tile.structure_owner == player.id
@@ -437,6 +451,7 @@ func to_dict() -> Dictionary:
 		"rejoin": rejoin_mission.to_dict() if rejoin_mission else null,
 		"stood_down": stood_down,
 		"heading_to_heal": heading_to_heal,
+		"joining_group": joining_group,
 		"battle_group": battle_group_id,
 		"health": health,
 		"cargo": SaveGame.resources_to_data(cargo),
@@ -465,6 +480,7 @@ func load_dict(data: Dictionary) -> void:
 		rejoin_mission.load_dict(r_data)
 	stood_down = data["stood_down"]
 	heading_to_heal = data["heading_to_heal"]
+	joining_group = data["joining_group"]
 	battle_group_id = int(data["battle_group"])
 	health = int(data["health"])
 	cargo = SaveGame.resources_from_data(data["cargo"])
@@ -653,7 +669,7 @@ func start_turn() -> void:
 ## storm it: it stays in (see Fobs.is_locked_in()). QRF units stay too (see
 ## QrfMission.react()).
 func _held_in_by_siege() -> bool:
-	return base != null and hex == base and not mission is QrfMission and player.fobs.is_besieged(base)
+	return base != null and hex == base and not (mission is QrfMission or mission is GuardMission) and player.fobs.is_besieged(base)
 
 
 ## "Work" step, after movement and combat: a unit that spent the whole turn
@@ -749,6 +765,7 @@ func _arrive_home() -> void:
 	_path.clear()
 	if hex == player.hex:
 		heading_to_heal = false
+	joining_group = false
 	_set_state(State.IN_HUB)
 	returned_to_hub.emit(self)
 

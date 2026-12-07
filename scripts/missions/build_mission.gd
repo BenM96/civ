@@ -171,6 +171,8 @@ func get_invalid_reason(u: Unit) -> String:
 	if u.map.get_player_at(target) != null:
 		return "not on a hub"
 	var reason := buildable.get_invalid_reason(u.map, target)
+	if reason == "":
+		reason = buildable.get_faction_reason(u.map, target, u.player.id)
 	if reason != "":
 		return reason
 	if find_work_site(u.map, u.hex, u.player.id) == null:
@@ -189,6 +191,8 @@ func begin() -> void:
 func work() -> void:
 	# Someone else may have changed the tile while we travelled.
 	var reason := buildable.get_invalid_reason(unit.map, target)
+	if reason == "":
+		reason = buildable.get_faction_reason(unit.map, target, unit.player.id)
 	if reason != "":
 		fail(reason)
 		return

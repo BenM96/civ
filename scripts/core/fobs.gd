@@ -101,6 +101,8 @@ func check_bases() -> void:
 		if u.base == null or u.base in bases:
 			continue
 		var lost: Vector2i = u.base
+		if u.mission is GuardMission:
+			player.cancel_mission(u)  # Nothing left to guard.
 		u.base = null
 		player.unit_event.emit("%s: the base at (%d, %d) is gone - based at the hub again" % [
 			u.display_name, lost.x, lost.y])
@@ -236,6 +238,8 @@ func get_units_in_room(h: Vector2i, room_id: String) -> Array[Unit]:
 func get_room_of(unit: Unit) -> String:
 	if unit.mission is QrfMission:
 		return QrfRoom.ID
+	if unit.mission is GuardMission:
+		return GUARD_ROOM
 	if unit.state == Unit.State.DEPLOYING and unit.mission:
 		return AirlockRoom.ID  # Given a mission, setting out at the end of the turn.
 	if unit.room_id == MedBayRoom.ID:
@@ -265,6 +269,9 @@ func get_room_move_refusal(unit: Unit, room_id: String) -> String:
 		QrfRoom.ID:
 			if not unit.can_take("qrf"):
 				return "%s can't do QRF duty" % unit.display_name
+		GUARD_ROOM:
+			if not unit.can_take(GuardMission.kind_name()):
+				return "%s can't go on Guard" % unit.display_name
 		MedBayRoom.ID:
 			if not is_med_bay_open(unit.hex):
 				return "no Medic here - send a Builder on Medic duty to this FOB (Field Medicine)"
@@ -301,6 +308,8 @@ func move_unit_to_room(unit: Unit, room_id: String) -> String:
 			unit.set_room(MissionBriefingRoom.ID)
 			return "" if player.assign_mission(unit, RebaseMission.new(player.hex)) \
 				else "%s can't head back to the hub right now" % unit.display_name
+		GUARD_ROOM:
+			return "" if put_on_guard(unit) else "%s can't go on Guard right now" % unit.display_name
 	unit.set_room(room_id)
 	player.unit_event.emit("%s moved to the %s" % [unit.display_name, get_room_name(room_id)])
 	return ""
@@ -403,11 +412,30 @@ func add_guard(h: Vector2i) -> Unit:
 	guard.hex = h
 	guard.global_position = player.map.hex_to_world(h)
 	if is_depot(h):
-		guard.set_room(GUARD_ROOM)
+		put_on_guard(guard)
 	else:
 		player.assign_mission(guard, QrfMission.new())
 	guard.refresh_visibility()
 	return guard
+
+
+## Puts `unit` (inside the FOB or depot it's based at, with nothing to do)
+## on Guard (see GuardMission), in the Guard Room. Returns whether it is.
+func put_on_guard(unit: Unit) -> bool:
+	if unit.mission is GuardMission:
+		return true
+	unit.set_room(GUARD_ROOM)
+	return unit.can_take(GuardMission.kind_name()) and player.assign_mission(unit, GuardMission.new())
+
+
+## Units waiting in a Guard Room with nothing to do (e.g. just arrived at a
+## depot, or taken off another duty there) go on Guard. Once a turn (see
+## UnitDuties.repeat_orders()), and when one comes home.
+func guard_idle_units() -> void:
+	for u in player.units:
+		if u.state == Unit.State.IN_HUB and u.mission == null and u.room_id == GUARD_ROOM \
+				and u.is_inside_fob() and u.battle_group_id == 0:
+			put_on_guard(u)
 
 
 ## E.g. "the hub", "the FOB at (3, 4)" or "the Supply Depot at (3, 4)".

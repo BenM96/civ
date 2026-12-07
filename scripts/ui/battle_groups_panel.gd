@@ -9,10 +9,10 @@ extends HudPanel
 ## dragging, the places it can go light up green and the rest get a red
 ## cross; the card says what dropping it would do, or why it can't.
 ##
-## Units can only be moved while they're at home (in the hub or their FOB)
-## and their group is at home with no orders; a group that's out is shown
-## locked. A unit that joins a group based elsewhere walks there and is
-## based there (see BattleGroups.join()).
+## Units can be moved at any time (see BattleGroups.join(), leave()): one
+## out on a mission finishes it first, and one that leaves a group that's
+## out carries on with its mission alone. A unit that joins a group based
+## elsewhere walks there and is based there.
 
 const COLUMNS := 3
 const BOX_WIDTH := 215.0
@@ -58,7 +58,7 @@ func get_count_text(count: int) -> String:
 
 
 func fill() -> void:
-	var intro := UiStyle.note("Drag ground units into a group; its star then gets the group's orders in Mission Briefing. Units can only change group at home, while their group has no orders.")
+	var intro := UiStyle.note("Drag ground units into a group; its star then gets the group's orders in Mission Briefing. Units can change group at any time: one out on a mission finishes it first, then goes to its group's base.")
 	intro.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	intro.custom_minimum_size.x = panel_width - 24
 	add(intro)
@@ -83,20 +83,19 @@ func fill() -> void:
 ## (taking a unit out of its group).
 func _make_pool() -> PanelContainer:
 	var box := _box(BOX_COLOR)
-	box.tooltip_text = "Ground military units at home (in the hub or an FOB) that aren't in a battle group. Drag one onto a group to put it in - it moves to the group's base if it's based elsewhere; drag a unit here from a group to take it out."
+	box.tooltip_text = "Ground military units that aren't in a battle group, at home or out. Drag one onto a group to put it in - it moves to the group's base if it's based elsewhere (once its mission is over, if it's out); drag a unit here from a group to take it out."
 	box.set_drag_forwarding(Callable(), _can_drop.bind(0), _drop.bind(0))
 	_boxes[0] = box
 	var column: VBoxContainer = box.get_child(0)
 	var units: Array[Unit] = []
 	for u in player.units:
-		if BattleGroups.can_be_grouped(u) and u.battle_group_id == 0 and u.is_garrisoned() \
-				and not player.fobs.is_depot(u.base):
+		if BattleGroups.can_be_grouped(u) and u.battle_group_id == 0:
 			units.append(u)
-	column.add_child(UiStyle.heading("Units at home" + ("  (%d)" % units.size() if not units.is_empty() else "")))
+	column.add_child(UiStyle.heading("Units" + ("  (%d)" % units.size() if not units.is_empty() else "")))
 	for u in units:
 		column.add_child(_make_unit_card(u))
 	if units.is_empty():
-		column.add_child(_small_text("No ground military units at home without a group."))
+		column.add_child(_small_text("No ground military units without a group."))
 	return box
 
 
@@ -104,8 +103,7 @@ func _make_pool() -> PanelContainer:
 ## drops (putting a unit in the group).
 func _make_group_box(number: int) -> PanelContainer:
 	var group := player.battle_groups.get_group(number)
-	var editable := player.battle_groups.is_editable(group) or player.battle_groups.is_on_qrf_standby(group)
-	var box := _box(BOX_COLOR if editable else LOCKED_COLOR)
+	var box := _box(BOX_COLOR)
 	box.set_drag_forwarding(Callable(), _can_drop.bind(number), _drop.bind(number))
 	_boxes[number] = box
 	var column: VBoxContainer = box.get_child(0)
@@ -129,9 +127,7 @@ func _make_group_box(number: int) -> PanelContainer:
 	if player.battle_groups.is_on_qrf_standby(group):
 		box.tooltip_text += "\nOn QRF standby: units can join it (going on its QRF once home and healed) or leave it (coming off QRF)."
 	elif player.battle_groups.is_away(group):
-		box.tooltip_text += "\nIt's out: units can join it now and wait in their quarters until it's back, but its units can only leave once it's home."
-	elif not editable:
-		box.tooltip_text += "\nCan't change its units now: %s." % player.battle_groups.get_edit_refusal(group)
+		box.tooltip_text += "\nIt's out: units that join wait at its base and go out with its next order; units that leave carry on with its mission on their own."
 	for u in members:
 		column.add_child(_make_unit_card(u))
 	return box

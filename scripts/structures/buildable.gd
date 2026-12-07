@@ -63,6 +63,13 @@ func get_invalid_reason(_map: HexMap, _h: Vector2i) -> String:
 	return ""
 
 
+## Why colony `faction` can't build this at `h` on top of
+## get_invalid_reason() - e.g. FOBs and depots stay out of enemy territory -
+## or "".
+func get_faction_reason(_map: HexMap, _h: Vector2i, _faction: int) -> String:
+	return ""
+
+
 ## Like get_invalid_reason(), but ignoring missing `requires` - i.e. could it
 ## go here once they're built? Used to plan lines ahead.
 func get_site_reason(map: HexMap, h: Vector2i) -> String:

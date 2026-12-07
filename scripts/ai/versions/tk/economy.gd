@@ -15,7 +15,7 @@ func choose_project() -> void:
 	var fob := ai.player.get_buildable(FobBuildable.ID)
 	if ai.player.get_buildable_refusal(fob) != "":
 		return
-	if fob.get_site_reason(ai.map, site) != "":
+	if fob.get_site_reason(ai.map, site) != "" or ai.map.is_enemy_territory(site, ai.player.id):
 		# Taken since we picked it: someone else's FOB or ours on the way?
 		var building := ai.player.units.any(func(u: Unit) -> bool:
 			return u.mission is BuildMission and u.mission.target == site)

@@ -11,8 +11,10 @@ extends Mission
 ## and fight alongside it. While the escortee is still at home the escort
 ## waits at the hub (and can be called off).
 ##
-## Done when the escortee is back at the hub after its trip (the escort comes
-## home with it). Fails if the escortee is lost.
+## Done as soon as the escortee's mission is over - it's heading home (or
+## already home, or off on a new order): the escort heads home too. If the
+## escortee has no more repeats of its order, nor do we. Fails if the
+## escortee is lost.
 ##
 ## Kind: "escort:<unit id>". The target hex is ignored (it's saved as where
 ## the escort is heading).
@@ -93,7 +95,7 @@ func get_progress_text() -> String:
 
 
 func get_completion_text() -> String:
-	return "escorted %s back to the hub" % _who()
+	return "escorted %s until its mission ended" % _who()
 
 
 func get_target_hex() -> Variant:
@@ -148,10 +150,13 @@ func _follow() -> void:
 		fail("%s was lost" % _who())
 		return
 	_who()  # Remember its name in case it's lost later.
-	if e.is_in_world():
+	if e.is_in_world() and e.state == Unit.State.ON_MISSION:
 		_escortee_left = true
 	elif _escortee_left:
-		complete()  # Back home (or already off again on a new order): trip over.
+		# Its mission's over (heading home, home, or off again): so is ours.
+		if e.repeats_left == 0 and e.mission == null:
+			unit.stop_repeats()
+		complete()
 		return
 	var path := e.get_remaining_path()
 	_destination = path.back() if e.is_in_world() and not path.is_empty() else e.hex

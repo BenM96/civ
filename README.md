@@ -104,7 +104,8 @@ rival's.
 
 Once you've researched **Forward Bases** (tier 2), a Builder can build an
 **FOB** - a small fort - on any open land tile it can walk to (not on a
-deposit, control point or hub). It needs **no belts or foundations**: the
+deposit, control point or hub, nor in another colony's territory - on one
+of its structures, or on or next to its hub). It needs **no belts or foundations**: the
 Builder just walks there and builds it (built on one of your belts, it
 replaces the belt and still carries resources). The first costs 5
 Titanium + 5 Sediment, and every FOB you build adds 5 of each (losing one
@@ -129,9 +130,10 @@ map. It walks there and is based there from then on:
   from the FOB (the route preview on the map starts there) and come back
   there. Only units based there go inside - anyone else stopping on it
   stays out on the tile.
-- **At a Supply Depot** it waits in the depot's **Guard Room** and can't
-  be given orders: its only order is **Rebase** (the button on its card
-  in the depot's panel). Battle groups can't be based at a depot.
+- **At a Supply Depot** it's on **Guard** in the depot's **Guard Room**
+  and can't be given other orders: only **Rebase** (the button on its
+  card in the depot's panel) and **Heal at hub**. Battle groups can't be
+  based at a depot.
 - **QRF** stands by at the unit's base: in the QRF room for a unit based at
   the hub, inside the FOB for one based there (it sets off after enemies
   on your structures within 5 tiles of the FOB, and next to the FOB).
@@ -157,9 +159,11 @@ units inside - drag a unit between them like the hub's rooms:
 - **QRF** (FOB only): on QRF duty, standing by inside the FOB.
 - **Mission Briefing** (FOB only): waiting for orders (dragging a unit here
   from QRF takes it off duty).
-- **Guard Room**: units here do nothing but guard it - they don't go out
-  on QRF, but they fight if it's stormed. Their only orders are **Rebase**
-  and **Heal at hub**.
+- **Guard Room**: units here are on **Guard** duty - they never go out
+  (that's QRF), but they fight if it's stormed. Their only orders are
+  **Rebase** and **Heal at hub**; drag one out to take it off Guard. Every
+  unit inside a base is on QRF or Guard, or healing, or (FOB only) waiting
+  for orders.
 - **Airlock**: units given a mission here (Heal at hub, Rebase, any order
   from Mission Briefing) wait in it to set out at the end of the turn;
   drag one out to call the mission off.
@@ -390,16 +394,27 @@ armour, the Garage) - greyed out, saying why, if that isn't built yet.
 
 The **Battle Groups** panel (G) puts ground military units (infantry and
 armour) into up to 9 groups that get their orders together. Drag a unit from
-the list of units in the hub onto a group, or back onto the list to take it
-out. Units can only change group while they're in the hub and their group
-is at home with no orders, or standing by on QRF duty (in the QRF room, or
-inside its FOB): a unit that joins then goes on the group's QRF once it's
-home and healed, and one that leaves comes off QRF and goes to Mission
-Briefing. If the last unit that can do QRF leaves, the group's QRF is called
-off. A unit can also join a group that's out on the map: it waits in its
-quarters until the group is back (counting as home for the group's regroup)
-and goes out with the group's next order. Joining calls off whatever the
-unit was about to do (refunded).
+the list of ungrouped units onto a group, or back onto the list to take it
+out - at any time:
+- **Joining at home** calls off whatever the unit was about to do
+  (refunded); it goes to the group's base (rebasing there if it's based
+  elsewhere) and waits in its quarters. If the group is out, or has orders,
+  it goes out with the group's next order; a group on QRF standby puts it on
+  its QRF once it's home and healed.
+- **Joining while out** on a mission of its own, the unit finishes it, then
+  goes to the group's base. The group doesn't wait for it meanwhile.
+- **Leaving at home** takes it off the group's duty (its regroup or QRF) and
+  sends it to Mission Briefing. If the last unit that can do QRF leaves, the
+  group's QRF is called off.
+- **Leaving while the group is out**, the unit carries on with the group's
+  mission on its own and comes home when it's done (an escort of the star
+  just comes home). If it was the last unit on the group's mission, the
+  group breaks and comes home.
+
+A group's hurt units at an FOB stay there, like units on Guard: they heal
+in its Med Bay while a Builder is on Medic duty there, otherwise they wait
+(send them with **Heal at hub**). They never walk off to the hub to heal by
+themselves.
 
 Each group is shown on the map by a gold **star** with its number. The star
 is a unit of its own: it can't be trained, eats nothing, and appears with
@@ -685,12 +700,13 @@ them. A bridge order goes to just the Builder you picked.
 | Mission | Who | What it does |
 |---|---|---|
 | Move | Infantry, armour | Walk to a tile, then come home |
-| Guard | Infantry, armour | Walk to a tile and hold it for 20 turns, fighting any enemy that comes onto it or tries to slip past, then come home |
-| Harvest | Miner | Bring back 1 resource from a deposit |
+| Patrol | Infantry, armour | Walk to a tile and patrol it for 20 turns: it holds the tile, fighting any enemy that comes onto it or tries to slip past, and goes after any enemy unit within 3 tiles of it (after everyone else has moved, like QRF), then walks back to the tile. When the 20 turns are up it finishes any chase it's on, then comes home |
+| Guard | Infantry, armour, Guards | Inside an FOB or Supply Depot: stay in its Guard Room and defend it if it's stormed, never going out. No time limit - drag it out of the Guard Room to take it off |
+| Harvest | Miner | Bring back 1 resource from a deposit. Not Gold while your Gold is full (a Miner already out on one comes home) |
 | Research | Miner (needs Labwork) | Stay in the hub (Break Room) working in the lab: +0.1 Electrum a turn, with no time limit, until you drag it out. It can't harvest meanwhile |
 | Build | Builder | Foundation, bridge, conveyor belt, extractor, command point, FOB or Supply Depot |
 | Repair | Builder | Take 5 Titanium + 5 Sediment to one of your damaged FOBs or Supply Depots and restore 1 of its 5 health (1 turn on the spot). Only offered while one is damaged |
-| Escort | Infantry, armour | Follow a unit from the hub wherever it goes, fighting beside it, and come home with it (not aircraft) |
+| Escort | Infantry, armour | Follow a unit from the hub wherever it goes, fighting beside it; done as soon as that unit's mission is over (it heads home too, and stops repeating once that unit has no repeats left). Not aircraft |
 | Capture | Infantry | Take over an enemy extractor, conveyor belt or command point (3 turns on the spot), or storm an enemy FOB or Supply Depot (3 turns next to it, then a fight inside - see Storming an FOB) |
 | Demolish | Infantry | Tear down foundations, bridges, belts, extractors or command points (3 turns on the spot), or knock 1 health off an enemy hub, FOB or Supply Depot from next to it (see Hub health) |
 | QRF | Infantry, armour | Stand by at its base - the Quick Reaction Force room, or inside its FOB - and defend your extractors, belts and hub (see below) |
@@ -776,7 +792,7 @@ Ordering a Build Extractor does all three steps for you.
 
 Once you've researched **Supply Depots** (tier 2), a Builder can build a
 **Supply Depot** on one of your conveyor belts (not on a deposit, control
-point or hub; ordering one lays the belt line out to it, like an FOB). While
+point or hub, nor in another colony's territory; ordering one lays the belt line out to it, like an FOB). While
 it's linked to your hub by belts it's a **new start point for prices**: each
 foundation and belt costs by its distance to the nearest of your hub and your
 linked depots, in the same bands (1 within 5 tiles, 3 within 10, ...). So a
@@ -873,7 +889,7 @@ rival's structures or hub, or theirs on yours). Something needs you when
 units are waiting for orders,
 when you can train a unit (you can afford it and feed it), when you can
 build a hub building (unlocked, room for it and affordable), or when you
-can afford a research. Then the End Turn button says **Next**: clicking it
+can afford a research. Then the End Turn button shows **Next**: clicking it
 (or pressing Space) opens Mission Briefing, Training, Buildings or
 Research, in that order. Closing that panel counts it as dealt with, and
 it stays that way turn after turn: it only stops you again when something
@@ -884,9 +900,16 @@ The **Waiting on you** list down the right of the screen, under Events,
 always shows what's stopping turns being skipped: click an entry to open
 its panel, or, for units in enemy territory, to centre the map on them.
 
-To stop on a turn that is being skipped, press **Space**: play waits on
-that turn so you can give orders, and ending it (End Turn, or Space again)
-carries on skipping.
+The **End Turn button** is big and round, in the top right corner, apart
+from the top bar. Its icon says what it does: a **play** triangle ends the
+turn; a bouncing **arch arrow** is Next; a **pause** sign shows while idle
+turns are being skipped - click it to stop on this turn. Clicking it and
+pressing **Space** do exactly the same thing. (Enter always ends the turn,
+skipping Next.)
+
+To stop on a turn that is being skipped, click the pause button or press
+**Space**: play waits on that turn so you can give orders, and ending it
+(the button, or Space again) carries on skipping.
 
 Units waiting in Mission Briefing work the same way: closing Mission
 Briefing with units still in it lets the turn end, and it only stops you

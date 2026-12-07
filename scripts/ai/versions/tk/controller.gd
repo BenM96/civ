@@ -225,7 +225,7 @@ func _pick_staging(area: Vector2i, rival: Player) -> Variant:
 	for h in Hex.within(area, STAGING_DISTANCE + 1):
 		if Hex.distance(h, area) < STAGING_DISTANCE - 1 or map.get_tile(h) == null:
 			continue
-		if fob.get_site_reason(map, h) != "":
+		if fob.get_site_reason(map, h) != "" or map.is_enemy_territory(h, player.id):
 			continue
 		if rival_bases.any(func(b: Vector2i) -> bool: return Hex.distance(b, h) <= QrfMission.RANGE):
 			continue

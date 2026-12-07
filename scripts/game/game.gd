@@ -78,6 +78,8 @@ var _blockers_wait := 0.0
 var _game_over := false
 ## Space stopped Skip idle turns on this turn (see _pause_skipping()).
 var _skip_paused := false
+## Whether the round End Turn button shows Pause (idle turns being skipped).
+var _showing_skipping := false
 ## A starvation report (see Player.starve()) waiting for this turn's battle
 ## replays to finish before its popup shows; {} if none.
 var _pending_starvation: Dictionary = {}
@@ -605,13 +607,16 @@ func _end_game(title: String, message: String, color: Color, won := false) -> vo
 
 func _process(delta: float) -> void:
 	_blockers_wait -= delta
+	if attention and turns.is_skipping() != _showing_skipping:
+		_blockers_wait = 0.0  # The round button shows Pause at once, and back.
 	if attention and _blockers_wait <= 0.0:
 		_blockers_wait = BLOCKERS_REFRESH
 		var issue := attention.first_active()
 		if net_game != null and net_game.is_locked():
 			hud.set_waiting(net_game.waiting_for())
 		else:
-			hud.set_next_turn_hint(issue != Attention.Issue.NONE, attention.describe(issue))
+			_showing_skipping = turns.is_skipping()
+			hud.set_next_turn_hint(issue != Attention.Issue.NONE, attention.describe(issue), _showing_skipping)
 		hud.set_blockers(_skip_blockers(), "Nothing - idle turns are skipped while something's under way." if turns.auto_skip
 			else "Nothing. (Skip idle turns is off, so every turn waits for you.)")
 	tutorials.update()
@@ -658,12 +663,16 @@ func _skip_blockers() -> Array:
 	return entries
 
 
-## End Turn / Next: while something wants the player's attention (see
-## Attention) the button says Next and opens the panel for it; otherwise
-## it ends the turn. In a network game, once the turn is ended (waiting for
-## the others), it takes the turn back.
+## The round End Turn button, and Space - exactly the same: while idle
+## turns are being skipped it stops on this one (Pause); while something
+## wants the player's attention (see Attention) it opens the panel for it
+## (Next); otherwise it ends the turn. In a network game, once the turn is
+## ended (waiting for the others), it takes the turn back.
 func _on_end_turn_pressed() -> void:
 	if _take_turn_back():
+		return
+	if turns.is_skipping():
+		_pause_skipping()
 		return
 	var issue := attention.first_active() if attention else Attention.Issue.NONE
 	if issue == Attention.Issue.NONE:
@@ -762,10 +771,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		if key.keycode == KEY_ENTER or key.keycode == KEY_KP_ENTER:
 			_end_turn_skipping_next()
 		elif key.keycode == KEY_SPACE:
-			if turns.is_skipping():
-				_pause_skipping()
-			else:
-				_on_end_turn_pressed()
+			_on_end_turn_pressed()  # Just as clicking the round button.
 		elif key.keycode == KEY_F5:
 			save_game()
 		elif key.keycode == KEY_F9:

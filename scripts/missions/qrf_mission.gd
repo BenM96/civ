@@ -129,7 +129,7 @@ func prepare() -> void:
 	elif unit.is_injured() and base != null and (unit.player.fobs.heals(unit) or unit.is_broken() \
 			or unit.player.fobs.is_besieged(base)):
 		pass  # Heals inside the FOB (a Medic is there), broke and ran back to it, or can't leave: still on duty.
-	elif unit.is_injured() and unit.player.get_healing_room_for(unit) != null:
+	elif unit.is_injured() and unit.player.get_healing_room_for(unit) != null and not unit.stays_at_base_hurt():
 		_off_to_heal = true
 		_leave_to_heal()
 		complete()

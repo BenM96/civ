@@ -81,8 +81,6 @@ signal popup_closed
 ## The bottom-bar sections, in the order their buttons appear.
 enum Section { NONE, HUB, BRIEFING, FIELD, TRAINING, BUILDINGS, RESEARCH, FOB, GROUPS }
 
-const END_TURN_TEXT := "End Turn (Space)"
-const NEXT_TEXT := "Next (Space)"
 const MAX_LOG_LINES := 8
 ## Shows or hides the event log (as does the Events button on the bottom bar).
 const EVENTS_KEY := KEY_E
@@ -277,8 +275,8 @@ func set_command_points(held: int, total: int, initiative: int) -> void:
 	top_bar.set_command_points(held, total, initiative)
 
 
-func set_next_turn_hint(show_next: bool, why: String) -> void:
-	top_bar.set_next_turn_hint(show_next, why)
+func set_next_turn_hint(show_next: bool, why: String, skipping := false) -> void:
+	top_bar.set_next_turn_hint(show_next, why, skipping)
 
 
 ## A network game, with our turn ended: see HudTopBar.set_waiting().
@@ -488,6 +486,10 @@ func _build() -> void:
 
 	top_bar = HudTopBar.new(self, _shortcuts_text())
 	root.add_child(top_bar)
+	# The round End Turn button: in the top right corner, over the end of the
+	# bar (which leaves a gap for it).
+	_pin(top_bar.end_turn_button, Vector2(1, 0), Vector2(-10, 4), Control.GROW_DIRECTION_BEGIN, Control.GROW_DIRECTION_END)
+	root.add_child(top_bar.end_turn_button)
 
 	# Section panel: sits just above the bottom bar on the left, grows upward.
 	_section_panel = PanelContainer.new()
@@ -521,7 +523,8 @@ func _build() -> void:
 	# Right column (top right): the event log, then what's stopping turns
 	# being skipped.
 	var right := VBoxContainer.new()
-	_pin(right, Vector2(1, 0), Vector2(-12, 52), Control.GROW_DIRECTION_BEGIN, Control.GROW_DIRECTION_END)
+	# Left of the round End Turn button, so it never covers it.
+	_pin(right, Vector2(1, 0), Vector2(-RoundTurnButton.DIAMETER - 22, 52), Control.GROW_DIRECTION_BEGIN, Control.GROW_DIRECTION_END)
 	right.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	right.add_theme_constant_override("separation", 8)
 	root.add_child(right)

@@ -30,7 +30,7 @@ func _init() -> void:
 	#                    civilian, infantry, armour, air (as Infantry)
 	damage = damage_vs(6, 3, 3, 2)
 	body_color = Color(0.95, 0.85, 0.45)
-	allowed_missions = ["qrf"]
+	allowed_missions = ["qrf", "guard"]
 
 
 ## QRF only - not Regroup either (they're already defending the hub).

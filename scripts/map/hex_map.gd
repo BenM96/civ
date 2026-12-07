@@ -230,6 +230,19 @@ func register_player(player: Player) -> void:
 	add_foundation_anchor(player.hex)
 
 
+## Whether `h` is in the territory of a colony that isn't `faction` or its
+## ally: on one of that colony's structures, or on or next to its hub (the
+## same territory as for interceptors and the blockers list).
+func is_enemy_territory(h: Vector2i, faction: int) -> bool:
+	var tile := get_tile(h)
+	if tile != null and tile.structure != Structure.Type.NONE and tile.structure_owner != Faction.NONE 			and not are_allied(tile.structure_owner, faction):
+		return true
+	for f in players:
+		if not are_allied(f, faction) and Hex.distance(players[f].hex, h) <= 1:
+			return true
+	return false
+
+
 func get_player_at(h: Vector2i) -> Player:
 	for faction in players:
 		if players[faction].hex == h:

@@ -35,7 +35,7 @@ func _expansion_step(target: Vector2i) -> Dictionary:
 					return {"hex": u.mission.target, "kind": FobBuildable.ID}
 			var site: Variant = null
 			for h in Hex.within(target, 2):
-				if map.get_tile(h) == null or fob.get_site_reason(map, h) != "":
+				if map.get_tile(h) == null or fob.get_site_reason(map, h) != "" or map.is_enemy_territory(h, player.id):
 					continue
 				if site == null or Hex.distance(h, target) < Hex.distance(site, target) \
 						or (Hex.distance(h, target) == Hex.distance(site, target) and Hex.less(h, site)):
@@ -54,12 +54,12 @@ func _expansion_step(target: Vector2i) -> Dictionary:
 				break
 		var site: Variant = ai.depot_site
 		if site != null and map.get_tile(site).structure != Structure.Type.SUPPLY_DEPOT \
-				and depot.get_site_reason(map, site) != "":
+				and (depot.get_site_reason(map, site) != "" or map.is_enemy_territory(site, player.id)):
 			site = null
 		if site == null:
 			var best_cost := -1
 			for h in Hex.within(target, 2):
-				if map.get_tile(h) == null or depot.get_site_reason(map, h) != "":
+				if map.get_tile(h) == null or depot.get_site_reason(map, h) != "" or map.is_enemy_territory(h, player.id):
 					continue
 				var cost := ai.sites.line_cost(h, SupplyDepotBuildable.ID)
 				if cost >= 0 and (best_cost < 0 or cost < best_cost):

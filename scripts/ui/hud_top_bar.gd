@@ -2,8 +2,10 @@ class_name HudTopBar
 extends PanelContainer
 ## The bar across the top of the screen (Hud.top_bar): the turn, every
 ## resource (stockpile and change per turn), command points and initiative,
-## the controls help (or a hint while picking a target), Skip idle turns,
-## and End Turn / Next. Its buttons emit the Hud's signals.
+## the controls help (or a hint while picking a target) and Skip idle
+## turns. The End Turn button is round and sits apart, in the corner (see
+## RoundTurnButton); the bar keeps a gap for it. Its buttons emit the Hud's
+## signals.
 
 var hud: Hud
 var _turn_label: Label
@@ -14,7 +16,9 @@ var _command_points_label: Label
 var _initiative_label: Label
 var _hint_label: Label
 var _help_label: Label
-var end_turn_button: Button
+## The round End Turn button (made here, but placed by the Hud over the
+## bar's right-hand end - see Hud._build()).
+var end_turn_button: RoundTurnButton
 
 
 func _init(p_hud: Hud, shortcuts_text: String) -> void:
@@ -72,9 +76,12 @@ func _init(p_hud: Hud, shortcuts_text: String) -> void:
 	auto_end.tooltip_text = "Move straight on to the next turn when every unit is already busy at the start of a turn.\nTurns where you give orders are never ended for you.\nPress Space while turns are being skipped to stop on the current one; ending it carries on skipping."
 	auto_end.toggled.connect(func(on: bool) -> void: hud.auto_end_toggled.emit(on))
 	top_row.add_child(auto_end)
-	end_turn_button = UiStyle.make_button(Hud.END_TURN_TEXT, func() -> void: hud.end_turn_requested.emit())
-	end_turn_button.custom_minimum_size.x = 140
-	top_row.add_child(end_turn_button)
+	var gap := Control.new()  # Room for the round button.
+	gap.custom_minimum_size.x = RoundTurnButton.DIAMETER + 16
+	top_row.add_child(gap)
+	end_turn_button = RoundTurnButton.new()
+	end_turn_button.pressed.connect(func() -> void: hud.end_turn_requested.emit())
+	set_next_turn_hint(false, "")
 
 
 func set_turn(turn: int) -> void:
@@ -153,24 +160,25 @@ func _set_icon_tooltip(label: Label) -> void:
 	icon.tooltip_text = label.tooltip_text
 
 
-## Shows "Next" on the End Turn button while something wants the player's
-## attention (see Attention), with `why` as its tooltip; otherwise End Turn.
-func set_next_turn_hint(show_next: bool, why: String) -> void:
-	var text := Hud.NEXT_TEXT if show_next else Hud.END_TURN_TEXT
-	if end_turn_button.text != text:
-		end_turn_button.text = text
-	if show_next:
-		end_turn_button.tooltip_text = why + "\nClick to see it. Closing that panel counts it as dealt with."
+## Sets the round button for this moment: Pause while idle turns are being
+## skipped (`skipping`), else Next while something wants the player's
+## attention (see Attention - `why` is its tooltip), else End Turn.
+func set_next_turn_hint(show_next: bool, why: String, skipping := false) -> void:
+	if skipping:
+		end_turn_button.set_mode(RoundTurnButton.Mode.SKIPPING)
+		end_turn_button.tooltip_text = "Skipping idle turns. Click (or Space) to stop on this one and give orders."
+	elif show_next:
+		end_turn_button.set_mode(RoundTurnButton.Mode.NEXT)
+		end_turn_button.tooltip_text = why + "\nClick (or Space) to see it. Closing that panel counts it as dealt with.\nEnter ends the turn straight away."
 	else:
-		end_turn_button.tooltip_text = "End the turn: every colony's orders play out at once."
+		end_turn_button.set_mode(RoundTurnButton.Mode.END)
+		end_turn_button.tooltip_text = "End the turn (Space): every colony's orders play out at once."
 
 
 ## In a network game, once we've ended the turn: who's still giving orders
 ## (`names`). Clicking the button takes our turn back.
 func set_waiting(names: PackedStringArray) -> void:
-	var text := "Waiting (%d)..." % names.size() if not names.is_empty() else "Waiting..."
-	if end_turn_button.text != text:
-		end_turn_button.text = text
+	end_turn_button.set_mode(RoundTurnButton.Mode.WAITING, names.size())
 	end_turn_button.tooltip_text = ("Still giving orders: %s." % ", ".join(names) if not names.is_empty()
 		else "Everyone is done - the turn is about to play out.") \
 		+ "\nClick to take your turn back and give more orders."

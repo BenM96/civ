@@ -48,7 +48,7 @@ static func resources() -> Array[GDScript]:
 ## Every mission, in the order Mission Briefing lists them. (A Battle Group
 ## unit's own mission is never offered - no unit lists it as allowed.)
 static func missions() -> Array[GDScript]:
-	return [MoveMission, GuardMission, EscortMission, SortieMission, InterceptMission, CarpetBombMission,
+	return [MoveMission, PatrolMission, GuardMission, EscortMission, SortieMission, InterceptMission, CarpetBombMission,
 		QrfMission, RegroupMission, RebaseMission, HealAtHubMission, CaptureMission, HarvestMission, ResearchMission, BuildMission,
 		RepairMission, MedicMission, DemolishMission, BattleGroupMission]
 

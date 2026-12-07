@@ -3,7 +3,8 @@ extends Mission
 ## Travel to a resource deposit, spend a full turn extracting from it, then
 ## carry the haul back to the hub (the unit's normal return trip). How much
 ## one trip brings back is the resource's harvest_amount (see
-## scripts/resources/).
+## scripts/resources/). Gold can't be harvested while the stockpile's Gold
+## is full (see Player.get_gold_cap()): a harvester already out comes home.
 
 ## Turns spent extracting once on the deposit.
 const EXTRACT_TURNS := 1
@@ -100,6 +101,8 @@ func get_invalid_reason(u: Unit) -> String:
 		return "%s can only be mined by an extractor" % tile.deposit.get_display_name()
 	if tile.structure == Structure.Type.EXTRACTOR:
 		return "an extractor is already mining this deposit"
+	if tile.deposit.type == ResourceDeposit.Type.GOLD and is_gold_full(u.player):
+		return "Gold is full (%d/%d) - spend some first" % [u.player.get_resource(ResourceDeposit.Type.GOLD), u.player.get_gold_cap()]
 	if u.map.find_path(u.hex, target, u.player.id).is_empty():
 		return "unreachable"
 	return ""
@@ -128,7 +131,13 @@ func work() -> void:
 		complete()
 
 
-## Fails the mission if the deposit has gone. Returns whether it's still there.
+## Whether `player`'s Gold is at its cap, so harvesting more would be lost.
+static func is_gold_full(player: Player) -> bool:
+	return player.get_resource(ResourceDeposit.Type.GOLD) >= player.get_gold_cap()
+
+
+## Fails the mission if the deposit has gone (or it's Gold and Gold is now
+## full). Returns whether it's still worth harvesting.
 func _check_deposit() -> bool:
 	var deposit := _deposit()
 	if deposit == null:
@@ -137,6 +146,9 @@ func _check_deposit() -> bool:
 	_resource_name = deposit.get_display_name()
 	if unit.map.get_tile(target).structure == Structure.Type.EXTRACTOR:
 		fail("an extractor was built on the %s deposit at (%d, %d)" % [_resource_name, target.x, target.y])
+		return false
+	if deposit.type == ResourceDeposit.Type.GOLD and is_gold_full(unit.player):
+		fail("Gold is full")
 		return false
 	return true
 

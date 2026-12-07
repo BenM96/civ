@@ -76,6 +76,11 @@ func get_site_reason(map: HexMap, h: Vector2i) -> String:
 	return ""
 
 
+## Not in another colony's territory (see HexMap.is_enemy_territory()).
+func get_faction_reason(map: HexMap, h: Vector2i, faction: int) -> String:
+	return "can't build in another colony's territory" if map.is_enemy_territory(h, faction) else ""
+
+
 func is_built_at(map: HexMap, h: Vector2i, faction: int) -> bool:
 	var tile := map.get_tile(h)
 	return tile.structure == Structure.Type.SUPPLY_DEPOT and tile.structure_owner == faction

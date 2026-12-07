@@ -228,6 +228,8 @@ func _fob_status(u: Unit) -> String:
 		var healing := player.fobs.get_healing_text(u)
 		if healing != "":
 			return healing
+		if u.mission is GuardMission:
+			return "On Guard" + (" - hurt, not healing" if u.is_injured() else "")
 		if u.state == Unit.State.IN_HUB:
 			if player.fobs.get_room_of(u) == Fobs.GUARD_ROOM:
 				return "Guarding" + (" - hurt, not healing" if u.is_injured() else "")

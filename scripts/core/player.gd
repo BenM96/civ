@@ -1379,6 +1379,8 @@ func _on_unit_returned(unit: Unit) -> void:
 	var at_fob := unit.hex != hex
 	if at_fob:
 		unit.set_room(fobs.room_for_arriving(unit))
+		if unit.room_id == Fobs.GUARD_ROOM:
+			fobs.put_on_guard(unit)  # A depot's units are on Guard.
 	elif unit.refit_turns > 0 and quarters:
 		# Refits in its quarters (repaired at the end), e.g. an aircraft in the Hangar.
 		unit.refit_turns_left = get_refit_turns(unit)

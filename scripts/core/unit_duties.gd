@@ -161,7 +161,7 @@ func start_regroup() -> String:
 	regroup_active = true
 	var out := 0
 	for u in get_regroup_units():
-		if u.mission == null or u.mission is QrfMission:
+		if u.mission == null or u.mission is QrfMission or u.mission is GuardMission:
 			continue
 		u.repeats_left = 0  # Home after this trip.
 		out += 1
@@ -196,8 +196,8 @@ func start_regroup_refusal() -> String:
 func get_regroup_units(group: BattleGroupUnit = null) -> Array[Unit]:
 	var result: Array[Unit] = []
 	for u in (player.battle_groups.get_members(group) if group else player.units):
-		if u.can_take("regroup"):
-			result.append(u)
+		if u.can_take("regroup") and not (group and u.joining_group):
+			result.append(u)  # (A unit joining the group once its own mission's over isn't waited for.)
 	return result
 
 
@@ -223,9 +223,10 @@ func is_regrouping(group: BattleGroupUnit = null) -> bool:
 func is_regrouped(unit: Unit) -> bool:
 	if not unit.is_garrisoned() or unit.hex != unit.home_hex() or unit.refit_turns_left > 0:
 		return false
-	if unit.is_injured() and (player.get_healing_room_for(unit) != null or player.fobs.heals(unit)):
-		return false
-	return unit.mission == null or unit.mission is QrfMission or unit.state == Unit.State.DEPLOYING
+	if unit.is_injured() and (player.fobs.heals(unit) or (player.get_healing_room_for(unit) != null \
+			and not unit.stays_at_base_hurt())):
+		return false  # Still to heal (hurt with nowhere to heal it counts as healed).
+	return unit.mission == null or unit.mission is QrfMission or unit.mission is GuardMission or unit.state == Unit.State.DEPLOYING
 
 
 ## How many of the regrouping units (the army's, or one battle group's) are
@@ -268,6 +269,8 @@ func finish_regroup(group: BattleGroupUnit = null) -> int:
 		if (u.state == Unit.State.DEPLOYING and not ours) or u.refit_turns_left > 0:
 			continue  # Just given another order: keeps it.
 		if u.mission:
+			if u.mission is GuardMission:
+				continue  # Stays on Guard at its base.
 			var army_duty := group == null and u.mission is QrfMission
 			if not (ours or army_duty) or not u.can_cancel_mission():
 				continue
@@ -348,6 +351,7 @@ func repeat_orders() -> void:
 			continue
 		u.repeats_left = more - 1 if more > 0 else more
 	_join_builder_group()
+	player.fobs.guard_idle_units()
 	return_to_bases()
 
 

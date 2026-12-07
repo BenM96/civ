@@ -6,13 +6,18 @@ extends RefCounted
 ## units whose Unit.battle_group_id is the star's id. The rules:
 ##
 ## Joining and leaving (the Battle Groups panel, via Orders): any ground
-## military unit in the hub can be put in a group, or taken out, while the
-## group is at home without orders, or on QRF standby at its base (see
-## get_join_refusal(), is_on_qrf_standby()). A unit can
-## also join a group that's out: it waits in the group's quarters, counts as
-## home for the group's regroup, and goes out with its next order. Joining
-## calls off whatever it was about to do (refunded). A group's star appears with
-## its first unit and goes with its last.
+## military unit can be put in a group, or taken out, at any time (see
+## get_join_refusal(), get_leave_refusal()):
+##   - at home, joining calls off whatever it was about to do (refunded) and
+##     it goes to the group's base (rebasing there if it's based elsewhere)
+##     to wait in its quarters; if the group is out (or has orders), it goes
+##     out with the group's next order;
+##   - out on a mission of its own, it finishes it, then goes to the group's
+##     base;
+##   - leaving a group that's out, it keeps the group's current mission as
+##     its own and comes home when it's done (if it was the last unit on the
+##     group's mission, the group breaks - see on_member_dropped()).
+## A group's star appears with its first unit and goes with its last.
 ##
 ## Orders: units in a group never go to Mission Briefing - they wait in their
 ## quarters (the Barracks or Garage), and can only be moved to be healed and
@@ -164,18 +169,9 @@ func get_join_refusal(unit: Unit, number: int) -> String:
 	var group := get_group(number)
 	if group != null and unit.battle_group_id == group.id:
 		return "%s is already in %s" % [unit.display_name, group.display_name]
-	if not unit.is_garrisoned():
-		return "%s isn't at home (in the hub or its FOB)" % unit.display_name
-	if player.fobs.is_depot(unit.base):
-		return "%s is based at a Supply Depot - rebase it first" % unit.display_name
-	if player.fobs.is_locked_in(unit):
+	if player.fobs.is_locked_in(unit) and (group == null or group.base != unit.base):
 		return "enemy Infantry are about to storm its base - nobody can leave"
-	if unit.mission and not unit.can_cancel_mission():
-		return "%s can't be called off its mission right now" % unit.display_name
-	var refusal := "" if is_away(group) else get_edit_refusal(group)  # It waits for an away group.
-	if refusal == "":
-		refusal = get_edit_refusal(get_group_of(unit))
-	return refusal
+	return ""
 
 
 ## Puts `unit` in group `number` (out of any other), calling off whatever it
@@ -184,10 +180,12 @@ func join(unit: Unit, number: int) -> String:
 	var refusal := get_join_refusal(unit, number)
 	if refusal != "":
 		return refusal
-	if unit.mission:
+	if unit.mission and unit.can_cancel_mission():
 		var called_off := unit.mission.get_description()
 		player.cancel_mission(unit)
 		player.unit_event.emit("%s's mission was called off (%s)" % [unit.display_name, called_off])
+	var out := unit.mission != null  # Out on a mission: finishes it first.
+	unit.joining_group = out
 	var old := get_group_of(unit)
 	var group := get_group(number)
 	if group == null:
@@ -195,20 +193,23 @@ func join(unit: Unit, number: int) -> String:
 		group.set_group_number(number)
 		group.room_id = MissionBriefingRoom.ID
 		player.add_unit(group)
-		group.base = unit.base  # A new group is based where its first unit is.
+		# A new group is based where its first unit is (not a depot: the hub then).
+		group.base = unit.base if not player.fobs.is_depot(unit.base) else null
 		group.hex = group.home_hex()
 		group.global_position = player.map.hex_to_world(group.hex)
 	unit.battle_group_id = group.id
-	unit.base = group.base  # Walks there if it isn't already (see UnitDuties.return_to_bases()).
+	unit.base = group.base  # Walks there when it's free (see UnitDuties.return_to_bases()).
 	unit.stop_repeats()
 	unit.wait_turns_left = 0
-	if not unit.is_injured() or player.get_healing_room_for(unit) == null:
-		unit.set_room(player.get_ready_room(unit))
-	elif unit.room_id != player.get_healing_room_for(unit).id:
-		unit.set_room(player.get_healing_room_for(unit).id)
-	player.unit_event.emit("%s joined %s" % [unit.display_name, group.display_name])
-	if old != null and not _dissolve_if_empty(old):
-		_end_qrf_if_nobody_on_it(old)
+	if not out and unit.is_garrisoned():
+		if not unit.is_injured() or player.get_healing_room_for(unit) == null:
+			unit.set_room(player.get_ready_room(unit))
+		elif unit.room_id != player.get_healing_room_for(unit).id:
+			unit.set_room(player.get_healing_room_for(unit).id)
+	player.unit_event.emit("%s joined %s%s" % [unit.display_name, group.display_name,
+		" - it joins it once its mission is over" if out else ""])
+	if old != null:
+		_after_leaving(old)
 	update_group(group)
 	player.units_changed.emit()
 	return ""
@@ -216,35 +217,47 @@ func join(unit: Unit, number: int) -> String:
 
 ## Why `unit` can't leave its group now, or "" if it can.
 func get_leave_refusal(unit: Unit) -> String:
-	var group := get_group_of(unit)
-	if group == null:
+	if get_group_of(unit) == null:
 		return "%s isn't in a battle group" % unit.display_name
-	if not unit.is_garrisoned():
-		return "%s isn't at home (in the hub or its FOB)" % unit.display_name
-	if unit.mission and not unit.can_cancel_mission():
-		return "%s can't be called off its mission right now" % unit.display_name
-	return get_edit_refusal(group)
+	return ""
 
 
-## Takes `unit` out of its group: it goes to Mission Briefing for orders of
-## its own (unless it's healing). Returns "" or why not.
+## Takes `unit` out of its group. At home it goes to Mission Briefing for
+## orders of its own (unless it's healing), off whatever group duty it was
+## waiting on (its regroup, or QRF standby). Out on the group's mission, it
+## carries on with it on its own and comes home when it's done. Returns ""
+## or why not.
 func leave(unit: Unit) -> String:
 	var refusal := get_leave_refusal(unit)
 	if refusal != "":
 		return refusal
 	var group := get_group_of(unit)
-	if unit.mission:
+	if unit.mission and unit.can_cancel_mission():
 		player.cancel_mission(unit)  # Off its group's regroup, or its QRF standby.
 	var quarters := player.get_quarters_for(unit)
 	unit.battle_group_id = 0
+	unit.joining_group = false
+	if unit.mission is EscortMission and (unit.mission as EscortMission).escortee_id == group.id:
+		unit.recall()  # It was only escorting the star: comes home.
 	if quarters and unit.room_id == quarters.id:
 		unit.set_room(MissionBriefingRoom.ID)
-	player.unit_event.emit("%s left %s" % [unit.display_name, group.display_name])
-	if not _dissolve_if_empty(group):
-		_end_qrf_if_nobody_on_it(group)
-		update_group(group)
+	player.unit_event.emit("%s left %s%s" % [unit.display_name, group.display_name,
+		" - it carries on with its mission on its own" if unit.mission else ""])
+	_after_leaving(group)
 	player.units_changed.emit()
 	return ""
+
+
+## A unit has just left `group`: the group goes if it's empty, breaks if
+## nobody's left on its mission, and comes off QRF if nobody left can do it.
+func _after_leaving(group: BattleGroupUnit) -> void:
+	if _dissolve_if_empty(group):
+		return
+	if group.mission != null and not group.mission is QrfMission and get_main_units(group).is_empty():
+		_break(group)
+		return
+	_end_qrf_if_nobody_on_it(group)
+	update_group(group)
 
 
 ## A unit has just left `group`: if it's on QRF standby and none of the units
@@ -277,7 +290,7 @@ func get_mission_refusal(group: BattleGroupUnit, kind: String, target: Vector2i)
 	var total := {}
 	var main := 0
 	for u in get_members(group):
-		if not u.can_take(kind):
+		if not u.can_take(kind) or u.joining_group:
 			continue
 		main += 1
 		var m := MissionRegistry.create(player, kind, target)
@@ -315,6 +328,8 @@ func give_mission(group: BattleGroupUnit, kind: String, target: Vector2i, repeat
 	# star, then the escorts (who need the star's order to follow it).
 	var escorts: Array[Unit] = []
 	for u in get_members(group):
+		if u.joining_group:
+			continue  # Finishing a mission of its own first.
 		if not u.can_take(kind):
 			escorts.append(u)
 			continue
@@ -443,9 +458,16 @@ func update_group(group: BattleGroupUnit) -> void:
 
 
 ## A hurt unit of a group waiting at home (with nothing to do) goes off to be
-## healed, if the hub can.
+## healed: in the hub, to its healing room; inside the group's FOB, to the
+## FOB's Med Bay while a Medic is there (otherwise it stays - see
+## Unit.stays_at_base_hurt()).
 func _send_to_heal(unit: Unit) -> void:
 	if unit.state != Unit.State.IN_HUB or unit.mission != null or not unit.is_injured():
+		return
+	if unit.is_inside_fob():
+		if player.fobs.heals(unit) and unit.room_id != MedBayRoom.ID:
+			unit.set_room(MedBayRoom.ID)
+			player.unit_event.emit("%s is hurt and went to the Med Bay at %s" % [unit.display_name, player.fobs.place_name(unit.hex)])
 		return
 	var healer := player.get_healing_room_for(unit)
 	if healer and unit.room_id != healer.id:
