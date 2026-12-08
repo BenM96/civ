@@ -168,6 +168,13 @@ func on_arrived() -> void:
 	phase = Phase.WORKING
 
 
+## Whether its work goes on on turns the unit moves (a besieger spreading
+## round its target - see SiegeMission). Usually not: work waits for a
+## turn it stays put.
+func works_while_moving() -> bool:
+	return false
+
+
 ## One turn of work at the site. Call complete() when the job is done.
 func work() -> void:
 	complete()

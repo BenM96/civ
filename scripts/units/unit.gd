@@ -698,7 +698,7 @@ func _held_in_by_siege() -> bool:
 ## "Work" step, after movement and combat: a unit that spent the whole turn
 ## at its work site does a turn's work there.
 func do_work() -> void:
-	if state != State.ON_MISSION or moved_this_turn or not mission.is_working():
+	if state != State.ON_MISSION or (moved_this_turn and not mission.works_while_moving()) or not mission.is_working():
 		return
 	mission.work()
 	_check_mission_end()  # Done: heads home next turn.

@@ -233,10 +233,14 @@ FOB's QRF unit home.
 
 Hubs, FOBs and Supply Depots can't be demolished or captured: they're
 taken by **Siege** (Infantry, Assault, AT and Stinger Infantry). Each
-besieger goes to a tile next to the target and stays there, without going
-home in between: every **3 turns** it sets off explosives, knocking 1 off
-the target's health (each blast has its own replay). Bombers can still
-hit a base, but never take its last health.
+besieger walks to the target and starts work on the first tile next to it,
+without going home in between: every **3 turns** it sets off explosives,
+knocking 1 off the target's health (each blast has its own replay). Their
+timers are staggered - each besieger that starts after another is a turn
+behind it - so the blasts go off in turn rather than all at once. While
+they work they spread out evenly round the target, even onto tiles where
+its defenders stand (which starts a fight). Bombers can still hit a base,
+but never take its last health.
 
 - **Nobody inside can leave** while besiegers are at their posts - not even
   QRF (aircraft still fly) - though your other units can still come **in**
@@ -258,6 +262,10 @@ hit a base, but never take its last health.
   attacker dies or breaks, it holds - still at 0 health until it's
   repaired, so the next besiegers storm it as soon as they're in place.
   (If neither side could hurt the other, the attackers withdraw.)
+- **Fights round a siege.** A battle on a tile next to a besieged target
+  pulls in every besieger round it. If the defender's own units outside
+  (or its allies') are in it - a relief force, say - the garrison sallies
+  out too, and it's fought and replayed as a sally.
 - **Sally out.** The panel of a besieged hub, FOB or depot has a **Sally
   out** button. At the start of next turn, before anyone moves, everyone
   inside who can fight comes out and fights everyone on the tiles around
@@ -821,7 +829,7 @@ them. A bridge order goes to just the Builder you picked.
 | Escort | Infantry, armour | Follow a unit from the hub wherever it goes, fighting beside it; done as soon as that unit's mission is over (it heads home too, and stops repeating once that unit has no repeats left). Not aircraft |
 | Capture | Infantry | Take over an enemy extractor, conveyor belt or command point (3 turns on the spot). Not hubs, FOBs or depots (use Siege) |
 | Demolish | Infantry | Tear down foundations, bridges, belts, extractors or command points (3 turns on the spot), or your own FOB or depot in one go. Not enemy hubs, FOBs or depots (use Siege) |
-| Siege | Infantry | Besiege an enemy hub, FOB or Supply Depot from next to it: 1 health off every 3 turns, staying put; at 0 storm it, and if it falls rebase into it (see Sieges) |
+| Siege | Infantry | Besiege an enemy hub, FOB or Supply Depot from the tiles round it (spreading out evenly): 1 health off every 3 turns each, staggered; at 0 storm it, and if it falls rebase into it (see Sieges) |
 | QRF | Infantry, armour | Pick your hub or one of your FOBs (its 5-tile range is outlined): go there (based there from then on), then stand by - the Quick Reaction Force room, or inside the FOB - and defend your extractors, belts and hub (see below) |
 | Regroup | Infantry, armour | Gather the whole ground army at home (units out finish their mission first; QRF units keep their job) and stand by like the QRF until every unit is home and healed, then the whole army goes to Mission Briefing (see The central hub's rooms) |
 | Rebase | Infantry, armour | Move the unit's base to one of your FOBs linked to the hub, or back to the hub (see FOBs) |

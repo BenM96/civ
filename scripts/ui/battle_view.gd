@@ -211,6 +211,14 @@ func play() -> void:
 		for id in entries.get(-1, []):
 			_burst_out(id)
 		await _wait(RUN_IN_TIME if not _skip else 0.0)
+		if not _skip:  # Then the garrison goes back inside.
+			await _wait(0.5 / _speed)
+			var back: Array = _report["sallying"].filter(func(id: int) -> bool:
+				return not _units[id]["dead"] and _units[id]["alpha"] > 0.0)
+			for id in back:
+				_run_back_in(id)
+			if not back.is_empty():
+				await _wait(RUN_IN_TIME + 0.1)
 	if _assault:
 		# Anyone who never fired or was shot at comes in last.
 		for id in entries.get(-1, []):
@@ -432,6 +440,9 @@ func _shoot(event: Dictionary) -> void:
 ## Runs off the screen by the nearest edge.
 func _flee(id: int) -> void:
 	var v: Dictionary = _units[id]
+	if _sally and id in _report["sallying"]:
+		await _run_back_in(id)  # The garrison breaks back into its base.
+		return
 	if _assault and not id in _report.get("sheltering", []):
 		await _flee_through_door(v)  # Parked armour outside just drives off.
 		return
@@ -456,6 +467,24 @@ func _flee(id: int) -> void:
 	await _animate(FLEE_TIME, func(t: float) -> void:
 		v["offset"] = dir * distance * t * t  # Speeds up as it goes.
 		v["alpha"] = 1.0 - t * 0.5)
+	v["alpha"] = 0.0
+
+
+## In a sally, one of the garrison runs back into its base (broken, or once
+## the fight's over), fading as it gets there.
+func _run_back_in(id: int) -> void:
+	if _running_in.get(id) is Tween and (_running_in[id] as Tween).is_valid():
+		(_running_in[id] as Tween).kill()  # Stop coming out, if it still was.
+	_running_in[id] = null
+	var v: Dictionary = _units[id]
+	var start: Vector2 = v["offset"]
+	var home: Vector2 = _hex_center(_report["core"][0]) - v["base"]
+	var alpha: float = v["alpha"]
+	_sound("flee")
+	await _animate(RUN_IN_TIME, func(t: float) -> void:
+		var e := t * t * (3.0 - 2.0 * t)
+		v["offset"] = start.lerp(home, e)
+		v["alpha"] = alpha * (1.0 - maxf(t - 0.6, 0.0) / 0.4))
 	v["alpha"] = 0.0
 
 

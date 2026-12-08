@@ -49,6 +49,12 @@ extends RefCounted
 ##      aircraft fly home in the air return phase instead.
 ## Units still sharing a tile next turn fight again (see Movement).
 ##
+## Sieges: a battle on a tile next to a besieged hub, FOB or depot (its
+## ring - see SiegeMission) pulls in the whole ring, so every besieger
+## fights. If the defender's own units (or its allies') outside are in it,
+## the garrison sallies out too and it's fought - and replayed - as a sally
+## (see resolve_sally()).
+##
 ## Each battle also comes back as a report - plain data describing who was
 ## there and every shot, in order - so the game can replay it (BattleView):
 ##   {"core": [Vector2i] (where enemies met), "hexes": [Vector2i] (the core
@@ -88,6 +94,12 @@ static func resolve(map: HexMap, battles: Array, turn: int) -> Array[Dictionary]
 		var rng := RandomNumberGenerator.new()
 		rng.seed = hash([map.last_seed, turn, i])
 		var sides := _sides_on(map, hexes, core)
+		var sally := _sally_for(map, areas[i][2], sides)
+		if not sally.is_empty():
+			var owner: Player = sally["owner"]
+			var at: Vector2i = sally["at"]
+			reports.append(resolve_sally(map, at, owner, owner.fobs.get_sally_units(at), turn, hexes))
+			continue
 		var report := {"core": core, "hexes": hexes, "units": _describe_units(sides), "events": []}
 		report["initiative"] = _describe_initiative(sides)
 		report["opening"] = opening_turns(report["initiative"])
@@ -112,9 +124,11 @@ static func resolve(map: HexMap, battles: Array, turn: int) -> Array[Dictionary]
 ## fights them in the same order.
 static func _battle_areas(map: HexMap, battles: Array) -> Array:
 	var areas: Array = []
+	var besieged := _besieged_targets(map)
 	for battle: Array in battles:
 		var core := {}
 		var area := {}
+		var sieges := {}  # Besieged targets whose ring the battle is on.
 		for data in battle:
 			var h := SaveGame.hex_from_data(data)
 			core[h] = true
@@ -122,7 +136,15 @@ static func _battle_areas(map: HexMap, battles: Array) -> Array:
 			for n in Hex.neighbors(h):
 				if map.has_tile(n):
 					area[n] = true
-		areas.append([core, area])
+			for target: Vector2i in besieged:
+				if Hex.distance(h, target) == 1:
+					sieges[target] = true
+		for target: Vector2i in sieges:  # The whole ring joins in.
+			area[target] = true
+			for n in Hex.neighbors(target):
+				if map.has_tile(n):
+					area[n] = true
+		areas.append([core, area, sieges])
 	# Merge overlapping areas until none overlap.
 	var merged := true
 	while merged:
@@ -134,6 +156,7 @@ static func _battle_areas(map: HexMap, battles: Array) -> Array:
 				if a.keys().any(func(h: Vector2i) -> bool: return b.has(h)):
 					areas[i][0].merge(areas[j][0])
 					a.merge(b)
+					areas[i][2].merge(areas[j][2])
 					areas.remove_at(j)
 					merged = true
 					break
@@ -141,9 +164,34 @@ static func _battle_areas(map: HexMap, battles: Array) -> Array:
 				break
 	var result: Array = []
 	for entry: Array in areas:
-		result.append([_sorted_hexes(entry[0]), _sorted_hexes(entry[1])])
+		result.append([_sorted_hexes(entry[0]), _sorted_hexes(entry[1]), _sorted_hexes(entry[2])])
 	result.sort_custom(func(x: Array, y: Array) -> bool: return Hex.less(x[0][0], y[0][0]))
 	return result
+
+
+## Every hub, FOB or depot being besieged (see SiegeMission.is_besieging()):
+## hex -> true.
+static func _besieged_targets(map: HexMap) -> Dictionary:
+	var result := {}
+	for u in map.get_units_in_world():
+		if u.mission is SiegeMission and (u.mission as SiegeMission).is_besieging():
+			result[(u.mission as SiegeMission).target] = true
+	return result
+
+
+## Whether a battle on the ring of the besieged targets `sieges` (sorted)
+## with `sides` becomes a sally: the first whose owner (or an ally) has
+## units out in it. {"at": hex, "owner": Player}, or {}.
+static func _sally_for(map: HexMap, sieges: Array, sides: Dictionary) -> Dictionary:
+	for at: Vector2i in sieges:
+		var hub := map.get_player_at(at)
+		var owner: Player = hub if hub else map.players.get(map.get_tile(at).structure_owner)
+		if owner == null or owner.collapsed:
+			continue
+		for side in sides:
+			if (side == owner.id or map.are_allied(side, owner.id)) and not sides[side].is_empty():
+				return {"at": at, "owner": owner}
+	return {}
 
 
 static func _sorted_hexes(hex_set: Dictionary) -> Array[Vector2i]:
@@ -272,16 +320,22 @@ static func resolve_assault(map: HexMap, target: Vector2i, attackers: Array[Unit
 
 ## A sally (see Sallies): `sallying` (`owner`'s units from inside its
 ## besieged hub or base at `h`) come out and fight everyone out on the
-## tiles around it - one round, as a normal battle (anyone can break). The
+## tiles around it (and, when a battle on its ring set it off - see
+## resolve() - on that battle's `battle_hexes`) - one round, as a normal battle (anyone can break). The
 ## dead are removed; survivors of the garrison (broken or not) are back
 ## inside, and anyone else who broke runs home - a besieger that does drops
 ## its siege. Returns the report: a battle report plus "kind": "sally",
 ## "owner", "hub": true for a hub, "structure", and "sallying": [their ids].
-static func resolve_sally(map: HexMap, h: Vector2i, owner: Player, sallying: Array[Unit], turn: int) -> Dictionary:
+static func resolve_sally(map: HexMap, h: Vector2i, owner: Player, sallying: Array[Unit], turn: int,
+		battle_hexes: Array[Vector2i] = []) -> Dictionary:
 	var hexes: Array[Vector2i] = [h]
 	for n in Hex.neighbors(h):
 		if map.has_tile(n):
 			hexes.append(n)
+	for n in battle_hexes:
+		if not n in hexes:
+			hexes.append(n)
+	hexes.sort_custom(Hex.less)
 	var core: Array[Vector2i] = [h]
 	var sides := _sides_on(map, hexes, core)
 	sides.erase(owner.id)  # Ours out there join the garrison's side.
@@ -299,7 +353,7 @@ static func resolve_sally(map: HexMap, h: Vector2i, owner: Player, sallying: Arr
 	report["initiative"] = _describe_initiative(sides)
 	report["opening"] = opening_turns(report["initiative"])
 	var rng := RandomNumberGenerator.new()
-	rng.seed = hash([map.last_seed, turn, "sally", h])
+	rng.seed = hash([map.last_seed, turn, "sally", h, battle_hexes.size()])
 	var fled: Array[Unit] = []
 	if sides.size() > 1:
 		fled = _fight(sides, rng, report["events"])
@@ -309,8 +363,14 @@ static func resolve_sally(map: HexMap, h: Vector2i, owner: Player, sallying: Arr
 			if u.health <= 0:
 				dead.append(u)
 	var what := Player.HUB_NAME if report["hub"] else Structure.get_display_name(tile.structure)
-	report["message"] = "Sally out from %s's %s at (%d, %d): %s" % [Faction.get_colony_name(owner.id), what, h.x, h.y,
-		_describe_outcome(report["events"], dead, fled) if not report["events"].is_empty() else "nobody to fight"]
+	var ran_out: Array[Unit] = []
+	ran_out.assign(fled.filter(func(u: Unit) -> bool: return not u in sallying))
+	var ran_in := fled.filter(func(u: Unit) -> bool: return u in sallying)
+	report["message"] = "Sally out from %s's %s at (%d, %d): %s%s" % [Faction.get_colony_name(owner.id), what, h.x, h.y,
+		_describe_outcome(report["events"], dead, ran_out) if not report["events"].is_empty() else "nobody to fight",
+		"" if ran_in.is_empty() else ". Broke and ran back inside: " + ", ".join(ran_in.map(func(u: Unit) -> String: return u.display_name))]
+	if sallying.any(func(u: Unit) -> bool: return u.health > 0):
+		report["message"] += ". The garrison is back inside"
 	for u in dead:
 		u.player.remove_unit(u)
 	for u in fled:

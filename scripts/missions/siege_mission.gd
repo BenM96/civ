@@ -3,10 +3,14 @@ extends Mission
 ## Besiege an enemy hub, FOB or Supply Depot - the only way to take one (Capture
 ## and Demolish refuse them). Infantry only.
 ##
-## The unit walks to a tile next to the target and stays there: every
+## The unit walks towards the target and stops at the first tile next to it
+## (its ring - see get_ring()); from then on it works there: every
 ## BLAST_TURNS turns it sets off explosives, knocking 1 off the target's
 ## health (like Demolish used to - each one shown in a replay, see
 ## StructureStrikes), without going home in between. Once the target's
+## While besieging, the besiegers spread out evenly round the target (see
+## _spread()) - even onto tiles where its defenders stand, which starts a
+## fight there. Once the target's
 ## health is 0 the besiegers storm it that turn (see Assaults): every one of
 ## our Infantry next to it goes in and fights everyone inside. If they win:
 ##   - an FOB or depot is ours (at 1 health), and the besiegers rebase into it;
@@ -44,7 +48,7 @@ static func create(_player: Player, _kind: String, p_target: Vector2i) -> Missio
 
 static func menu_choices(_player: Player, _unit: Unit) -> Array:
 	return [["siege", "Siege",
-		"Besiege an enemy hub, FOB or Supply Depot from next to it: every %d turns each besieger knocks 1 off its health with explosives, staying put. At 0 they storm it and fight everyone inside; win and it's yours (a hub's colony is knocked out and the hub becomes your FOB). Nobody inside can leave while you're there." % BLAST_TURNS, true]]
+		"Besiege an enemy hub, FOB or Supply Depot from the tiles round it, spreading out evenly: every %d turns each besieger knocks 1 off its health with explosives (their timers staggered). At 0 they storm it and fight everyone inside; win and it's yours (a hub's colony is knocked out and the hub becomes your FOB). Nobody inside can leave while you're there." % BLAST_TURNS, true]]
 
 
 static func needs_target(_player: Player, _kind: String) -> bool:
@@ -135,6 +139,25 @@ func get_work_turns() -> int:
 	return BLAST_TURNS
 
 
+## Starts work next to the target, its blast timer staggered: each of our
+## besiegers that starts after another is a turn behind it (in rotation,
+## every BLAST_TURNS), so their blasts go off a turn apart rather than all
+## at once.
+func on_arrived() -> void:
+	var others := 0
+	for u in unit.player.units:
+		if u != unit and u.mission is SiegeMission and (u.mission as SiegeMission).target == target \
+				and (u.mission as SiegeMission).phase == Phase.WORKING:
+			others += 1
+	_turns_worked = -(others % BLAST_TURNS)
+	super()
+
+
+## The blast timer keeps going while it spreads round the target.
+func works_while_moving() -> bool:
+	return true
+
+
 func get_invalid_reason(u: Unit) -> String:
 	var reason := _check_target(u.map, u.player.id)
 	if reason != "":
@@ -184,16 +207,79 @@ static func blast(map: HexMap, h: Vector2i, by: Player) -> void:
 		map.mark_dirty(h)
 
 
-## At its post with the target's health gone: storms it this turn (see
+## Besieging with the target's health gone: storms it this turn (see
 ## Assaults).
 func is_ready_to_storm() -> bool:
-	return phase == Phase.WORKING and result == Result.IN_PROGRESS and unit != null \
-		and unit.hex == _site and get_target_health(unit.map, target) <= 0
+	return is_besieging() and get_target_health(unit.map, target) <= 0
 
 
-## Whether it's at its post next to the target (so the target is besieged).
+## Whether it's besieging: working, on a tile next to the target (so the
+## target is besieged - see Fobs.is_besieged()).
 func is_besieging() -> bool:
-	return phase == Phase.WORKING and result == Result.IN_PROGRESS and unit != null and unit.hex == _site
+	return phase == Phase.WORKING and result == Result.IN_PROGRESS and unit != null \
+		and Hex.distance(unit.hex, target) == 1
+
+
+## Each turn before anyone moves: on its way, it stops as soon as it's next
+## to the target and starts work there; once working, it spreads out (see
+## _spread()).
+func prepare() -> void:
+	if phase == Phase.TRAVELLING and Hex.distance(unit.hex, target) == 1 and unit.hex in get_ring(unit.map, target, unit.player.id):
+		unit.set_destination(unit.hex)  # Stops here.
+		on_arrived()
+		return
+	if phase == Phase.TRAVELLING:
+		super()
+		return
+	_spread()
+
+
+## The tiles round `h` that `faction`'s besiegers can stand on, in a fixed
+## order: passable, not a hub, nor another colony's structure that blocks
+## the way.
+static func get_ring(map: HexMap, h: Vector2i, faction: int) -> Array[Vector2i]:
+	var ring: Array[Vector2i] = []
+	for n in Hex.neighbors(h):
+		if not map.has_tile(n) or not map.is_passable(n) or map.get_player_at(n) != null:
+			continue
+		var tile := map.get_tile(n)
+		if Structure.blocks_movement(tile.structure) and tile.structure_owner != faction:
+			continue
+		ring.append(n)
+	ring.sort_custom(Hex.less)
+	return ring
+
+
+## Spreads our besiegers evenly round the target: if this one's tile has at
+## least 2 more of them than the emptiest tile of the ring, it walks to the
+## nearest such tile. Besiegers already on their way somewhere count where
+## they're going, so they spread one at a time, each seeing the others'
+## plans (see Player.start_units_turn()).
+func _spread() -> void:
+	var ring := get_ring(unit.map, target, unit.player.id)
+	if ring.size() < 2 or unit.has_destination():
+		return
+	var counts := {}
+	for h in ring:
+		counts[h] = 0
+	for u in unit.player.units:
+		if not u.mission is SiegeMission or (u.mission as SiegeMission).target != target \
+				or (u.mission as SiegeMission).phase != Phase.WORKING:
+			continue
+		var at: Vector2i = u.get_remaining_path().back() if u.has_destination() else u.hex
+		if counts.has(at):
+			counts[at] += 1
+	if not counts.has(unit.hex):
+		return
+	var fewest: int = counts.values().min()
+	if counts[unit.hex] < fewest + 2:
+		return
+	var best: Variant = null
+	for h in ring:
+		if counts[h] == fewest and (best == null or Hex.distance(unit.hex, h) < Hex.distance(unit.hex, best)):
+			best = h
+	if best != null:
+		unit.set_destination(best)
 
 
 func get_what() -> String:
@@ -206,12 +292,7 @@ func get_what() -> String:
 func _find_site(map: HexMap, from: Vector2i, faction: int) -> Variant:
 	var best: Variant = null
 	var best_cost := 0
-	for n in Hex.neighbors(target):
-		if not map.is_passable(n) or map.get_player_at(n) != null:
-			continue
-		var tile := map.get_tile(n)
-		if tile and Structure.blocks_movement(tile.structure) and tile.structure_owner != faction:
-			continue
+	for n in get_ring(map, target, faction):
 		var cost := 0
 		if n != from:
 			var path := map.find_path(from, n, faction)
