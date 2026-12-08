@@ -487,29 +487,48 @@ func _held() -> PackedFloat32Array:
 	return out
 
 
-## A cry cut short and a body hitting the ground: an infantryman or
-## civilian killed in battle.
+## An infantryman or civilian killed in battle: a blood splatter - a wet
+## slap, then a burst of droplets spattering all around (thick at first,
+## thinning out) over a short wet spray, and the body dropping. Gritty, no
+## voice.
 func _death() -> PackedFloat32Array:
-	var out := _buffer(0.9)
-	# The cry: a voice-like buzz sliding down, through two vowel-ish formants.
-	var cry := _buffer(0.9)
-	var phase := 0.0
-	for i in cry.size():
-		var t := float(i) / SFX_RATE
-		if t > 0.42:
-			break
-		phase += (260.0 - 160.0 * t / 0.42) / SFX_RATE
-		var buzz := 2.0 * fposmod(phase, 1.0) - 1.0
-		cry[i] = buzz * minf(t * 40.0, 1.0) * clampf((0.42 - t) * 12.0, 0.0, 1.0)
-	cry = _bandpass(cry, 500.0, 1400.0)
-	# The fall: a dull thump and a scuff.
-	var thump := [0.0]
-	_each_sample(out, 0.38, 0.5, func(i: int, t: float) -> void:
-		thump[0] += (60.0 + 50.0 * exp(-t * 25.0)) / SFX_RATE
-		out[i] += sin(TAU * thump[0]) * exp(-t * 14.0) * 1.2 + _rng.randf_range(-1, 1) * exp(-t * 30.0) * 0.4)
+	var length := 0.9
+	var out := _buffer(length)
+	# The slap that starts it: short and wet.
+	var slap := _buffer(length)
+	_each_sample(slap, 0.0, 0.12, func(i: int, t: float) -> void:
+		slap[i] = _rng.randf_range(-1, 1) * minf(t * 2000.0, 1.0) * exp(-t * 50.0))
+	var slap_bright := _bandpass(slap.duplicate(), 900.0, 5000.0)
+	var slap_body := _lowpass(slap, 500.0)
+	# The spray: a wet hiss fanning out.
+	var spray := _buffer(length)
+	_each_sample(spray, 0.01, 0.45, func(i: int, t: float) -> void:
+		var lumpy := 0.6 + 0.4 * _rng.randf()
+		spray[i] = _rng.randf_range(-1, 1) * minf(t * 80.0, 1.0) * exp(-t * 9.0) * lumpy)
+	spray = _bandpass(spray, 1200.0, 6000.0)
+	# The droplets: many little wet plips, each a tiny resonant blip at its
+	# own pitch, crowded at first and thinning out.
+	var drops := _buffer(length)
+	for k in 40:
+		var at := 0.01 + 0.5 * pow(_rng.randf(), 2.0)
+		var level := _rng.randf_range(0.25, 0.8) * (1.0 - at)
+		var centre := _rng.randf_range(900.0, 3800.0)
+		var f := 2.0 * sin(PI * centre / SFX_RATE)
+		var state := [0.0, 0.0]  # [low, band]
+		_each_sample(drops, at, 0.03, func(i: int, t: float) -> void:
+			var high: float = _rng.randf_range(-1, 1) * exp(-t * 300.0) - state[0] - 0.12 * state[1]
+			state[1] += f * high
+			state[0] += f * state[1]
+			drops[i] += state[1] * level)
+	# The body dropping: a soft, dull thump.
+	var fall := _buffer(length)
+	_each_sample(fall, 0.4, 0.4, func(i: int, t: float) -> void:
+		fall[i] = _rng.randf_range(-1, 1) * exp(-t * 18.0))
+	fall = _lowpass(_lowpass(fall, 220.0), 300.0)
 	for i in out.size():
-		out[i] += cry[i] * 0.9
-	return _lowpass(out, 3500.0)
+		out[i] = slap_bright[i] * 1.0 + slap_body[i] * 2.0 + spray[i] * 0.5 + drops[i] * 0.6 + fall[i] * 3.0
+	_saturate(out, 2.0)
+	return _smooth_edges(out, 0.003)
 
 
 # --- Effect building blocks ------------------------------------------------
