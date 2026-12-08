@@ -32,7 +32,7 @@ func is_passable() -> bool:
 
 
 func has_deposit() -> bool:
-	return deposit != null and not deposit.is_depleted()
+	return deposit != null
 
 
 func get_display_name() -> String:

@@ -136,7 +136,8 @@ map. It walks there and is based there from then on:
   based at a depot only by sending it there on Guard.
 - **QRF** stands by at the unit's base: in the QRF room for a unit based at
   the hub, inside the FOB for one based there (it sets off after enemies
-  on your structures within 5 tiles of the FOB, and next to the FOB).
+  on your structures, or next to your hub or any FOB, within 5 tiles of
+  the FOB).
   Depots have no QRF.
 - **Guard and QRF pick a base too.** Giving either in Mission Briefing,
   you pick where on the map: for Guard one of your FOBs or depots, for QRF
@@ -276,14 +277,18 @@ you've trained (see Units). Gold harvested or extracted past that is lost.
 The top bar shows the limit after your Gold, e.g. "3/4", in orange when it's
 full. (Gold you get back from a cancelled unit is kept even if it's over.)
 
-Every hub has at least one deposit of each resource within 4 tiles (but none
-right next to it), except Electrum: its deposits are only found more than
+Every hub has exactly 6 deposits within 4 tiles: 2 Titanium, 2 Sediment, 1
+Biomass and 1 Gold - one 2 tiles away, two 3 tiles away and three 4 tiles
+away (which is which is random), none right next to the hub, and none
+next to each other where there's room (so no colony starts with a tight
+cluster and short belt lines). Beyond 4
+tiles deposits are scattered at random. Electrum is different: its deposits are only found more than
 10 tiles from every hub and from each other - but every hub has one within
 15 tiles (a map that can't manage that is thrown away and a new one
 generated; if that keeps failing, the rules are bent so every hub still
 gets one). The Miner can carry it home 1
 a trip, or an extractor at the end of a belt line brings in 0.1 a turn.
-Every deposit holds 999, so in practice none ever runs out.
+Deposits never run out.
 
 ### Research
 
@@ -435,7 +440,13 @@ Civilian, Battle Groups, Ground and Air. Every tile has **Show** (centre the
 map on it) and **Recall**. A battle group is one tile with one Show and one
 Recall for the whole group; any of its units away from its star's tile get a
 bigger row of their own in it, with their own Show. The Battle Groups panel
-has the same Show and Recall for each group.
+has the same Show and Recall for each group, shows where each group is
+based, and has a **Rebase** button: pick your hub or an FOB on the map and
+the group - star and every unit - is based there straight away, even while
+some are healing or still on their way to it. Any rebase already given or
+under way is dropped; units at home walk over now, the rest once they're
+done. (Rebasing from Mission Briefing also turns round units still
+walking to the old base, and skips any already based there.)
 
 ### Battle groups
 
@@ -514,7 +525,14 @@ Only one unit heals at a time, 1 HP a turn; the rest wait their turn. The
 ones waiting are listed at the top of the room in healing order. Drag a unit
 onto another one in the queue to put it in that place. Surgical Wards and
 Repair Bays heal more units at once; Regen Labs and Machine Shops heal
-faster (all four come from the Rapid Recovery tech). Aircraft are repaired by refitting in the **Hangar** after every
+faster (all four come from the Rapid Recovery tech).
+
+**Skip healing** (Skip repair for armour) on a unit's card in the Med Bay or
+Garage - or an FOB's Med Bay - sends it out still hurt, on to whatever it
+would do once healed: Mission Briefing, its battle group, a duty it left to
+heal (QRF, say), or back to its base. Nothing sends it to heal again until
+it next goes out; when it comes home hurt after that, it heals as usual.
+Drag it back into the Med Bay to heal it after all. Aircraft are repaired by refitting in the **Hangar** after every
 flight (see Missions): they come out of it at full HP.
 
 ### Units
@@ -563,7 +581,8 @@ Gold only - 1, plus 1 for every military unit you've trained - and counts
 as one, so it raises the price of the next. Lost Guards aren't replaced by
 themselves (a tip explains this the first time one dies). Guards based at
 an FOB stand by on QRF there; at a Supply Depot they wait in its Guard
-Room. They take no part in Regroup or battle groups.
+Room. A Guard back inside its FOB with nothing to do (healed, say) goes
+straight back on QRF there. They take no part in Regroup or battle groups.
 
 While a Guard can be recruited somewhere (a place under 3 Guards, and you
 can afford one), the End Turn button says **Next** and idle turns stop
@@ -696,7 +715,9 @@ area joins in (units at their own hub stay safe), and battles whose areas
 overlap become one. Everyone in it stops for the turn, and one round is
 fought:
 
-1. Each colony's units are put in a list in random order - hurt ones too.
+1. Each colony's units are put in a list in random order - hurt ones too -
+   except that civilians always go last (aircraft are mixed in with the
+   rest of the military units).
    The lists take turns highest **initiative** first (colonies with the same
    initiative go in a random order). The sides take turns: each turn, a
    side's next unit still in the fight fires. If a unit was killed or broken
@@ -718,7 +739,11 @@ Units still sharing a tile next turn fight another round. Damaged units
 show a health bar, and heal in the hub once they get home (see Healing).
 
 After each turn the camera moves to every battle and replays it shot by
-shot. The top of the screen shows each side's initiative (highest fires
+shot. Each unit fires its own kind of shot: Assault Infantry,
+Anti-Aircraft Guns and Fighters a machine-gun spray, Tanks a big shell,
+Fighter Bombers and Stinger Infantry missiles, and everyone else a single
+bullet (looks only - it doesn't change the damage; storming a FOB or depot
+shows plain bullets). The top of the screen shows each side's initiative (highest fires
 first). **Skip** jumps to the end of one battle; **Skip all battles** (or
 **Space**) skips the rest for that turn at once.
 
@@ -792,8 +817,8 @@ refits in the Hangar for 10 turns (1 less per Flight Crew Quarters), which
 repairs it fully. It then goes to Mission Briefing - or, on Intercept duty,
 straight back on standby.
 
-In battle, aircraft fire before any ground unit and always shoot enemy
-aircraft first. Most ground units do only 2 damage to aircraft; the
+In battle, aircraft fire in among the other military units and always
+shoot enemy aircraft first. Most ground units do only 2 damage to aircraft; the
 Anti-Aircraft Gun and Stinger Infantry do 10. In the battle replay aircraft
 fly above their hexes, and ones shot down crash and burn.
 
@@ -818,10 +843,11 @@ units at all, and do only 2 to aircraft.
 **QRF (quick reaction force).** QRF units don't move with everyone else.
 Once every other unit has finished moving, each QRF unit heads for the
 nearest enemy standing on one of your structures (extractors and conveyor
-belts; foundations and bridges can't be owned) or right next to your hub,
-hoping to start a battle - but only enemies within 5 tiles of its base (the
+belts; foundations and bridges can't be owned) or in your **territory** -
+right next to your hub or any of your FOBs - hoping to start a battle - but only enemies within 5 tiles of its base (the
 hub, or its FOB). It picks again every turn, and walks back to the
-QRF room once no enemies are left there. It stays on duty with no time
+QRF room once no enemies are left there. Territories can overlap (two
+rivals' FOBs 2 tiles apart): both sides' QRF then answer there. It stays on duty with no time
 limit, until you drag it out of the QRF room (or recall it). A hurt QRF
 unit standing by goes to the Med Bay or Garage and comes back on duty once
 healed; one that breaks in battle does the same once it's home.

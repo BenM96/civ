@@ -280,7 +280,7 @@ func _make_fob_card(u: Unit, status: String, room_id := "") -> PanelContainer:
 	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(name_label)
 	var hp := Label.new()
-	hp.text = "HP %d/%d" % [u.health, u.max_health]
+	hp.text = "HP %d/%d" % [u.get_shown_health(), u.max_health]
 	hp.add_theme_font_size_override("font_size", 12)
 	if u.is_injured():
 		hp.add_theme_color_override("font_color", Color(1.0, 0.45, 0.35))
@@ -294,7 +294,8 @@ func _make_fob_card(u: Unit, status: String, room_id := "") -> PanelContainer:
 
 
 ## The buttons on the card of a unit inside: Rebase for one in the Guard
-## Room, Heal at hub for a hurt one (not one already setting out).
+## Room, Skip healing for one in the Med Bay, Heal at hub for a hurt one (not
+## one already setting out).
 func _add_card_buttons(lines: VBoxContainer, u: Unit, room_id: String) -> void:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 6)
@@ -305,6 +306,8 @@ func _add_card_buttons(lines: VBoxContainer, u: Unit, room_id: String) -> void:
 			rebase.disabled = true
 			rebase.tooltip_text = "Can't: enemy Infantry are about to storm it - nobody can leave."
 		row.add_child(rebase)
+	if u.is_injured() and room_id == MedBayRoom.ID:
+		row.add_child(_skip_healing_button(u))
 	if u.is_injured() and room_id != AirlockRoom.ID:
 		row.add_child(_heal_at_hub_button(u))
 	if row.get_child_count() > 0:
@@ -350,7 +353,7 @@ func _make_fob_group_block(group: BattleGroupUnit, room_id: String, in_room: Arr
 		lines.add_child(_small_text("+%d elsewhere" % away if not here.is_empty() or star_here else "Its units are elsewhere"))
 	var tip := PackedStringArray([group.display_name + (": " + group.get_status_text() if star_here else "")])
 	for u in members:
-		tip.append("  %s (HP %d/%d) - %s" % [u.display_name, u.health, u.max_health, u.get_status_text()])
+		tip.append("  %s (HP %d/%d) - %s" % [u.display_name, u.get_shown_health(), u.max_health, u.get_status_text()])
 	if star_here:
 		tip.append("Drag to another room to move the group.")
 		card.mouse_default_cursor_shape = Control.CURSOR_DRAG

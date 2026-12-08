@@ -156,9 +156,7 @@ func process_research() -> void:
 
 
 ## Each producing extractor adds its output to its progress (in hundredths);
-## every full 100 delivers 1 unit from its deposit. An extractor whose
-## deposit runs dry is dismantled, leaving the conveyor belt it was built on
-## (so a line running through it stays connected).
+## every full 100 delivers 1 unit from its deposit (deposits never run out).
 func process_extractors() -> void:
 	# Forget progress on tiles that are no longer our extractors.
 	for h in _extractor_progress.keys():
@@ -172,18 +170,7 @@ func process_extractors() -> void:
 		var whole := progress / 100
 		_extractor_progress[h] = progress % 100
 		if whole > 0:
-			add_resource(deposit.type, deposit.extract(whole))
-		if deposit.is_depleted():
-			player.map.set_structure(h, Structure.Type.CONVEYOR, player.id)
-			_extractor_progress.erase(h)
-			player.unit_event.emit("Extractor at (%d, %d) has exhausted its %s deposit and was removed (the belt stays)"
-				% [h.x, h.y, deposit.get_display_name()])
-	# Any other extractor of ours whose deposit has run dry (e.g. harvested
-	# out by a Miner) is dismantled too.
-	for h in player._network.keys():  # A copy: changing a tile rebuilds _network.
-		var tile := player.map.get_tile(h)
-		if tile.structure == Structure.Type.EXTRACTOR and tile.structure_owner == player.id and not tile.has_deposit():
-			player.map.set_structure(h, Structure.Type.CONVEYOR, player.id)
+			add_resource(deposit.type, whole)
 
 
 ## "Starvation" step: if biomass production is below zero, one unit starves

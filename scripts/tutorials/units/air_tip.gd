@@ -12,6 +12,6 @@ func _init() -> void:
 		"  - Intercept: wait in the Hangar and attack enemy aircraft that enter your territory.\n" +
 		"  - Standby: wait in the Hangar until you send it out.\n" +
 		"  - Sortie: press its Sortie button, then click a tile on the map to attack it.\n\n" +
-		"In battle, aircraft shoot before ground units, and most ground units do only 2 damage " +
-		"to them.")
+		"In battle, aircraft take their turns to fire mixed in with your other military units, " +
+		"always aiming at enemy aircraft first. Most ground units do only 2 damage to them.")
 	unit_type = Unit.UnitType.AIR

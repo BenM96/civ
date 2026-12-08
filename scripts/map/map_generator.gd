@@ -16,6 +16,13 @@ const CONTROL_POINT_SPACING := 4
 const HUB_LAYOUT_TRIES := 300
 ## New maps tried before bending the remote-deposit rules (see create_world()).
 const WORLD_TRIES := 20
+## Every hub has exactly these deposits within START_RADIUS tiles, at the
+## START_RINGS distances (see place_start_deposits()).
+const START_DEPOSITS := [ResourceDeposit.Type.TITANIUM, ResourceDeposit.Type.TITANIUM,
+	ResourceDeposit.Type.SEDIMENT, ResourceDeposit.Type.SEDIMENT,
+	ResourceDeposit.Type.BIOMASS, ResourceDeposit.Type.GOLD]
+const START_RINGS := [2, 3, 3, 4, 4, 4]
+const START_RADIUS := 4
 
 var map: HexMap
 ## How many colonies (hubs) the world is for, the player's included.
@@ -24,8 +31,6 @@ var colony_count := 5
 var min_player_distance := 10
 ## ...and at least this far in from the map's edge.
 var min_edge_distance := 5
-## Every hub has one deposit of each (non-remote) resource within this.
-var starting_deposit_radius := 4
 ## Where each colony's hub goes, indexed by faction (player first).
 var _hub_spots: Array[Vector2i] = []
 
@@ -59,7 +64,7 @@ static func fill_tiles(map: HexMap, seed_value: int) -> void:
 
 ## Makes a fresh world for `colony_count` colonies and returns where each
 ## colony's hub goes, indexed by faction (player first): a new map with
-## every kind of resource near each hub but none right next to it, and a
+## the same six deposits round each hub (see place_start_deposits()), and a
 ## control point for each. If a
 ## hub is left without Electrum in reach (see
 ## ResourceType.max_distance_from_hubs), starts again on a new random map -
@@ -68,8 +73,7 @@ static func fill_tiles(map: HexMap, seed_value: int) -> void:
 func create_world() -> Array[Vector2i]:
 	for attempt in WORLD_TRIES:
 		_generate_world()
-		clear_deposits_around(_hub_spots)
-		guarantee_deposits_near(_hub_spots, starting_deposit_radius)
+		place_start_deposits(_hub_spots)
 		var last_try := attempt == WORLD_TRIES - 1 or map.map_seed != 0
 		if place_remote_deposits(_hub_spots, last_try):  # Electrum, far from everyone.
 			break
@@ -209,7 +213,7 @@ static func _scatter_deposits(map: HexMap, rng: RandomNumberGenerator) -> void:
 			if info.is_remote() or not info.can_spawn_on(tile.terrain):
 				continue
 			if rng.randf() < info.spawn_chance * map.deposit_density:
-				tile.deposit = ResourceDeposit.create_random(info.type, h, rng)
+				tile.deposit = ResourceDeposit.new(info.type, h)
 				break
 
 
@@ -252,14 +256,14 @@ func place_remote_deposits(hub_spots: Array[Vector2i], force := false) -> bool:
 						% [info.display_name, info.max_distance_from_hubs, spot])
 					all_served = false
 					continue
-				map.tiles[h].deposit = ResourceDeposit.create_random(info.type, h, rng)
+				map.tiles[h].deposit = ResourceDeposit.new(info.type, h)
 				mine.append(h)
 		for h in candidates:
 			if not _farther_than(h, mine, info.min_spacing):
 				continue
 			if not hub_spots.any(func(spot: Vector2i) -> bool: return not map.find_path(spot, h).is_empty()):
 				continue
-			map.tiles[h].deposit = ResourceDeposit.create_random(info.type, h, rng)
+			map.tiles[h].deposit = ResourceDeposit.new(info.type, h)
 			mine.append(h)
 		if mine.is_empty():
 			push_warning("No room for any %s deposit on this map" % info.display_name)
@@ -372,56 +376,55 @@ func _farther_than(h: Vector2i, spots: Array[Vector2i], distance: int) -> bool:
 			return false
 	return true
 
-
-## Makes sure every colony starts with one deposit of every resource type
-## within `radius` map.tiles of its hub. Wherever one is missing, it's added on a
-## free tile 2..radius away that the hub can reach - on the resource's usual
-## terrain if there is any, otherwise on any open ground. Uses the map's
-## seed, so the same map always gets the same deposits.
-func guarantee_deposits_near(hub_spots: Array[Vector2i], radius: int) -> void:
+## Gives every colony exactly its START_DEPOSITS within START_RADIUS tiles
+## of its hub - 2 Titanium, 2 Sediment, 1 Biomass and 1 Gold - and nothing
+## else there: one START_RINGS distance each (one 2 tiles away, two 3 away,
+## three 4 away; none right next to the hub, nor next to each other), which
+## resource goes where picked at random. Each goes on a free open tile at that distance the hub
+## can reach, on the resource's usual terrain if there is one. Beyond
+## START_RADIUS the random scatter (fill_tiles()) is left as it is. Uses the
+## map's seed, so the same map always gets the same deposits.
+func place_start_deposits(hub_spots: Array[Vector2i]) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = map.last_seed + 3
 	for spot in hub_spots:
-		for type in ResourceDeposit.Type.values():
-			if ResourceDeposit.get_info(type).is_remote():
-				continue  # Only ever far from hubs (see place_remote_deposits()).
-			if _has_deposit_near(spot, type, radius):
-				continue
-			var preferred: Array[Vector2i] = []
-			var fallback: Array[Vector2i] = []
-			for h in map.tiles:
-				var tile: HexTile = map.tiles[h]
-				var d := Hex.distance(h, spot)
-				if d < 2 or d > radius or tile.deposit != null or not tile.is_passable() or h in hub_spots:
-					continue
-				if map.find_path(spot, h).is_empty():
-					continue
-				if ResourceDeposit.can_spawn_on(type, tile.terrain):
-					preferred.append(h)
-				else:
-					fallback.append(h)
-			var choices := preferred if not preferred.is_empty() else fallback
-			if choices.is_empty():
-				push_warning("No room for a %s deposit near %s" % [ResourceDeposit.get_type_name(type), spot])
-				continue
-			var h: Vector2i = choices[rng.randi_range(0, choices.size() - 1)]
-			map.tiles[h].deposit = ResourceDeposit.create_random(type, h, rng)
+		for h in Hex.within(spot, START_RADIUS):
+			map.remove_deposit(h)
+	for spot in hub_spots:
+		var types: Array = START_DEPOSITS.duplicate()
+		SeededRandom.shuffle(types, rng)
+		for i in types.size():
+			_add_deposit_at(spot, types[i], START_RINGS[i], hub_spots, rng)
 	map.redraw_all()
 
 
-## Removes every deposit on, or right next to, each hub spot, so no colony
-## starts with resources on its doorstep. Do this before
-## guarantee_deposits_near(), which then refills anything missing further out.
-func clear_deposits_around(hub_spots: Array[Vector2i]) -> void:
-	for spot in hub_spots:
-		map.remove_deposit(spot)
-		for n in Hex.neighbors(spot):
-			map.remove_deposit(n)
-
-
-func _has_deposit_near(center: Vector2i, type: ResourceDeposit.Type, radius: int) -> bool:
-	for h in map.tiles:
-		var tile: HexTile = map.tiles[h]
-		if tile.deposit and tile.deposit.type == type and h != center and Hex.distance(h, center) <= radius:
-			return true
+## Adds a `type` deposit on a free open tile exactly `distance` from `spot`
+## that the hub there can reach. Best is a tile with no deposit next to it
+## (so a colony's start deposits are spread out, not clustered for short
+## belt lines), then one on the resource's usual terrain; failing a spaced
+## tile it takes a crowded one. Returns whether there was room.
+func _add_deposit_at(spot: Vector2i, type: ResourceDeposit.Type, distance: int,
+		hub_spots: Array[Vector2i], rng: RandomNumberGenerator) -> bool:
+	var buckets: Array = [[], [], [], []]  # Spaced+usual, spaced, crowded+usual, crowded.
+	for h in Hex.within(spot, distance):
+		var tile := map.get_tile(h)
+		if tile == null or Hex.distance(h, spot) != distance or tile.deposit != null \
+				or not tile.is_passable() or h in hub_spots:
+			continue
+		if map.find_path(spot, h).is_empty():
+			continue
+		var crowded := Hex.neighbors(h).any(func(n: Vector2i) -> bool:
+			return map.get_tile(n) != null and map.get_tile(n).deposit != null)
+		var usual := ResourceDeposit.can_spawn_on(type, tile.terrain)
+		buckets[(2 if crowded else 0) + (0 if usual else 1)].append(h)
+	for i in buckets.size():
+		var choices: Array = buckets[i]
+		if choices.is_empty():
+			continue
+		if i >= 2:
+			push_warning("No spaced-out room for a %s deposit %d tiles from %s" % [ResourceDeposit.get_type_name(type), distance, spot])
+		var h: Vector2i = choices[rng.randi_range(0, choices.size() - 1)]
+		map.tiles[h].deposit = ResourceDeposit.new(type, h)
+		return true
+	push_warning("No room for a %s deposit %d tiles from %s" % [ResourceDeposit.get_type_name(type), distance, spot])
 	return false

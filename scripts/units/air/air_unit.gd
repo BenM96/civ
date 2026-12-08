@@ -10,8 +10,8 @@ extends Unit
 ## AirCommandPanel): on Intercept or Standby (Unit.air_duty), going back
 ## there after every flight.
 ##
-## In battle they fire before any ground unit and always shoot enemy
-## aircraft first (see Combat, get_target_preference()).
+## In battle they fire in among the other military units and always shoot
+## enemy aircraft first (see Combat, get_target_preference()).
 ##
 ## Drawn as a top-down outline of the aircraft (see `silhouette` and
 ## UnitIcons.draw_aircraft()), above the ground units on its tile, pointing the

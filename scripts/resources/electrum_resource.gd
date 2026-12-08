@@ -10,8 +10,6 @@ func _init() -> void:
 	type = ResourceDeposit.Type.ELECTRUM
 	display_name = "Electrum"
 	color = Color(0.15, 0.55, 1.0)
-	min_amount = 999
-	max_amount = 999
 	spawn_chance = 0.0  # Placed by distance instead (below).
 	terrains = [Terrain.Type.REGOLITH, Terrain.Type.DUST_PLAINS, Terrain.Type.DUNES, Terrain.Type.HIGHLANDS]
 	min_distance_from_hubs = 6  # "More than": so 7 or further.

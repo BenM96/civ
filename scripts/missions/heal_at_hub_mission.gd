@@ -70,7 +70,7 @@ func get_invalid_reason(u: Unit) -> String:
 		return "%s isn't inside its FOB or depot" % u.display_name
 	if not u.is_injured():
 		return "%s isn't hurt" % u.display_name
-	if u.player.get_healing_room_for(u) == null:
+	if u.player.get_healing_room_for(u, true) == null:
 		return "the hub has nowhere to %s %s" % ["repair" if u.unit_type == Unit.UnitType.ARMOUR else "heal", u.display_name]
 	if u.player.fobs.is_locked_in(u):
 		return "enemy Infantry are about to storm it - nobody can leave"

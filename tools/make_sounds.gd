@@ -49,7 +49,7 @@ func _make_sfx() -> void:
 	_save_mono("hit", _hit(), 0.6)
 	_save_mono("ricochet", _ricochet(), 0.4)
 	_save_mono("explosion", _explosion(), 0.8)
-	_save_mono("plane_fall", _plane_fall(), 0.45)
+	_save_mono("plane_fall", _plane_fall(), 0.85)
 	_save_mono("flee", _flee(), 0.4)
 	# Structure replays (StrikeView, and assaults in BattleView). Made after
 	# the rest, so adding them didn't change the dice for the sounds above.
@@ -62,6 +62,9 @@ func _make_sfx() -> void:
 	_save_mono("captured", _captured(), 0.65)
 	_save_mono("held", _held(), 0.6)
 	_save_mono("death", _death(), 0.6)
+	_save_mono("shot_spray", _shot_spray(), 0.6)
+	_save_mono("shot_missile", _shot_missile(), 0.6)
+	_save_mono("plane_crash", _plane_crash(), 0.95)
 	print("Sound effects written to ", SFX_DIR)
 
 
@@ -184,62 +187,107 @@ func _battle_start() -> PackedFloat32Array:
 	return out
 
 
-## A rifle crack: infantry firing.
+## A rifle shot: a sharp supersonic crack, the muzzle blast's thump and its
+## echo off the rocks. Noise only (no tones), driven hard for grit.
 func _shot_rifle() -> PackedFloat32Array:
-	var out := _buffer(0.35)
-	for i in out.size():
-		var t := float(i) / SFX_RATE
-		out[i] = _rng.randf_range(-1, 1) * exp(-t * 28.0) + sin(TAU * (160.0 - t * 200.0) * t) * exp(-t * 35.0) * 0.8
-	return _lowpass(_highpass(out, 300.0), 6000.0)
+	var out := _buffer(0.6)
+	_gunshot(out, 0.0, 1.0, 1.0)
+	return _outdoors(out, 0.6)
 
 
-## A cannon boom: armour firing.
+## A machine-gun burst (Assault Infantry, Anti-Aircraft Guns, Fighters): a
+## string of quick, slightly uneven rounds and their echo.
+func _shot_spray() -> PackedFloat32Array:
+	var out := _buffer(0.95)
+	var at := 0.0
+	for k in 7:
+		_gunshot(out, at, _rng.randf_range(0.75, 1.0), _rng.randf_range(0.85, 1.15))
+		at += _rng.randf_range(0.058, 0.072)
+	return _outdoors(out, 0.5)
+
+
+## A tank gun: a huge blast with a deep body, the shock rattling, then a
+## long rumble rolling off across the ground.
 func _shot_cannon() -> PackedFloat32Array:
-	var out := _buffer(0.9)
-	var phase := 0.0
+	var out := _buffer(1.6)
+	var boom := _buffer(1.6)
+	_each_sample(boom, 0.0, 1.6, func(i: int, t: float) -> void:
+		boom[i] = _rng.randf_range(-1, 1) * (exp(-t * 7.0) + 0.25 * exp(-t * 1.8)))
+	boom = _lowpass(_lowpass(boom, 220.0), 300.0)
+	var blast := _buffer(1.6)
+	_each_sample(blast, 0.0, 0.4, func(i: int, t: float) -> void:
+		blast[i] = _rng.randf_range(-1, 1) * exp(-t * 22.0))
+	blast = _lowpass(blast, 2500.0)
+	_each_sample(out, 0.0, 0.006, func(i: int, t: float) -> void:
+		out[i] += _rng.randf_range(-1, 1) * 1.4)  # The crack of the charge.
 	for i in out.size():
-		var t := float(i) / SFX_RATE
-		phase += (40.0 + 110.0 * exp(-t * 12.0)) / SFX_RATE
-		out[i] = sin(TAU * phase) * exp(-t * 5.0) + _rng.randf_range(-1, 1) * exp(-t * 9.0) * 0.7
-	return _lowpass(out, 1800.0)
+		out[i] += boom[i] * 9.0 + blast[i] * 1.6
+	_saturate(out, 2.5)
+	return _outdoors(out, 0.45)
 
 
-## A short burst from an autocannon: aircraft firing.
+## Aircraft guns (Choppers, Bombers): a fast, heavier rattle of cannon fire.
 func _shot_air() -> PackedFloat32Array:
-	var out := _buffer(0.45)
-	for shot in 4:
-		var start := shot * 0.075
-		for i in out.size():
-			var t := float(i) / SFX_RATE - start
-			if t < 0.0:
-				continue
-			out[i] += _rng.randf_range(-1, 1) * exp(-t * 45.0) * 0.8 + sin(TAU * 220.0 * t) * exp(-t * 50.0) * 0.5
-	return _lowpass(_highpass(out, 200.0), 5000.0)
+	var out := _buffer(0.8)
+	for k in 5:
+		_gunshot(out, k * 0.05 + _rng.randf_range(0.0, 0.006), _rng.randf_range(0.8, 1.0), 0.7)
+	return _outdoors(out, 0.35)
 
 
-## A metal thump: a shot landing.
+## A missile launch (Fighter Bombers, Stinger Infantry): the pop of the
+## ejection charge, then the motor's ragged roar tearing away.
+func _shot_missile() -> PackedFloat32Array:
+	var out := _buffer(1.1)
+	_gunshot(out, 0.0, 0.6, 0.8)
+	var roar := _buffer(1.1)
+	_each_sample(roar, 0.07, 1.0, func(i: int, t: float) -> void:
+		var env := minf(t * 30.0, 1.0) * exp(-t * 3.2)
+		var sputter := 0.6 + 0.4 * _rng.randf()  # The motor's rough burn.
+		roar[i] = _rng.randf_range(-1, 1) * env * sputter)
+	roar = _bandpass(roar, 400.0, 3500.0)
+	var rumble := _buffer(1.1)
+	_each_sample(rumble, 0.07, 1.0, func(i: int, t: float) -> void:
+		rumble[i] = _rng.randf_range(-1, 1) * minf(t * 20.0, 1.0) * exp(-t * 4.0))
+	rumble = _lowpass(rumble, 250.0)
+	for i in out.size():
+		out[i] += roar[i] * 1.6 + rumble[i] * 3.0
+	_saturate(out, 1.8)
+	return _outdoors(out, 0.3)
+
+
+## A round striking home: a dull thud with a short metallic bite (no
+## ringing tone).
 func _hit() -> PackedFloat32Array:
-	var out := _buffer(0.3)
-	var phase := 0.0
+	var out := _buffer(0.4)
+	var thud := _buffer(0.4)
+	_each_sample(thud, 0.0, 0.4, func(i: int, t: float) -> void:
+		thud[i] = _rng.randf_range(-1, 1) * exp(-t * 22.0))
+	thud = _lowpass(_lowpass(thud, 400.0), 500.0)
+	var bite := _buffer(0.4)
+	_each_sample(bite, 0.0, 0.1, func(i: int, t: float) -> void:
+		bite[i] = _rng.randf_range(-1, 1) * exp(-t * 70.0))
+	bite = _bandpass(bite, 1800.0, 4500.0)
 	for i in out.size():
-		var t := float(i) / SFX_RATE
-		phase += (90.0 + 160.0 * exp(-t * 30.0)) / SFX_RATE
-		out[i] = sin(TAU * phase) * exp(-t * 18.0) + _rng.randf_range(-1, 1) * exp(-t * 40.0) * 0.6 \
-			+ sin(TAU * 720.0 * t) * exp(-t * 25.0) * 0.25
-	return _lowpass(out, 3000.0)
+		out[i] = thud[i] * 6.0 + bite[i] * 1.5
+	_saturate(out, 2.0)
+	return _smooth_edges(out, 0.003)
 
 
-## A whining ricochet: a shot that does nothing.
+## A round glancing off: a sharp tick and a short, rough whizz away.
 func _ricochet() -> PackedFloat32Array:
-	var out := _buffer(0.55)
-	var phase := 0.0
+	var out := _buffer(0.4)
+	_each_sample(out, 0.0, 0.01, func(i: int, t: float) -> void:
+		out[i] += _rng.randf_range(-1, 1) * exp(-t * 400.0))
+	var whizz := _buffer(0.4)
+	var phase := [0.0]
+	_each_sample(whizz, 0.01, 0.35, func(i: int, t: float) -> void:
+		phase[0] += (2200.0 - 2400.0 * t + 300.0 * _rng.randf_range(-1, 1)) / SFX_RATE
+		var env := minf(t * 150.0, 1.0) * exp(-t * 11.0)
+		whizz[i] = (sin(TAU * phase[0]) * 0.35 + _rng.randf_range(-1, 1)) * env)
+	whizz = _bandpass(whizz, 900.0, 5000.0)
 	for i in out.size():
-		var t := float(i) / SFX_RATE
-		var freq := 2600.0 - 1500.0 * t / 0.55 + 60.0 * sin(TAU * 30.0 * t)
-		phase += freq / SFX_RATE
-		out[i] = sin(TAU * phase) * minf(t * 200.0, 1.0) * exp(-t * 6.0) \
-			+ _rng.randf_range(-1, 1) * exp(-t * 200.0) * 0.5
-	return out
+		out[i] += whizz[i] * 0.8
+	return _smooth_edges(out, 0.003)
 
 
 ## A long rumbling blast: a unit destroyed.
@@ -251,20 +299,72 @@ func _explosion() -> PackedFloat32Array:
 		phase += (35.0 + 60.0 * exp(-t * 6.0)) / SFX_RATE
 		var crackle := _rng.randf_range(-1, 1) if _rng.randf() < 0.02 * exp(-t * 2.0) else 0.0
 		out[i] = _rng.randf_range(-1, 1) * exp(-t * 3.2) + sin(TAU * phase) * exp(-t * 3.0) * 0.9 + crackle * 0.6
-	return _lowpass(out, 900.0)
+	return _outdoors(_lowpass(out, 900.0), 0.3)
 
 
-## A falling whistle: an aircraft shot down (Sound plays the explosion when
-## it hits the ground).
+## An aircraft shot down (Sound plays the explosion when it hits the
+## ground): a dull bang as it's hit, then its engine swooping past and away
+## like a plane diving by - "neeeeowww": the note slides down (Doppler) as
+## it swells and fades, with a soft rush of air. Kept low and smooth.
 func _plane_fall() -> PackedFloat32Array:
-	var out := _buffer(0.9)
-	var phase := 0.0
+	var length := 0.9
+	var out := _buffer(length)
+	var bang := _buffer(length)
+	_gunshot(bang, 0.0, 1.0, 1.6)  # The hit that brings it down.
+	bang = _lowpass(bang, 1500.0)
+	# The engine: a warm, buzzy drone whose pitch drops as it passes.
+	var engine := _buffer(length)
+	var phase := [0.0]
+	var phase2 := [0.0]
+	_each_sample(engine, 0.03, length - 0.03, func(i: int, t: float) -> void:
+		var x := t / (length - 0.03)
+		var passing := 1.0 / (1.0 + exp(-(x - 0.45) * 9.0))  # 0 coming, 1 gone.
+		var freq := 210.0 - 120.0 * passing
+		phase[0] += freq / SFX_RATE
+		phase2[0] += freq * 0.5 * 1.003 / SFX_RATE  # A low under-note.
+		var saw := 2.0 * fposmod(phase[0], 1.0) - 1.0
+		var low := sin(TAU * phase2[0])
+		var swell := minf(t * 10.0, 1.0) * (0.5 + 0.5 * sin(PI * minf(x * 1.1, 1.0)))
+		engine[i] = (saw * 0.6 + low * 0.8 + _rng.randf_range(-1, 1) * 0.15) * swell)
+	engine = _lowpass(_lowpass(engine, 900.0), 1100.0)
+	# The rush of air, soft and low, peaking as it goes by.
+	var rush := _buffer(length)
+	_each_sample(rush, 0.03, length - 0.03, func(i: int, t: float) -> void:
+		var x := t / (length - 0.03)
+		rush[i] = _rng.randf_range(-1, 1) * sin(PI * x))
+	rush = _bandpass(rush, 150.0, 1200.0)
+	for i in out.size():
+		out[i] = bang[i] * 0.8 + engine[i] * 1.2 + rush[i] * 0.8
+	_saturate(out, 1.2)
+	return _smooth_edges(out, 0.01)
+
+
+## A shot-down aircraft hitting the ground: a hard crunch of metal, a big
+## blast with a deep thump, debris clattering down and a rolling echo.
+## Driven hard, so it's loud.
+func _plane_crash() -> PackedFloat32Array:
+	var length := 2.0
+	var out := _buffer(length)
+	var thump := _buffer(length)
+	_each_sample(thump, 0.0, length, func(i: int, t: float) -> void:
+		thump[i] = _rng.randf_range(-1, 1) * (exp(-t * 6.0) + 0.3 * exp(-t * 1.5)))
+	thump = _lowpass(_lowpass(thump, 160.0), 220.0)
+	var blast := _buffer(length)
+	_each_sample(blast, 0.0, length, func(i: int, t: float) -> void:
+		blast[i] = _rng.randf_range(-1, 1) * (exp(-t * 9.0) + 0.2 * exp(-t * 2.0)))
+	blast = _lowpass(blast, 1800.0)
+	var crunch := _buffer(length)
+	_each_sample(crunch, 0.0, 0.25, func(i: int, t: float) -> void:
+		crunch[i] = _rng.randf_range(-1, 1) * exp(-t * 25.0))
+	crunch = _bandpass(crunch, 600.0, 3000.0)
+	_gunshot(out, 0.0, 1.5, 2.0)  # The initial crack.
 	for i in out.size():
 		var t := float(i) / SFX_RATE
-		phase += (1500.0 - 1150.0 * t / 0.9) / SFX_RATE
-		out[i] = sin(TAU * phase) * minf(t * 20.0, 1.0) * clampf((0.9 - t) * 20.0, 0.0, 1.0) * 0.7 \
-			+ _rng.randf_range(-1, 1) * 0.15
-	return _lowpass(out, 3000.0)
+		if t > 0.15 and _rng.randf() < 0.004 * exp(-(t - 0.15) * 2.5):
+			out[i] += _rng.randf_range(-0.8, 0.8)  # Debris.
+		out[i] += thump[i] * 12.0 + blast[i] * 2.2 + crunch[i] * 1.5
+	_saturate(out, 3.0)
+	return _outdoors(out, 0.4)
 
 
 ## A quick whoosh: a unit breaks and runs.
@@ -331,16 +431,27 @@ func _bomber_drone() -> PackedFloat32Array:
 	return _lowpass(out, 900.0)
 
 
-## A short falling whistle: a bomb dropping.
+## A bomb dropping: the rough rush of air over its fins, sliding down in
+## pitch and swelling as it falls. Filtered noise, no clean tone.
 func _bomb_whistle() -> PackedFloat32Array:
 	var length := 0.6
 	var out := _buffer(length)
-	var phase := 0.0
+	# Noise through a resonant band-pass whose centre sweeps down (a state
+	# variable filter, retuned every sample).
+	var low := 0.0
+	var band := 0.0
 	for i in out.size():
 		var t := float(i) / SFX_RATE
-		phase += (2200.0 - 1300.0 * t / length) / SFX_RATE
-		out[i] = sin(TAU * phase) * minf(t * 30.0, 1.0) * clampf((length - t) * 25.0, 0.0, 1.0) * 0.6
-	return out
+		var centre := 1900.0 - 1100.0 * t / length
+		var f := 2.0 * sin(PI * centre / SFX_RATE)
+		var high := _rng.randf_range(-1, 1) - low - 0.35 * band
+		band += f * high
+		low += f * band
+		var swell := minf(t * 12.0, 1.0) * (0.35 + 0.65 * t / length) * clampf((length - t) * 40.0, 0.0, 1.0)
+		out[i] = (band * 0.5 + _rng.randf_range(-1, 1) * 0.25) * swell
+	out = _bandpass(out, 250.0, 5000.0)
+	_saturate(out, 1.5)
+	return _smooth_edges(out, 0.004)
 
 
 ## A door blown in: a sharp bang, then splintering.
@@ -476,6 +587,49 @@ func _highpass(data: PackedFloat32Array, cutoff: float, rate := SFX_RATE) -> Pac
 
 func _bandpass(data: PackedFloat32Array, low: float, high: float) -> PackedFloat32Array:
 	return _lowpass(_highpass(data, low), high)
+
+
+## Adds one gunshot at `start`: a sharp crack (the bullet), the muzzle
+## blast's noisy body and a low thump. `size` scales how deep and long it
+## is (1 = a rifle).
+func _gunshot(out: PackedFloat32Array, start: float, level: float, size: float) -> void:
+	var length := 0.25 * size
+	var crack := _buffer(length + 0.01)
+	var body := _buffer(length + 0.01)
+	var thump := _buffer(length + 0.01)
+	for i in crack.size():
+		var t := float(i) / SFX_RATE
+		crack[i] = _rng.randf_range(-1, 1) * exp(-t * 300.0 / size)
+		body[i] = _rng.randf_range(-1, 1) * exp(-t * 32.0 / size)
+		thump[i] = _rng.randf_range(-1, 1) * exp(-t * 45.0 / size)
+	crack = _highpass(crack, 1500.0)
+	body = _bandpass(body, 250.0, 4000.0)
+	thump = _lowpass(_lowpass(thump, 180.0 / size), 250.0)
+	var first := int(start * SFX_RATE)
+	for i in crack.size():
+		if first + i >= out.size():
+			break
+		out[first + i] += (crack[i] * 1.2 + body[i] * 0.9 + thump[i] * 5.0) * level
+
+
+## Drives `data` into soft clipping (tanh): rougher, denser, less clean.
+func _saturate(data: PackedFloat32Array, drive: float) -> void:
+	var norm := tanh(drive)
+	for i in data.size():
+		data[i] = tanh(data[i] * drive) / norm
+
+
+## Distorts a little and adds the echo of open ground: two dull slaps back
+## off the rocks (`echo` = how loud), then smooths the ends.
+func _outdoors(data: PackedFloat32Array, echo: float) -> PackedFloat32Array:
+	_saturate(data, 1.6)
+	var wet := _lowpass(data.duplicate(), 1200.0)
+	var out := data.duplicate()
+	for slap: Array in [[0.12, echo], [0.27, echo * 0.45]]:
+		var delay := int(slap[0] * SFX_RATE)
+		for i in range(delay, out.size()):
+			out[i] += wet[i - delay] * slap[1]
+	return _smooth_edges(out, 0.004)
 
 
 ## Fades the first and last `seconds`, so nothing clicks.

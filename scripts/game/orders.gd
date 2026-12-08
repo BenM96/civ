@@ -44,6 +44,11 @@ extends RefCounted
 ##   {"order": "heal_at_hub", "unit": id}   a hurt unit inside an FOB or depot goes
 ##       to the hub to be healed or repaired, then back; for a battle group's
 ##       star, its hurt units inside (see Player.send_to_heal_at_hub())
+##   {"order": "rebase_group", "unit": id, "at": [x, y]}   bases a battle group (its
+##       star and every member) at the hub or an FOB straight away, wherever
+##       they are (see BattleGroups.rebase_group())
+##   {"order": "skip_healing", "unit": id}   a hurt unit in a Med Bay or Garage
+##       leaves it unhealed (see Player.skip_healing())
 ##   {"order": "debug_resources"}   TESTING ONLY - remove before release
 ##
 ## To add a new kind of action: add an order here (a helper and a case in
@@ -158,6 +163,16 @@ static func repair_hub() -> Dictionary:
 ## Recruits a Guard at `at`: the hub, or one of our FOBs or depots.
 static func recruit_guard(at: Vector2i) -> Dictionary:
 	return {"order": "recruit_guard", "at": [at.x, at.y]}
+
+
+## Takes hurt `unit` out of its Med Bay or Garage before it's healed.
+static func skip_healing(unit: Unit) -> Dictionary:
+	return {"order": "skip_healing", "unit": unit.id}
+
+
+## Bases battle group `group` at `at` (the hub or an FOB) straight away.
+static func rebase_group(group: Unit, at: Vector2i) -> Dictionary:
+	return {"order": "rebase_group", "unit": group.id, "at": [at.x, at.y]}
 
 
 ## Sends hurt `unit` from its FOB or depot to the hub to heal, then back.
@@ -300,6 +315,16 @@ func _carry_out(faction: int, order: Dictionary) -> String:
 			return player.repair_hub()
 		"recruit_guard":
 			return player.fobs.recruit_guard(_to_hex(order.get("at")))
+		"skip_healing":
+			var unit := _own_unit(player, order)
+			if unit == null:
+				return "no such unit"
+			return player.skip_healing(unit)
+		"rebase_group":
+			var group := _own_unit(player, order) as BattleGroupUnit
+			if group == null:
+				return "no such battle group"
+			return player.battle_groups.rebase_group(group, _to_hex(order.get("at")))
 		"heal_at_hub":
 			var unit := _own_unit(player, order)
 			if unit == null:

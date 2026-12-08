@@ -14,7 +14,8 @@ extends RefCounted
 ## One round is fought per turn. Everyone takes part, hurt or not - a unit
 ## only flees when a hit leaves it at or below half its HP (step 3):
 ##   1. Each colony's units go into a list, in random order - except that
-##      aircraft always come first (in random order among themselves). The
+##      civilians always come last (in random order among themselves);
+##      military units, aircraft included, are mixed together. The
 ##      lists are taken highest initiative first (Player.get_initiative() -
 ##      from command points and Initiative techs); colonies with the same
 ##      initiative go in a random order.
@@ -285,7 +286,7 @@ static func _fight(sides: Dictionary, rng: RandomNumberGenerator, events: Array,
 	var next := {}
 	for side in order:
 		SeededRandom.shuffle(sides[side], rng)
-		_air_first(sides[side])
+		_civilians_last(sides[side])
 		next[side] = 0
 	# A big enough initiative lead takes extra turns at the start (the side
 	# that fires first already has one in the first round).
@@ -400,11 +401,12 @@ static func _side_order(sides: Dictionary, rng: RandomNumberGenerator) -> Array:
 	return order
 
 
-## Moves the aircraft in `list` to the front, keeping the order otherwise.
-static func _air_first(list: Array) -> void:
-	var air := list.filter(func(u: Unit) -> bool: return u.flies)
-	var ground := list.filter(func(u: Unit) -> bool: return not u.flies)
-	list.assign(air + ground)
+## Moves the civilians in `list` to the back, keeping the order otherwise
+## (military units, aircraft included, stay mixed).
+static func _civilians_last(list: Array) -> void:
+	var military := list.filter(func(u: Unit) -> bool: return u.unit_type != Unit.UnitType.CIVILIAN)
+	var civilians := list.filter(func(u: Unit) -> bool: return u.unit_type == Unit.UnitType.CIVILIAN)
+	list.assign(military + civilians)
 
 
 ## e.g. "(3, 4), (4, 4)"

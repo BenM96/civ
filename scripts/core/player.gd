@@ -646,8 +646,11 @@ func get_room_lock_text(room: Room) -> String:
 	return "build a %s to open it" % Building.get_name_for(room.required_building)
 
 
-## The open room that heals units like `unit`, or null if there's none.
-func get_healing_room_for(unit: Unit) -> Room:
+## The open room that heals units like `unit`, or null if there's none - or
+## if it skips healing (Unit.skips_healing), unless `even_if_skipping`.
+func get_healing_room_for(unit: Unit, even_if_skipping := false) -> Room:
+	if unit.skips_healing and not even_if_skipping:
+		return null
 	for room in rooms:
 		if room.heals_unit(unit) and is_room_open(room):
 			return room
@@ -721,6 +724,8 @@ func get_room_move_refusal(unit: Unit, room_id: String) -> String:
 ## turns it goes back to Mission Briefing by itself; 0 keeps it there until
 ## it's moved.
 func move_unit_to_room(unit: Unit, room_id: String, wait_turns := 0) -> String:
+	if unit.skips_healing and (room_id == MedBayRoom.ID or (get_room(room_id) and get_room(room_id).heals_unit(unit))):
+		unit.skips_healing = false  # Dragged back in: heals again.
 	if unit.is_inside_fob():
 		return fobs.move_unit_to_room(unit, room_id)
 	var reason := get_room_move_refusal(unit, room_id)
@@ -895,6 +900,38 @@ func get_heal_at_hub_refusal(unit: Unit) -> String:
 		return "%s can't be called off its mission right now" % unit.display_name
 	return HealAtHubMission.new().get_invalid_reason(unit)
 
+
+## Why `unit` can't Skip healing now (see skip_healing()), or "".
+func get_skip_healing_refusal(unit: Unit) -> String:
+	if unit.player != self:
+		return "not one of our units"
+	if not unit.is_injured():
+		return "%s isn't hurt" % unit.display_name
+	if unit.state != Unit.State.IN_HUB or unit.mission != null:
+		return "%s isn't waiting to be healed" % unit.display_name
+	if unit.is_inside_fob():
+		return "" if unit.room_id == MedBayRoom.ID else "%s isn't in the Med Bay" % unit.display_name
+	var room := get_room(unit.room_id)
+	if room == null or not unit in room.get_healing_queue(self):
+		return "%s isn't being healed" % unit.display_name
+	return ""
+
+
+## Skip healing: takes hurt `unit` out of the Med Bay (or Garage, or an
+## FOB's Med Bay) and on to whatever it does once healed - Mission
+## Briefing, its battle group, a duty it left to heal, or back to its
+## base. Nothing sends it to be healed again until it next goes out (see
+## Unit.skips_healing). Returns "" or why not.
+func skip_healing(unit: Unit) -> String:
+	var refusal := get_skip_healing_refusal(unit)
+	if refusal != "":
+		return refusal
+	unit.skips_healing = true
+	unit.set_room(get_ready_room(unit))
+	var room := get_room(unit.room_id)
+	unit_event.emit("%s skipped healing (HP %d/%d)%s" % [unit.display_name, unit.health, unit.max_health,
+		" and is in %s" % room.display_name if room and not unit.is_inside_fob() else ""])
+	return ""
 
 ## Sends hurt `unit` from its FOB or depot to the hub to be healed (or
 ## repaired), on a Heal at hub mission; it walks back once healed. Calls off
@@ -1271,7 +1308,7 @@ func repair_hub() -> String:
 	return hub.repair()
 
 
-## End of turn: deposits may have run dry or structures changed, so refresh
+## End of turn: structures may have changed, so refresh
 ## the supply network and redraw.
 func finish_turn() -> void:
 	hub.new_turn()

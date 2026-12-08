@@ -67,10 +67,6 @@ func plan_harvesting() -> void:
 	for entry in queue:
 		wanted_types[entry[0]] = true
 	var deposits := _harvestable_deposits_by_walk(wanted_types)
-	var reserved := {}  # Deposit -> our workers already heading there.
-	for u in ai.player.units:
-		if u.mission is HarvestMission:
-			reserved[u.mission.target] = reserved.get(u.mission.target, 0) + 1
 	for worker in idle:
 		for entry in queue:
 			if entry[1] <= 0:
@@ -81,10 +77,7 @@ func plan_harvesting() -> void:
 				if deposit == null or deposit.type != entry[0]:
 					continue
 				var per_trip := ResourceDeposit.get_info(deposit.type).harvest_amount
-				if deposit.amount <= reserved.get(h, 0) * per_trip:
-					continue  # Others will empty it before this worker gets there.
 				if ai._order(Orders.mission(worker, "harvest", h)):
-					reserved[h] = reserved.get(h, 0) + 1
 					entry[1] -= per_trip
 					sent = true
 					break

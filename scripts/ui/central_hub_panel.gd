@@ -335,7 +335,7 @@ func _make_unit_card(unit: Unit, room: Room) -> PanelContainer:
 	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(name_label)
 	var hp := Label.new()
-	hp.text = "HP %d/%d" % [unit.health, unit.max_health]
+	hp.text = "HP %d/%d" % [unit.get_shown_health(), unit.max_health]
 	hp.add_theme_font_size_override("font_size", 12)
 	if unit.is_injured():
 		hp.add_theme_color_override("font_color", Color(1.0, 0.45, 0.35))
@@ -343,7 +343,24 @@ func _make_unit_card(unit: Unit, room: Room) -> PanelContainer:
 		hp.modulate = Color(1, 1, 1, 0.6)
 	top.add_child(hp)
 	lines.add_child(_small_text(_activity_text(unit)))
+	if unit in room.get_healing_queue(player):
+		lines.add_child(_skip_healing_button(unit))
 	return card
+
+
+## Skip healing for hurt `unit` in a Med Bay or Garage: it leaves unhealed and
+## gets on with what it would do once healed (see Player.skip_healing()).
+func _skip_healing_button(unit: Unit) -> Button:
+	var repair := unit.unit_type == Unit.UnitType.ARMOUR
+	var b := UiStyle.make_button("Skip repair" if repair else "Skip healing",
+		func() -> void: hud.skip_healing_requested.emit(unit))
+	b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	var refusal := player.get_skip_healing_refusal(unit)
+	b.disabled = refusal != ""
+	b.tooltip_text = ("Can't: %s.\n\n" % refusal if refusal != "" else "") + \
+		"%s leaves now, still hurt (HP %d/%d), and does whatever it would once %s: waits for orders, rejoins its duty or group, or heads back to its base. Next time it comes home hurt it's %s as usual." % [
+			unit.display_name, unit.get_shown_health(), unit.max_health, "repaired" if repair else "healed", "repaired" if repair else "healed"]
+	return b
 
 
 ## The battle group `unit` leads (its star) or belongs to, or null.
@@ -390,7 +407,7 @@ func _make_group_block(group: BattleGroupUnit, room: Room, in_room: Array[Unit])
 		lines.add_child(_small_text("+%d elsewhere" % away if not here.is_empty() or star_here else "Its units are elsewhere"))
 	var tip := PackedStringArray([group.display_name + (": " + group.get_status_text() if star_here else "")])
 	for u in members:
-		tip.append("  %s (HP %d/%d) - %s" % [u.display_name, u.health, u.max_health, u.get_status_text()])
+		tip.append("  %s (HP %d/%d) - %s" % [u.display_name, u.get_shown_health(), u.max_health, u.get_status_text()])
 	if star_here:
 		tip.append("Drag to another room to move the group.")
 		card.mouse_default_cursor_shape = Control.CURSOR_DRAG
@@ -421,7 +438,7 @@ func _make_member_row(unit: Unit) -> HBoxContainer:
 	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(name_label)
 	var hp := Label.new()
-	hp.text = "%d/%d" % [unit.health, unit.max_health]
+	hp.text = "%d/%d" % [unit.get_shown_health(), unit.max_health]
 	hp.add_theme_font_size_override("font_size", 11)
 	if unit.is_injured():
 		hp.add_theme_color_override("font_color", Color(1.0, 0.45, 0.35))

@@ -325,7 +325,7 @@ func _join_regroup() -> void:
 ## Gives a repeating unit (see Unit.repeats_left) its last mission again
 ## once it's back in Mission Briefing; it sets out next turn. If the hub
 ## can't pay for it yet, it waits and tries again next turn. If the order
-## can't be given any more (e.g. the deposit has run out), the unit stops
+## can't be given any more (e.g. an extractor was built on the deposit), the unit stops
 ## repeating and waits for new orders.
 ## Units back in Mission Briefing after healing take up the standby duty they
 ## left to heal or refit (Unit.rejoin_mission - QRF or Intercept with the

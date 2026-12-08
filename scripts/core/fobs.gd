@@ -88,6 +88,21 @@ func get_units_inside(h: Vector2i) -> Array[Unit]:
 	return result
 
 
+## Our territory: the hub, our FOBs and every tile next to them. QRF goes
+## after enemies in it (see QrfMission). Rivals' territory can overlap ours
+## (two FOBs 2 tiles apart): both sides' QRF then react there. Gives the
+## hub and FOB tiles (fetch once, then test with is_territory()).
+func get_territory_centers() -> Array[Vector2i]:
+	var result: Array[Vector2i] = [player.hex]
+	result.append_array(get_fob_bases())
+	return result
+
+
+## Whether `h` is in the territory around `centers` (see get_territory_centers()).
+static func is_territory(h: Vector2i, centers: Array[Vector2i]) -> bool:
+	return centers.any(func(c: Vector2i) -> bool: return Hex.distance(h, c) <= 1)
+
+
 ## Whether a unit can be based at `h`: the hub, or one of our FOBs or
 ## Supply Depots.
 func is_valid_base(h: Vector2i) -> bool:
@@ -417,11 +432,20 @@ func put_on_guard(unit: Unit) -> bool:
 
 ## Units waiting in a Guard Room with nothing to do (e.g. just arrived at a
 ## depot, or taken off another duty there) go on Guard. Once a turn (see
-## UnitDuties.repeat_orders()), and when one comes home.
+## UnitDuties.repeat_orders()), and when one comes home. So do Guards (see
+## GuardUnit) back at a depot; Guards back inside their FOB with nothing to
+## do go on QRF there.
 func guard_idle_units() -> void:
 	for u in player.units:
-		if u.state == Unit.State.IN_HUB and u.mission == null and u.room_id == GUARD_ROOM \
-				and u.is_inside_fob() and u.battle_group_id == 0:
+		if u.state != Unit.State.IN_HUB or u.mission != null or u.battle_group_id != 0:
+			continue
+		if u is GuardUnit and u.base != null and u.is_inside_fob() and u.room_id != MedBayRoom.ID \
+				and not u.is_injured():
+			if is_depot(u.base):
+				put_on_guard(u)
+			elif u.can_take(QrfMission.kind_name()):
+				player.assign_mission(u, QrfMission.new())
+		elif u.room_id == GUARD_ROOM and u.is_inside_fob():
 			put_on_guard(u)
 
 
@@ -488,7 +512,7 @@ func _slots_for(unit: Unit, h: Vector2i) -> int:
 ## Whether the base `unit` is based at would heal it while it's inside:
 ## infantry while a Medic is there, armour while a Mechanic is.
 func heals(unit: Unit) -> bool:
-	return unit.base != null and _slots_for(unit, unit.base) > 0
+	return not unit.skips_healing and unit.base != null and _slots_for(unit, unit.base) > 0
 
 
 ## The injured units inside the base at `h` it treats, in treating order:

@@ -133,6 +133,10 @@ var refit_turns_left := 0
 ## "" for ground units): where it waits in the Hangar, and goes back to
 ## after a flight and its refit (see UnitDuties.set_air_duty()).
 var air_duty := ""
+## Sent out of the Med Bay (or Garage) hurt with Skip healing (see
+## Player.skip_healing()): nothing sends it to be healed until it next takes
+## a step (take_step() clears it), or is dragged back in.
+var skips_healing := false
 ## The kind of the last mission this unit was given (e.g. "harvest",
 ## "build:foundation"), so the HUD can offer it again. "" if it's never had one.
 var last_mission_kind := ""
@@ -201,6 +205,10 @@ static var hold_battle_results := false
 ## The health shown while hold_battle_results is on: what it had before this
 ## turn's battles, or -1 (show `health`).
 var _shown_health := -1
+## Steps back towards home after breaking in battle, played once this turn's
+## battle replays are over (see reveal_battle_results()) so the map doesn't
+## show who ran before the replay does.
+var _retreat_steps: Array[Vector2] = []
 ## A tile the map keeps showing as it was until this aircraft heads home
 ## (see reveal_when_leaving()), or null.
 var _reveal_on_leave: Variant = null
@@ -458,6 +466,7 @@ func to_dict() -> Dictionary:
 		"room": room_id,
 		"refit_turns_left": refit_turns_left,
 		"air_duty": air_duty,
+		"skips_healing": skips_healing,
 		"last_mission_kind": last_mission_kind,
 		"repeats_left": repeats_left,
 		"repeat_target": SaveGame.hex_to_data(repeat_target),
@@ -484,6 +493,7 @@ func load_dict(data: Dictionary) -> void:
 	room_id = data["room"]
 	refit_turns_left = int(data["refit_turns_left"])
 	air_duty = data["air_duty"]
+	skips_healing = bool(data["skips_healing"])
 	last_mission_kind = data["last_mission_kind"]
 	repeats_left = int(data["repeats_left"])
 	repeat_target = SaveGame.hex_from_data(data["repeat_target"])
@@ -906,6 +916,7 @@ func take_step() -> void:
 		_steps_allowed -= 1
 	movement_left = maxi(movement_left - map.get_tile(next).get_move_cost(), 0)
 	hex = next
+	skips_healing = false  # Out and about: heals as usual when it's back.
 	moved_this_turn = true
 	_anim_steps.append(map.hex_to_world(hex))
 	if _path.is_empty():
@@ -954,12 +965,10 @@ func break_off() -> void:
 	_animate_retreat(map.hex_to_world(hex))
 
 
-## Plays the retreat step once this turn's move has finished playing.
+## Holds the retreat step until the battle replays are over (see
+## reveal_battle_results()).
 func _animate_retreat(to: Vector2) -> void:
-	if is_animating():
-		await _move_tween.finished
-	_anim_steps.append(to)
-	play_movement()
+	_retreat_steps.append(to)
 
 
 ## Killed in combat. The hub has already removed it from the colony; this
@@ -1117,6 +1126,25 @@ func reveal_battle_results() -> void:
 	if _shown_health >= 0:
 		_shown_health = -1
 		queue_redraw()
+		state_changed.emit(self)  # So the HUD shows the real HP.
+	if not _retreat_steps.is_empty():
+		_play_retreat()
+
+
+## Plays the held retreat steps once its move this turn has finished.
+func _play_retreat() -> void:
+	while is_animating():
+		await _move_tween.finished
+	if not is_inside_tree():
+		return
+	_anim_steps.append_array(_retreat_steps)
+	_retreat_steps.clear()
+	play_movement()
+
+
+## The health to show: during battle replays, what it had before the battle.
+func get_shown_health() -> int:
+	return _shown_health if hold_battle_results and _shown_health >= 0 else health
 
 
 func release_return() -> void:
@@ -1181,7 +1209,7 @@ func _draw() -> void:
 	else:
 		UnitIcons.draw_icon(self, unit_type, c, RADIUS * s, faction_color, body_color, get_short_label())
 	# Health bar under the icon once it has taken damage.
-	var shown_health := _shown_health if hold_battle_results and _shown_health >= 0 else health
+	var shown_health := get_shown_health()
 	if shown_health < max_health:
 		var bar := Rect2(c + Vector2(-RADIUS, RADIUS + 5.0) * s, Vector2(RADIUS * 2.0, 4.0) * s)
 		draw_rect(bar, Color(0, 0, 0, 0.8))

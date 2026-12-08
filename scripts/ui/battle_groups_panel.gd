@@ -124,6 +124,7 @@ func _make_group_box(number: int) -> PanelContainer:
 		box.tooltip_text = "An empty battle group. Drag ground units here to make it."
 		return box
 	column.add_child(_small_text(group.get_status_text()))
+	column.add_child(_small_text("Based at %s" % player.fobs.place_name(group.home_hex())))
 	column.add_child(_make_group_buttons(group))
 	box.tooltip_text = "%s\n%s" % [group.display_name, group.get_status_text()]
 	if player.battle_groups.is_on_qrf_standby(group):
@@ -163,17 +164,17 @@ func _make_unit_card(unit: Unit) -> PanelContainer:
 	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(name_label)
 	var hp := Label.new()
-	hp.text = "HP %d/%d" % [unit.health, unit.max_health]
+	hp.text = "HP %d/%d" % [unit.get_shown_health(), unit.max_health]
 	hp.add_theme_font_size_override("font_size", 12)
 	if unit.is_injured():
 		hp.add_theme_color_override("font_color", Color(1.0, 0.45, 0.35))
 	else:
 		hp.modulate = Color(1, 1, 1, 0.6)
 	top.add_child(hp)
-	if unit.base != null:
+	var group := player.battle_groups.get_group_of(unit)
+	if unit.base != null and (group == null or unit.home_hex() != group.home_hex()):
 		lines.add_child(_small_text("Based at %s" % player.fobs.place_name(unit.base)))
 	lines.add_child(_small_text(unit.get_status_text()))
-	var group := player.battle_groups.get_group_of(unit)
 	if group and _is_apart(unit, group):
 		# Out on the map away from its group's star: a Show of its own.
 		var u := unit
@@ -192,7 +193,9 @@ func _is_apart(unit: Unit, group: BattleGroupUnit) -> bool:
 
 
 ## A group's Show (centres the camera on its star - its units with it share
-## it) and Recall (calls the whole group home, wherever its units are).
+## it), Recall (calls the whole group home, wherever its units are) and
+## Rebase (pick a new base on the map: the group is based there straight
+## away - see BattleGroups.rebase_group()).
 func _make_group_buttons(group: BattleGroupUnit) -> HBoxContainer:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 4)
@@ -207,6 +210,13 @@ func _make_group_buttons(group: BattleGroupUnit) -> HBoxContainer:
 	recall.disabled = not anyone_out
 	recall.tooltip_text = "Call the whole group home, wherever its units are." if anyone_out else "Nobody in %s is out." % group.display_name
 	row.add_child(recall)
+	var rebase := UiStyle.make_button("Rebase", func() -> void:
+		hud.mission_requested.emit(group, TargetingController.GROUP_REBASE, 1))
+	var elsewhere := group.base != null or not player.fobs.get_fob_bases().is_empty()
+	rebase.disabled = not elsewhere
+	rebase.tooltip_text = ("Pick your hub or an FOB on the map: %s and all its units are based there straight away, even while some are healing or on their way somewhere - any rebase already under way is dropped. Units at home walk over now; the rest once they're done." % group.display_name) \
+		if elsewhere else "Build an FOB to have somewhere else to base it."
+	row.add_child(rebase)
 	return row
 
 

@@ -13,9 +13,6 @@ var display_name := "Resource"
 var color := Color.WHITE
 
 # --- Where deposits appear --------------------------------------------------
-## Deposit size range, picked at random.
-var min_amount := 999
-var max_amount := 999
 ## Chance per eligible tile of a deposit appearing.
 var spawn_chance := 0.05
 ## Terrain types (Terrain.Type) deposits can appear on.

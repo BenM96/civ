@@ -1,7 +1,7 @@
 class_name ResourceDeposit
 extends RefCounted
-## A finite pile of a resource sitting on a tile, harvested by the Miner or
-## mined by an Extractor.
+## A resource sitting on a tile, harvested by the Miner or mined by an
+## Extractor. Deposits never run out.
 ##
 ## Each resource's data (name, colour, where it spawns, what the Miner and
 ## Extractors get from it, its icon) lives in its own file in
@@ -60,19 +60,11 @@ static func get_type_color(type: Type) -> Color:
 
 var type: Type
 var coord: Vector2i
-var amount := 0
 
 
-func _init(p_type: Type, p_coord: Vector2i, p_amount: int) -> void:
+func _init(p_type: Type, p_coord: Vector2i) -> void:
 	type = p_type
 	coord = p_coord
-	amount = p_amount
-
-
-## Creates a deposit with a random amount in the type's configured range.
-static func create_random(p_type: Type, p_coord: Vector2i, rng: RandomNumberGenerator) -> ResourceDeposit:
-	var info := get_info(p_type)
-	return ResourceDeposit.new(p_type, p_coord, rng.randi_range(info.min_amount, info.max_amount))
 
 
 func get_info_for_type() -> ResourceType:
@@ -87,16 +79,5 @@ func get_color() -> Color:
 	return get_info(type).color
 
 
-func is_depleted() -> bool:
-	return amount <= 0
-
-
-## Removes up to `requested` from the deposit and returns how much was taken.
-func extract(requested: int) -> int:
-	var taken := mini(requested, amount)
-	amount -= taken
-	return taken
-
-
 func get_info_text() -> String:
-	return "%s deposit: %d" % [get_display_name(), amount]
+	return "%s deposit" % get_display_name()

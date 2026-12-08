@@ -298,6 +298,8 @@ func get_mission_refusal(group: BattleGroupUnit, kind: String, target: Vector2i,
 		if not u.can_take(kind) or u.joining_group:
 			continue
 		main += 1
+		if _already_based(u, kind, target):
+			continue  # Nothing to do (e.g. joined the group while based there).
 		var m := MissionRegistry.create(player, kind, target)
 		if m == null:
 			return "unknown mission"
@@ -314,6 +316,29 @@ func get_mission_refusal(group: BattleGroupUnit, kind: String, target: Vector2i,
 	if not player.can_afford(total):
 		return "need %s" % Cost.format(total)
 	return ""
+
+
+## Whether `u` is already based at `target`, and there, so a Rebase there
+## has nothing for it to do.
+func _already_based(u: Unit, kind: String, target: Vector2i) -> bool:
+	return kind == RebaseMission.kind_name() and u.home_hex() == target and u.hex == target
+
+
+## Gets member `u` ready for its group's new order: a Regroup, or a Rebase
+## it hasn't set out on, is called off. One walking to its old base when the
+## group is rebased is based at the new one instead and turns round (see
+## rebase_group()) - returns false then (it gets no order of its own).
+func _free_for_order(u: Unit, kind: String, target: Vector2i) -> bool:
+	if not _is_moving_base(u):
+		return true
+	if u.can_cancel_mission():
+		player.cancel_mission(u)
+		return true
+	if kind == RebaseMission.kind_name() and u.state == Unit.State.ON_MISSION:
+		u.base = target if target != player.hex else null
+		u.recall()
+		return false
+	return true
 
 
 ## Gives `group` mission `kind` at `target`: its units that can do it get it,
@@ -342,9 +367,13 @@ func give_mission(group: BattleGroupUnit, kind: String, target: Vector2i, repeat
 	for u in get_members(group):
 		if u.joining_group:
 			continue  # Finishing a mission of its own first.
+		if not _free_for_order(u, kind, target):
+			continue  # Turned round on its way to its old base: it meets the group there.
 		if not u.can_take(kind):
 			escorts.append(u)
 			continue
+		if _already_based(u, kind, target):
+			continue  # Already there: it waits for the group.
 		var m := MissionRegistry.create(player, kind, target)
 		if is_qrf:
 			(m as QrfMission).turns_left = turns
@@ -363,6 +392,61 @@ func give_mission(group: BattleGroupUnit, kind: String, target: Vector2i, repeat
 	else:
 		group.set_repeats(target, repeats - 1 if repeats > 0 else Unit.REPEAT_FOREVER)
 	group.regrouping = false
+	return ""
+
+
+## Why `group` can't be based at `at` straight away (see rebase_group()), or "".
+func get_rebase_refusal(group: BattleGroupUnit, at: Vector2i) -> String:
+	if not player.fobs.is_valid_base(at) or player.fobs.is_depot(at):
+		return "pick your hub or one of your FOBs"
+	if player.fobs.is_locked_in(group):
+		return "enemy Infantry are about to storm its base - nobody can leave"
+	if group.mission != null and not _is_moving_base(group):
+		return "%s is busy (%s) - call that off first" % [group.display_name, group.mission.get_display_name()]
+	var units: Array[Unit] = [group]
+	units.append_array(get_members(group))
+	if units.all(func(u: Unit) -> bool: return u.home_hex() == at and not _is_moving_base(u)):
+		return "already based there"
+	return ""
+
+
+## Whether `u` is on its way to (or waiting to set out for) a new base, or
+## regrouping - what rebase_group() replaces.
+func _is_moving_base(u: Unit) -> bool:
+	return u.mission is RebaseMission or u.mission is RegroupMission \
+		or (u.mission is BattleGroupMission and (u.mission as BattleGroupMission).group_kind == RebaseMission.kind_name())
+
+
+## Bases `group` - its star and every member - at `at` (the hub or an FOB)
+## straight away, wherever they are: rebases already given or under way are
+## dropped (those walking come back to the new base). Units at home with
+## nothing to do set off there now; ones healing, or out on a mission of
+## their own, go once they're done (see UnitDuties.return_to_bases()). Check
+## get_rebase_refusal() first. Returns "" or why not.
+func rebase_group(group: BattleGroupUnit, at: Vector2i) -> String:
+	var refusal := get_rebase_refusal(group, at)
+	if refusal != "":
+		return refusal
+	var new_base: Variant = null if at == player.hex else at
+	var units: Array[Unit] = [group]
+	units.append_array(get_members(group))
+	group.repeats_left = 0
+	for u in units:
+		if _is_moving_base(u):
+			if u.can_cancel_mission():
+				player.cancel_mission(u)
+			elif u.state == Unit.State.ON_MISSION:
+				u.recall()
+	for u in units:
+		u.base = new_base
+		u.then_duty = ""
+	for u in units:
+		if u.state == Unit.State.IN_HUB and u.mission == null and u.hex != at and not u.is_injured() \
+				and u.refit_turns_left <= 0:
+			var m := RebaseMission.new(at)
+			if u.can_accept_mission(m):
+				player.assign_mission(u, m)
+	player.unit_event.emit("%s is now based at %s" % [group.display_name, player.fobs.place_name(at)])
 	return ""
 
 

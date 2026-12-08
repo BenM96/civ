@@ -80,7 +80,7 @@ func apply(map: HexMap, h: Vector2i, owner_faction: int) -> void:
 
 
 ## A small drilling derrick over the deposit, with a status light:
-## green = connected and producing, red = not connected, grey = exhausted.
+## green = connected and producing, red = not connected.
 func draw(canvas: CanvasItem, map: HexMap, h: Vector2i) -> void:
 	var s := map.hex_size
 	var c := Hex.to_pixel(h, s)
@@ -107,8 +107,6 @@ func draw(canvas: CanvasItem, map: HexMap, h: Vector2i) -> void:
 	canvas.draw_rect(Rect2(c + Vector2(-0.11, 0.0) * s, Vector2(0.22, 0.16) * s), res_color)
 	canvas.draw_rect(Rect2(c + Vector2(-0.11, 0.0) * s, Vector2(0.22, 0.16) * s), dark, false, 1.5)
 	# Status light.
-	var light := Color(0.55, 0.55, 0.55)
-	if tile.has_deposit():
-		light = Color(0.35, 1.0, 0.4) if map.is_supply_connected(h, tile.structure_owner) else Color(1.0, 0.3, 0.25)
+	var light := Color(0.35, 1.0, 0.4) if map.is_supply_connected(h, tile.structure_owner) else Color(1.0, 0.3, 0.25)
 	canvas.draw_circle(top, 0.09 * s, dark)
 	canvas.draw_circle(top, 0.065 * s, light)

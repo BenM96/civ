@@ -26,6 +26,15 @@ signal finished(skip_rest: bool)
 ## Seconds for each part of a shot at normal speed.
 const PULSE_TIME := 0.15
 const BULLET_TIME := 0.25
+## What each kind of unit (by name - the report's "type") fires in the
+## replay, if not a single "bullet" (see _draw_shot()). Looks only.
+const PROJECTILES := {
+	"Assault Infantry": "spray", "Anti-Aircraft Gun": "spray", "Fighter": "spray",
+	"Tank": "shell",
+	"Fighter Bomber": "missile", "Stinger Infantry": "missile",
+}
+## How long each kind of shot is in flight; others take BULLET_TIME.
+const PROJECTILE_TIMES := {"spray": 0.4, "shell": 0.3, "missile": 0.5}
 const HIT_TIME := 0.3
 const FLEE_TIME := 0.7
 const DIE_TIME := 0.6
@@ -46,6 +55,9 @@ const INITIATIVE_ICON_SIZE := 56.0
 const MARGIN_BOTTOM := 90.0
 const MARGIN_SIDE := 40.0
 ## What each kind of unit sounds like firing (see GameAudio).
+## The sound of each kind of shot (see PROJECTILES); a plain "bullet" sounds
+## by the unit's class (SHOT_SOUNDS).
+const KIND_SOUNDS := {"spray": "shot_spray", "shell": "shot_cannon", "missile": "shot_missile"}
 const SHOT_SOUNDS := {
 	Unit.UnitType.INFANTRY: "shot_rifle",
 	Unit.UnitType.CIVILIAN: "shot_rifle",
@@ -64,7 +76,7 @@ var _map: HexMap
 var _units := {}
 var _hex_size := 1.0
 var _origin := Vector2.ZERO
-## The bullet in flight: {"from", "to", "t"}, or empty.
+## The shot in flight: {"from", "to", "t", "kind" (see PROJECTILES)}, or empty.
 var _bullet := {}
 ## Floating text: [{"text", "pos", "color", "t"}].
 var _popups: Array[Dictionary] = []
@@ -333,11 +345,12 @@ func _shoot(event: Dictionary) -> void:
 	if shooter["air"]:  # Turns to face its target.
 		shooter["heading"] = (_unit_pos(target) - _unit_pos(shooter)).angle() + PI / 2.0
 	# The shooter pulses (and fires)...
-	_sound(SHOT_SOUNDS.get(int(_report["units"][event["from"]]["unit_type"]), "shot_rifle"))
+	var kind: String = "bullet" if _assault else PROJECTILES.get(_report["units"][event["from"]]["type"], "bullet")  # Storming keeps plain bullets.
+	_sound(KIND_SOUNDS[kind] if KIND_SOUNDS.has(kind) else SHOT_SOUNDS.get(int(_report["units"][event["from"]]["unit_type"]), "shot_rifle"))
 	await _animate(PULSE_TIME, func(t: float) -> void: shooter["scale"] = 1.0 + 0.3 * sin(t * PI))
-	# ...a bullet flies (between them as they are now - they may be running)...
-	await _animate(BULLET_TIME, func(t: float) -> void:
-		_bullet = {"from": _unit_pos(shooter), "to": _unit_pos(target), "t": t})
+	# ...its shot flies (between them as they are now - they may be running)...
+	await _animate(PROJECTILE_TIMES.get(kind, BULLET_TIME), func(t: float) -> void:
+		_bullet = {"from": _unit_pos(shooter), "to": _unit_pos(target), "t": t, "kind": kind})
 	_bullet = {}
 	# ...and the target flashes and loses HP.
 	var hp_before: float = target["hp"]
@@ -446,7 +459,7 @@ func _crash(id: int) -> void:
 		v["heading"] = start_heading + t * t * PI * 2.5
 		v["scale"] = 1.0 - 0.25 * t)
 	v["burning"] = true
-	_sound("explosion")
+	_sound("plane_crash")
 	set_process(true)
 
 
@@ -691,10 +704,7 @@ func _draw() -> void:
 				_draw_unit(id, v)
 
 	if not _bullet.is_empty():
-		var p: Vector2 = _bullet["from"].lerp(_bullet["to"], _bullet["t"])
-		var tail: Vector2 = _bullet["from"].lerp(_bullet["to"], maxf(_bullet["t"] - 0.25, 0.0))
-		draw_line(tail, p, Color(1.0, 0.9, 0.5, 0.6), 3.0)
-		draw_circle(p, 6.0, Color(1.0, 0.95, 0.6))
+		_draw_shot(_bullet["from"], _bullet["to"], _bullet["t"], _bullet.get("kind", "bullet"))
 
 	var font := ThemeDB.fallback_font
 	for popup in _popups:
@@ -874,6 +884,57 @@ func _draw_unit(id: int, v: Dictionary) -> void:
 
 ## Flames licking up from a wreck at `pos` (about `r` across), with smoke
 ## rising off them. Flickers with the clock (see _process()).
+## A shot `t` (0..1) of the way from `from` to `to`, drawn by `kind` (see PROJECTILES):
+##   "bullet"  - one round with a short tail.
+##   "spray"   - a machine-gun burst: a string of small tracers, a little
+##               scattered either side of the line.
+##   "shell"   - one big, heavy round with a thick glowing trail.
+##   "missile" - a slim missile on a slight curve, nose first, with a
+##               flame at the back and a trail of smoke puffs.
+func _draw_shot(from: Vector2, to: Vector2, t: float, kind: String) -> void:
+	var dir := (to - from).normalized()
+	var side := Vector2(-dir.y, dir.x)
+	match kind:
+		"spray":
+			const ROUNDS := 6
+			const GAP := 0.09  # Of the way, between rounds.
+			var span := 1.0 + GAP * (ROUNDS - 1)  # The last round lands at t = 1.
+			for k in ROUNDS:
+				var rt := t * span - GAP * k
+				if rt < 0.0 or rt > 1.0:
+					continue
+				var jitter := side * (5.0 if k % 2 == 0 else -5.0) * sin(rt * PI)
+				var p := from.lerp(to, rt) + jitter
+				draw_line(p - dir * 16.0, p, Color(1.0, 0.85, 0.4, 0.6), 2.5)
+				draw_circle(p, 3.5, Color(1.0, 0.95, 0.65))
+		"shell":
+			var p := from.lerp(to, t)
+			var tail := from.lerp(to, maxf(t - 0.35, 0.0))
+			draw_line(tail, p, Color(1.0, 0.55, 0.2, 0.45), 9.0)
+			draw_line(tail.lerp(p, 0.5), p, Color(1.0, 0.8, 0.4, 0.7), 5.0)
+			draw_circle(p, 10.0, Color(0.95, 0.45, 0.15))
+			draw_circle(p, 6.0, Color(1.0, 0.85, 0.5))
+		"missile":
+			var bend := minf((to - from).length() * 0.15, 40.0)  # How far the curve bows out.
+			var at := func(s: float) -> Vector2: return from.lerp(to, s) + side * bend * sin(s * PI)
+			var p: Vector2 = at.call(t)
+			var heading: Vector2 = (at.call(minf(t + 0.02, 1.0)) - at.call(maxf(t - 0.02, 0.0))).normalized()
+			# Smoke puffs behind it, older ones bigger and fainter.
+			for k in range(1, 13):
+				var st := t - 0.03 * k
+				if st < 0.0:
+					break
+				draw_circle(at.call(st), 3.0 + k * 0.6, Color(0.85, 0.85, 0.85, 0.55 - k * 0.04))
+			draw_circle(p - heading * 12.0, 5.0, Color(1.0, 0.6, 0.2, 0.9))  # Flame.
+			draw_line(p - heading * 11.0, p + heading * 11.0, Color(0.9, 0.92, 0.95), 6.0)  # Body.
+			draw_circle(p + heading * 11.0, 3.0, Color(1.0, 0.35, 0.3))  # Nose.
+		_:
+			var p := from.lerp(to, t)
+			var tail := from.lerp(to, maxf(t - 0.25, 0.0))
+			draw_line(tail, p, Color(1.0, 0.9, 0.5, 0.6), 3.0)
+			draw_circle(p, 6.0, Color(1.0, 0.95, 0.6))
+
+
 func _draw_fire(pos: Vector2, r: float) -> void:
 	var now := Time.get_ticks_msec() / 1000.0
 	draw_circle(pos + Vector2(0, r * 0.3), r * 1.1, Color(1.0, 0.4, 0.1, 0.18))  # Glow.

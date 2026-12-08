@@ -4,7 +4,8 @@ extends Mission
 ## fight any enemy unit, within RANGE tiles of its base, standing on one of
 ## its colony's structures
 ## (extractors and conveyor belts - foundations and bridges belong to no one)
-## or right next to its hub (where Infantry demolish it).
+## or in its colony's territory: right next to its hub or any of its FOBs
+## (see Fobs.get_territory_centers()).
 ##
 ## QRF units don't move with everyone else. Once every other unit has
 ## finished moving (see Movement), each QRF unit looks at where the enemies
@@ -74,7 +75,7 @@ static func create(_player: Player, _kind: String, target: Vector2i) -> Mission:
 
 static func menu_choices(_player: Player, _unit: Unit) -> Array:
 	return [["qrf", "QRF (quick reaction force)",
-		"Pick your hub or one of your FOBs: the unit goes there (based there from then on - see Rebase) and stands by - in the QRF room, or inside the FOB - until you drag it out or recall it. After everyone else has moved each turn, head for the nearest enemy on one of our extractors or belts within %d tiles of its base; come back when they've gone." % RANGE + " Hurt, it goes to be healed and then back on duty.", true]]
+		"Pick your hub or one of your FOBs: the unit goes there (based there from then on - see Rebase) and stands by - in the QRF room, or inside the FOB - until you drag it out or recall it. After everyone else has moved each turn, head for the nearest enemy on one of our extractors or belts, or next to our hub or an FOB, within %d tiles of its base; come back when they've gone." % RANGE + " Hurt, it goes to be healed and then back on duty.", true]]
 
 
 ## Pick where it stands by: the hub or an FOB.
@@ -235,10 +236,11 @@ func get_chasing() -> Variant:
 
 
 ## The tile of the nearest enemy unit (by walking cost) standing on one of
-## our structures or next to our hub or this unit's FOB, and within RANGE of
-## its base, or null.
+## our structures or in our territory (next to our hub or any of our FOBs -
+## see Fobs.get_territory_centers()), and within RANGE of its base, or null.
 func _nearest_intruder() -> Variant:
 	var map := unit.map
+	var territory := unit.player.fobs.get_territory_centers()
 	var best: Variant = null
 	var best_cost := 1 << 30
 	for enemy in map.get_units_in_world():
@@ -248,8 +250,7 @@ func _nearest_intruder() -> Variant:
 			continue  # Too far from base.
 		var tile := map.get_tile(enemy.hex)
 		var on_ours := tile != null and tile.structure != Structure.Type.NONE and tile.structure_owner == unit.player.id
-		var near_base := Hex.distance(enemy.hex, unit.player.hex) == 1 or (base != null and Hex.distance(enemy.hex, base) <= 1)
-		if not on_ours and not near_base:
+		if not on_ours and not Fobs.is_territory(enemy.hex, territory):
 			continue
 		var cost := 0
 		if enemy.hex != unit.hex:

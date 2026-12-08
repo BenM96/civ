@@ -119,15 +119,14 @@ func prepare() -> void:
 
 
 func work() -> void:
-	# Another harvester or extractor may have emptied it this turn.
+	# An extractor may have been built on it this turn.
 	if not _check_deposit():
 		return
 	_turns_extracting += 1
 	if _turns_extracting >= EXTRACT_TURNS:
 		var deposit := _deposit()
-		_harvested = deposit.extract(ResourceDeposit.get_info(deposit.type).harvest_amount)
+		_harvested = ResourceDeposit.get_info(deposit.type).harvest_amount
 		unit.add_cargo(deposit.type, _harvested)
-		unit.map.mark_dirty(deposit.coord)  # Deposit may now be depleted.
 		complete()
 
 
@@ -141,7 +140,7 @@ static func is_gold_full(player: Player) -> bool:
 func _check_deposit() -> bool:
 	var deposit := _deposit()
 	if deposit == null:
-		fail("the %s deposit at (%d, %d) was used up" % [_resource_name, target.x, target.y])
+		fail("the %s deposit at (%d, %d) is gone" % [_resource_name, target.x, target.y])
 		return false
 	_resource_name = deposit.get_display_name()
 	if unit.map.get_tile(target).structure == Structure.Type.EXTRACTOR:
@@ -153,7 +152,7 @@ func _check_deposit() -> bool:
 	return true
 
 
-## The live deposit on the target tile, or null if missing/depleted.
+## The deposit on the target tile, or null if there isn't one.
 func _deposit() -> ResourceDeposit:
 	if unit == null or unit.map == null:
 		return null

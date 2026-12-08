@@ -18,6 +18,9 @@ var unit: Unit = null
 var kind := "move"
 ## How many times the unit being targeted should do it (see Orders.mission()).
 var repeats := 1
+## The kind for picking a battle group's new base (Orders.rebase_group()):
+## not a mission, an order that bases the group there straight away.
+const GROUP_REBASE := "group_rebase"
 
 
 func _init(p_game: Game) -> void:
@@ -53,7 +56,9 @@ func on_left_click() -> void:
 		return
 	if unit:
 		var unit := unit
-		var reason := game.submit(Orders.mission(unit, kind, hover_hex, repeats, true))
+		var order := Orders.rebase_group(unit, hover_hex) if kind == GROUP_REBASE \
+			else Orders.mission(unit, kind, hover_hex, repeats, true)
+		var reason := game.submit(order)
 		if reason == "":
 			cancel()
 		else:
@@ -83,7 +88,7 @@ func _our_units_at(h: Vector2i) -> Array[Unit]:
 
 
 func begin(p_unit: Unit, p_kind: String, p_repeats := 1) -> void:
-	if not MissionRegistry.needs_target(game.local_player, p_kind):
+	if p_kind != GROUP_REBASE and not MissionRegistry.needs_target(game.local_player, p_kind):
 		# Nothing to pick on the map: order it straight away.
 		cancel()
 		var reason := game.submit(Orders.mission(p_unit, p_kind, game.local_player.hex, p_repeats, true))
@@ -93,7 +98,8 @@ func begin(p_unit: Unit, p_kind: String, p_repeats := 1) -> void:
 	unit = p_unit
 	kind = p_kind
 	repeats = p_repeats
-	var what := MissionRegistry.target_hint(game.local_player, kind)
+	var what := "its new base (your hub or an FOB)" if kind == GROUP_REBASE \
+		else MissionRegistry.target_hint(game.local_player, kind)
 	game.hud.set_hint("Choose %s for %s (right-click/Esc to cancel)" % [what, unit.display_name])
 	update_hover_info()
 
@@ -159,7 +165,13 @@ func update_hover_info() -> void:
 				if group:
 					info += " (in %s, away from it)" % group.display_name
 
-	if unit:
+	if unit and kind == GROUP_REBASE:
+		var reason: String = game.local_player.battle_groups.get_rebase_refusal(unit as BattleGroupUnit, hover_hex)
+		var label := "Base here" if reason == "" else reason.left(1).to_upper() + reason.substr(1)
+		info += "
+" + label
+		game.overlay.set_preview([hover_hex], reason == "", label)
+	elif unit:
 		# Preview: the same checks the order will get, without sending it.
 		var unit := unit
 		var mission := MissionRegistry.create(game.local_player, kind, hover_hex)
@@ -252,8 +264,6 @@ func _structure_info(tile: HexTile) -> String:
 	var owner_player: Player = game.map.players.get(tile.structure_owner)
 	var connected := owner_player != null and owner_player.is_supply_connected(tile.coord)
 	if tile.structure == Structure.Type.EXTRACTOR:
-		if not tile.has_deposit():
-			return text + " - deposit exhausted"
 		if connected:
 			return text + " - connected, %s %s per turn" % [
 				ResourceDeposit.format_change(owner_player.get_extractor_output(tile.deposit.type)), tile.deposit.get_display_name()]

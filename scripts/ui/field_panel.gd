@@ -95,7 +95,7 @@ func _make_field_tile(u: Unit) -> PanelContainer:
 	var card := _card(u.body_color)
 	card.tooltip_text = "%s (%s)\n%s" % [u.display_name, Unit.get_type_name(u.unit_type), u.get_status_text()]
 	var lines: VBoxContainer = card.get_child(0)
-	lines.add_child(_name_row(u.display_name, "HP %d/%d" % [u.health, u.max_health], u.is_injured()))
+	lines.add_child(_name_row(u.display_name, "HP %d/%d" % [u.get_shown_health(), u.max_health], u.is_injured()))
 	lines.add_child(_small_text(_doing(u)))
 	lines.add_child(_buttons(u, u))
 	return card
@@ -131,7 +131,7 @@ func _make_group_tile(star: BattleGroupUnit) -> PanelContainer:
 		lines.add_child(_small_text("+%d at home" % home))
 	var tip := PackedStringArray([star.display_name + ": " + star.get_status_text()])
 	for m in members:
-		tip.append("  %s (HP %d/%d) - %s" % [m.display_name, m.health, m.max_health, m.get_status_text()])
+		tip.append("  %s (HP %d/%d) - %s" % [m.display_name, m.get_shown_health(), m.max_health, m.get_status_text()])
 	card.tooltip_text = "\n".join(tip)
 	return card
 
@@ -142,7 +142,7 @@ func _make_apart_row(m: Unit) -> PanelContainer:
 	var inner := _card(m.body_color)
 	inner.tooltip_text = "%s - away from its group: %s" % [m.display_name, m.get_status_text()]
 	var lines: VBoxContainer = inner.get_child(0)
-	var top := _name_row(m.display_name, "%d/%d" % [m.health, m.max_health], m.is_injured())
+	var top := _name_row(m.display_name, "%d/%d" % [m.get_shown_health(), m.max_health], m.is_injured())
 	var show := UiStyle.make_button("Show", func() -> void: hud.focus_requested.emit(m))
 	show.tooltip_text = "Centre the camera on %s" % m.display_name
 	show.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN

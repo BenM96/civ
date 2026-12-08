@@ -52,6 +52,9 @@ signal recruit_guard_requested(h: Vector2i)
 ## Send a hurt unit from its FOB or depot to the hub to heal, or a battle
 ## group's hurt units there (see Player.send_to_heal_at_hub()).
 signal heal_at_hub_requested(unit: Unit)
+## Take a hurt unit out of its Med Bay or Garage unhealed (see
+## Player.skip_healing()).
+signal skip_healing_requested(unit: Unit)
 ## Repair 1 of the hub's health (see Player.repair_hub()).
 signal repair_hub_requested
 ## Emitted when the section panel closes.

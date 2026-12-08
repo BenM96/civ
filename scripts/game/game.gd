@@ -19,9 +19,6 @@ static var pending_load: Dictionary = {}
 ## on its own.
 static var pending_setup: GameSetup = null
 
-## Every hub gets at least one deposit of every resource within this many
-## tiles (added at map creation if the map didn't already have one there).
-@export var starting_deposit_radius := 4
 ## Skip straight past turns where every unit is already busy when the turn
 ## starts (nobody needs orders). Turns where the player acts are never skipped.
 @export var auto_skip_turns := true
@@ -216,6 +213,11 @@ func _ready() -> void:
 		if reason != "":
 			hud.log_event("Can't send %s to the hub: %s" % [unit.display_name, reason])
 		hud.refresh())
+	hud.skip_healing_requested.connect(func(unit: Unit) -> void:
+		var reason := submit(Orders.skip_healing(unit))
+		if reason != "":
+			hud.log_event("Can't skip healing for %s: %s" % [unit.display_name, reason])
+		hud.refresh())
 	hud.heal_order_requested.connect(func(unit: Unit, index: int) -> void:
 		var reason := submit(Orders.heal_order(unit, index))
 		if reason != "":
@@ -353,7 +355,6 @@ func _new_world() -> void:
 	generator.colony_count = setup.players.size()
 	generator.min_player_distance = min_player_distance
 	generator.min_edge_distance = min_edge_distance
-	generator.starting_deposit_radius = starting_deposit_radius
 	var spots := generator.create_world()
 	for faction in spots.size():
 		players.append(_create_player(faction, spots[faction], setup.players[faction]))
