@@ -84,7 +84,7 @@ Every map has one **control point** per colony, 5 to 10 tiles from its hub
 To win you need a **Command Point** on all of them - yours and every
 rival's.
 
-- Once you've researched **Command Points** (tier 3 - see Research), a Builder
+- Once you've researched **Command Points** (tier 4 - see Research), a Builder
   builds one with **Build Command Point** in Mission Briefing: pick
   a control point and, like an extractor, it lays foundations and conveyor
   belts from the hub out to it, then builds the command point on the end.
@@ -132,16 +132,28 @@ map. It walks there and is based there from then on:
   stays out on the tile.
 - **At a Supply Depot** it's on **Guard** in the depot's **Guard Room**
   and can't be given other orders: only **Rebase** (the button on its
-  card in the depot's panel) and **Heal at hub**. Battle groups can't be
-  based at a depot.
+  card in the depot's panel) and **Heal at hub**. A battle group can be
+  based at a depot only by sending it there on Guard.
 - **QRF** stands by at the unit's base: in the QRF room for a unit based at
   the hub, inside the FOB for one based there (it sets off after enemies
   on your structures within 5 tiles of the FOB, and next to the FOB).
   Depots have no QRF.
+- **Guard and QRF pick a base too.** Giving either in Mission Briefing,
+  you pick where on the map: for Guard one of your FOBs or depots, for QRF
+  your hub or one of your FOBs (the QRF's 5-tile range is outlined round
+  the tile under the mouse). The base it's already in starts the duty
+  there and then; anywhere else, it rebases there first (its order reads
+  e.g. "Guard at the FOB at (3, 4)") and takes the duty up once it's home
+  there - after healing, if it went to the hub to heal. A battle group
+  goes as a whole: it's based there from then on, and once everyone's home
+  its star gives the group the duty (on Guard the star waits in the Guard
+  Room with them; drag it to Mission Briefing to take the group off).
+  Guards (the recruited ones) only do either at the base they're at.
 - **Hurt**, it goes to the hub to be healed (if the hub has a Med Bay or
   Garage for it), then walks back to its base by itself. While a Builder
-  is on **Medic** duty at the FOB or depot (see Medics, below), hurt
-  infantry go back there and heal there instead.
+  is on **Medic** duty at the FOB or depot (see Medics and Mechanics, below), hurt
+  infantry go back there and heal there instead (armour too, with a
+  **Mechanic** there).
 - **Broken** (in battle), it runs back to its own base - its FOB or depot,
   not the hub.
 - **Regroup**: units based at an FOB regroup there, standing by inside it.
@@ -161,7 +173,8 @@ units inside - drag a unit between them like the hub's rooms:
   from QRF takes it off duty).
 - **Guard Room**: units here are on **Guard** duty - they never go out
   (that's QRF), but they fight if it's stormed. Their only orders are
-  **Rebase** and **Heal at hub**; drag one out to take it off Guard. Every
+  **Rebase**, **Heal at hub**, and Guard or QRF at another base; drag one
+  out to take it off Guard. Every
   unit inside a base is on QRF or Guard, or healing, or (FOB only) waiting
   for orders.
 - **Airlock**: units given a mission here (Heal at hub, Rebase, any order
@@ -174,21 +187,25 @@ units inside - drag a unit between them like the hub's rooms:
   Mission Briefing (the Guard Room at a depot). Infantry coming back hurt
   go straight in. If the last Medic leaves, anyone waiting goes back to the
   hub to heal.
-- **Return to Hub**: drop a unit here to rebase it to the hub.
+
+To send a unit back to the hub, give it **Rebase** (the button on its card
+in the Guard Room, or from Mission Briefing) and pick the hub.
 
 Every hurt unit inside has a **Heal at hub** button (the Heal at hub
 mission): it goes to the Airlock, sets out at the end of the turn, heals
 (or, armour, is repaired) at the hub and walks back - still based there
-the whole time. Armour can only be repaired this way. A battle group's
+the whole time. Without a Mechanic there, armour can only be repaired this way. A battle group's
 block has the button too when any of its units there is hurt: only its
 hurt units go. Units based there but out on a mission, or away healing at
 the hub, are listed underneath.
 
 **Alerts.** A popup tells you when units inside one of your FOBs or depots
-are hurt and not healing - infantry with no Medic there, or any armour -
+are hurt and not healing - infantry with no Medic there, or armour with no
+Mechanic there -
 with **Acknowledge**, **Show me** (opens its panel), **Heal at hub** and
 **Don't tell me again**. It comes once per FOB or depot,
-and again only once that's been sorted out and it happens anew.
+and again only once that's been sorted out and it happens anew. It plays a
+softer sound than the urgent warnings (such as an FOB under attack).
 
 An FOB has **5 health**. Like a hub, enemy Infantry
 demolish it from next to it (each demolish, 3 turns, takes 1 health) and each
@@ -203,7 +220,7 @@ FOB's QRF unit home.
 **Storming an FOB or depot.** Enemy Infantry can also **capture** an FOB
 or Supply Depot. They wait 3 turns on a tile next to it - and while they
 wait, **nobody inside can leave**: QRF units stay in to defend it, orders
-to go out wait, and Rebase and Return to Hub are refused, though your
+to go out wait, and Rebase is refused, though your
 other units can still come **in** to help. A popup warns you when it
 starts (**Acknowledge** or **Show me**). Then **every** one of their
 Infantry next to it (whatever its orders) goes in and fights everyone
@@ -251,7 +268,7 @@ shows it by the Biomass icon, e.g. "+2/turn".
 | Gold | Training units only (rising with each military unit). The stockpile holds at most the most a new unit costs - see below |
 | Titanium | Training units, conveyor belts, extractors, bridges, hub buildings, command points, Supply Depots |
 | Sediment | Foundations, extractors, bridges, hub buildings, command points, Supply Depots |
-| Electrum | Research, specialist units, aircraft |
+| Electrum | Research, specialist units, aircraft other than the Chopper |
 
 **Gold** is only used to train units, so the stockpile holds at most what
 the most expensive new unit costs in Gold: 1, plus 1 for every military unit
@@ -377,7 +394,7 @@ the start. The others show a padlock until you build their building.
 | Quick Reaction Force | Units on QRF duty (or Regroup) stand by here (see Missions). Drag a unit in to put it on QRF duty (no time limit); drag one out to take it off. |
 | Break Room | Off-duty civilian units (Miner, Builders). Civilians in training are shown here. |
 | Barracks | The same, for infantry. Infantry in a battle group wait here for their group's orders, and each group's star waits here while its group regroups (see Battle groups). |
-| Hangar | The same, for air units. Aircraft back from any flight refit here for 10 turns (1 less per Flight Crew Quarters) and can't leave until they're done; refitting repairs them fully. Interceptors stand by here too (drag one out to take it off duty). |
+| Hangar | Where aircraft live: they never go to Mission Briefing, and get their orders in Air Command (C) instead. Back from any flight they refit here for 10 turns (1 less per Flight Crew Quarters), which repairs them fully, then go back on Intercept or Standby. |
 | Garage | The same, for armour units (armour in a battle group waits here too). Also repairs damaged armour (see Healing). |
 
 Units only get to the Airlock by being given a mission, and to the QRF
@@ -389,6 +406,36 @@ in the next dropdown (1, 5, 10 or 20), after which it comes back to Mission
 Briefing by itself; INF keeps it there until you drag it out. An injured
 unit also gets a **Heal** order, which sends it to the Med Bay (or, for
 armour, the Garage) - greyed out, saying why, if that isn't built yet.
+
+### Air Command
+
+Aircraft live in the Hangar and never go to Mission Briefing. **Air Command**
+(C, the fighter-bomber button on the bottom bar) shows every aircraft in
+three places to drag them between:
+
+- **Intercept**: stands by in the Hangar to go after enemy aircraft that
+  come into your territory (see Intercept, under Missions). New aircraft
+  start here.
+- **Standby**: waits in the Hangar. Bombers start here - they can't
+  intercept.
+- **Refitting**: aircraft refitting after a flight. Drag one here to refit it
+  now, repairing it fully.
+
+Any aircraft that isn't refitting has a **Sortie** button (Carpet Bomb for a
+Bomber): click it, then the target tile on the map. One on Intercept comes off
+it for the flight. After every flight an aircraft refits, then goes back to
+Intercept or Standby, whichever it was on. Dragging a refitting or flying
+aircraft to Intercept or Standby changes where it goes back to.
+
+### In the Field
+
+**In the Field** (F) shows every unit out on the map - not those at home in
+the hub, or inside an FOB or Supply Depot - as tiles in four columns:
+Civilian, Battle Groups, Ground and Air. Every tile has **Show** (centre the
+map on it) and **Recall**. A battle group is one tile with one Show and one
+Recall for the whole group; any of its units away from its star's tile get a
+bigger row of their own in it, with their own Show. The Battle Groups panel
+has the same Show and Recall for each group.
 
 ### Battle groups
 
@@ -402,7 +449,8 @@ out - at any time:
   it goes out with the group's next order; a group on QRF standby puts it on
   its QRF once it's home and healed.
 - **Joining while out** on a mission of its own, the unit finishes it, then
-  goes to the group's base. The group doesn't wait for it meanwhile.
+  goes to the group's base. The group waits for it meanwhile: the star
+  can't take orders until it's home (and healed) with the rest.
 - **Leaving at home** takes it off the group's duty (its regroup or QRF) and
   sends it to Mission Briefing. If the last unit that can do QRF leaves, the
   group's QRF is called off.
@@ -412,7 +460,8 @@ out - at any time:
   group breaks and comes home.
 
 A group's hurt units at an FOB stay there, like units on Guard: they heal
-in its Med Bay while a Builder is on Medic duty there, otherwise they wait
+in its Med Bay while a Builder is on Medic duty there (armour: repaired
+while a Builder is on Mechanic duty there), otherwise they wait
 (send them with **Heal at hub**). They never walk off to the hub to heal by
 themselves.
 
@@ -430,8 +479,13 @@ the group's first unit and goes with its last.
   (off duty)** sends the star off duty in the Barracks (the Garage if
   there's no Barracks) for the chosen number of turns (INF: until you drag
   it back to Mission Briefing).
-- **Out on the map**, the star moves in step with its units and never
-  fights. It's never in a battle and can't be shot. On **QRF** duty the
+- **Out on the map**, the group moves as one: the star and every unit with
+  it walk the same route, at the pace of the slowest, and end each turn on
+  one tile (on the way home too). The star never fights. It's never in a
+  battle and can't be shot, and isn't shown in assault or demolition
+  replays. A unit that breaks heads home by itself while the rest carry
+  on; they all regroup once the mission's over. Hovering over the tile
+  lists the group as one, its units under the star. On **QRF** duty the
   star picks which intruder to go after and the whole group goes together.
 - **Breaking.** If every unit doing the group's mission breaks or dies,
   the group breaks too: the star goes straight home, its escorts follow, and
@@ -478,16 +532,24 @@ same. Your work is split between two civilians:
 Give the Miner a repeating harvest order (see Missions) and it gathers on
 its own while your Builders build.
 
-**Medics.** Once you've researched **Field Medicine** (tier 4), a Builder
-can go on **Medic** duty (Mission Briefing): pick one of your FOBs or
-Supply Depots, or your hub. It goes there and stays until you recall it (or, at the hub,
-drag it out of the Med Bay):
+**Medics and Mechanics.** Once you've researched **Field Medicine** (tier 3),
+a Builder can go on **Medic** duty (for infantry) or **Mechanic** duty (for
+armour) from Mission Briefing: pick one of your FOBs or Supply Depots, or
+your hub. It goes there and stays until you recall it (or, at the hub,
+drag it out of the Med Bay or Garage):
 
-- **At an FOB or depot** it stands on its tile and opens its Med Bay:
-  each Medic there heals one injured infantry unit inside it 1 HP a turn,
-  so two Medics heal two at once. An FOB with no Medic doesn't heal.
-- **At the hub** (which needs a Med Bay) it works in the Med Bay: one more
-  unit heals there at a time for each Medic.
+- **At an FOB or depot** it goes inside, and the base shows a **red cross**
+  for each Medic and a **wrench** for each Mechanic. Each Medic opens the
+  Med Bay and heals one injured infantry unit inside 1 HP a turn, so two
+  Medics heal two at once. Each Mechanic repairs one damaged armour unit
+  inside 1 HP a turn, wherever it's waiting in the base. A base with no
+  Medic doesn't heal infantry, and one with no Mechanic doesn't repair
+  armour. Hurt infantry already inside with nothing to do when a Medic
+  arrives go to the Med Bay by themselves. They're listed in the base's panel, each with a **Recall**
+  button.
+- **At the hub** (which needs a Med Bay for a Medic, a Garage for a
+  Mechanic) it works in that room: one more unit heals (or vehicle is
+  repaired) there at a time for each.
 - If its FOB or depot is lost, it comes home.
 
 Every hub also starts with 3 **Guards**, its defence against early rushes.
@@ -510,8 +572,8 @@ being skipped, like unit training: Next opens that FOB's or depot's panel
 offer anew. The list down the right shows it as "Guard available at ...".
 
 Other units: Infantry cost 1 Gold + 2 Titanium,
-armour 1 Gold + 3 Titanium + 2 Sediment and air units 1 Gold + 2 Titanium +
-2 Electrum. Specialist units (every infantry, armour or air unit except
+armour 1 Gold + 3 Titanium + 2 Sediment, the Chopper 1 Gold + 2 Titanium, and
+the other aircraft 2 Electrum on top of that. Specialist units (every infantry, armour or air unit except
 Infantry, APC and Chopper) cost 1 Electrum on top. Every military unit
 (anything but Miners and Builders) also costs 1 more Gold for each
 military unit you've trained before: the 1st Infantry costs 1 Gold, the
@@ -537,7 +599,7 @@ Each ground unit's icon shows its short name, e.g. W, I, AA. Aircraft show no la
 | Unit | Type | Label | Cost | Turns | Missions |
 |---|---|---|---|---|---|
 | Miner | Civilian | MI | Free (only 1) | 2 | Harvest |
-| Builder | Civilian | BU | 1 Gold, 1 Titanium | 2 | Build, Repair, Medic |
+| Builder | Civilian | BU | 1 Gold, 1 Titanium | 2 | Build, Repair, Medic, Mechanic |
 | Guard | Infantry | G | Recruited, not trained: Gold only (3 at the start, no Biomass) | - | QRF |
 | Infantry | Infantry | I | 1 Gold, 2 Titanium | 3 | Move, guard, escort, capture, demolish, QRF |
 | Assault Infantry | Infantry | AS | 1 Gold, 2 Titanium, 1 Electrum | 3 | As Infantry |
@@ -547,7 +609,7 @@ Each ground unit's icon shows its short name, e.g. W, I, AA. Aircraft show no la
 | Tank Destroyer | Armour | TD | 1 Gold, 3 Titanium, 2 Sediment, 1 Electrum | 5 | As APC |
 | Tank | Armour | T | 1 Gold, 3 Titanium, 2 Sediment, 1 Electrum | 5 | As APC |
 | Anti-Aircraft Gun | Armour | AA | 1 Gold, 3 Titanium, 2 Sediment, 1 Electrum | 5 | As APC |
-| Chopper | Air | CH | 1 Gold, 2 Titanium, 2 Electrum | 4 | Sortie, intercept |
+| Chopper | Air | CH | 1 Gold, 2 Titanium | 4 | Sortie, intercept |
 | Fighter | Air | F | 1 Gold, 2 Titanium, 3 Electrum | 5 | Sortie, intercept |
 | Fighter Bomber | Air | FB | 1 Gold, 2 Titanium, 3 Electrum | 5 | Sortie, intercept |
 | Bomber | Air | B | 1 Gold, 2 Titanium, 3 Electrum | 5 | Carpet bomb |
@@ -700,16 +762,18 @@ them. A bridge order goes to just the Builder you picked.
 | Mission | Who | What it does |
 |---|---|---|
 | Move | Infantry, armour | Walk to a tile, then come home |
-| Patrol | Infantry, armour | Walk to a tile and patrol it for 20 turns: it holds the tile, fighting any enemy that comes onto it or tries to slip past, and goes after any enemy unit within 3 tiles of it (after everyone else has moved, like QRF), then walks back to the tile. When the 20 turns are up it finishes any chase it's on, then comes home |
-| Guard | Infantry, armour, Guards | Inside an FOB or Supply Depot: stay in its Guard Room and defend it if it's stormed, never going out. No time limit - drag it out of the Guard Room to take it off |
+| Patrol | Infantry, armour | Walk to a tile and patrol it for 20 turns: it holds the tile, fighting any enemy that comes onto it or tries to slip past, and goes after any enemy unit it can see (not in the fog) within 3 tiles of it (after everyone else has moved, like QRF), then walks back to the tile. When the 20 turns are up it finishes any chase it's on, then comes home |
+| Guard | Infantry, armour, Guards | Pick one of your FOBs or Supply Depots: go there (based there from then on, see FOBs), then stay in its Guard Room and defend it if it's stormed, never going out. No time limit - drag it out of the Guard Room to take it off |
 | Harvest | Miner | Bring back 1 resource from a deposit. Not Gold while your Gold is full (a Miner already out on one comes home) |
 | Research | Miner (needs Labwork) | Stay in the hub (Break Room) working in the lab: +0.1 Electrum a turn, with no time limit, until you drag it out. It can't harvest meanwhile |
-| Build | Builder | Foundation, bridge, conveyor belt, extractor, command point, FOB or Supply Depot |
+| Build | Builder | Foundation, bridge, conveyor belt, extractor, command point, FOB or Supply Depot. Lines (foundations, belts, extractors, command points) pay as they go; anything else can be ordered before you can afford it - the Builder waits in the Airlock ("Waiting for 5 Titanium to set out (1st in line)"), then pays and sets out once you can. Builders waiting like this are paid for in the order you gave them; one you can't afford yet holds up the ones after it (cancel it to let them go) |
+| Medic | Builder (needs Field Medicine) | Go inside one of your FOBs or Supply Depots, or the hub's Med Bay, and heal injured infantry there until recalled (see Medics and Mechanics) |
+| Mechanic | Builder (needs Field Medicine) | The same for armour: repair damaged armour inside a base, or one more at a time in the hub's Garage |
 | Repair | Builder | Take 5 Titanium + 5 Sediment to one of your damaged FOBs or Supply Depots and restore 1 of its 5 health (1 turn on the spot). Only offered while one is damaged |
 | Escort | Infantry, armour | Follow a unit from the hub wherever it goes, fighting beside it; done as soon as that unit's mission is over (it heads home too, and stops repeating once that unit has no repeats left). Not aircraft |
 | Capture | Infantry | Take over an enemy extractor, conveyor belt or command point (3 turns on the spot), or storm an enemy FOB or Supply Depot (3 turns next to it, then a fight inside - see Storming an FOB) |
 | Demolish | Infantry | Tear down foundations, bridges, belts, extractors or command points (3 turns on the spot), or knock 1 health off an enemy hub, FOB or Supply Depot from next to it (see Hub health) |
-| QRF | Infantry, armour | Stand by at its base - the Quick Reaction Force room, or inside its FOB - and defend your extractors, belts and hub (see below) |
+| QRF | Infantry, armour | Pick your hub or one of your FOBs (its 5-tile range is outlined): go there (based there from then on), then stand by - the Quick Reaction Force room, or inside the FOB - and defend your extractors, belts and hub (see below) |
 | Regroup | Infantry, armour | Gather the whole ground army at home (units out finish their mission first; QRF units keep their job) and stand by like the QRF until every unit is home and healed, then the whole army goes to Mission Briefing (see The central hub's rooms) |
 | Rebase | Infantry, armour | Move the unit's base to one of your FOBs linked to the hub, or back to the hub (see FOBs) |
 | Sortie | Chopper, Fighter, Fighter Bomber | Fly straight to any tile but a hub and fight there (see below) |
@@ -735,13 +799,13 @@ fly above their hexes, and ones shot down crash and burn.
 
 **Sortie.** Fly to any tile but a hub and fight whoever is there.
 
-**Intercept.** The air force's QRF: the aircraft stands by in the Hangar for
-the turns picked in the second dropdown (INF: until you drag it out). When
+**Intercept.** The air force's QRF: the aircraft stands by in the Hangar
+(put on and taken off Intercept in Air Command). When
 enemy aircraft land in your territory (on one of your structures, or on or next to
 your hub), interceptors fly at them the same turn: the enemy nearest your
-hub first, sending interceptors until you have 2 aircraft there for each of
-theirs (counting any of yours already there), then the next. Interceptors
-not needed stay on standby.
+hub first, sending interceptors until you have one more aircraft there than
+they do (counting any of yours already there), then the next. Interceptors
+not needed stay on standby, in reserve for the next turn.
 
 **Carpet Bomb.** The Bomber's only mission. Pick something man-made or an
 enemy hub; if the Bomber comes through the battle there, it flattens
@@ -847,7 +911,8 @@ and, once you've researched **CCTV** (tier 1):
 
 **Radar Masts** (tier 4) lets every structure see 1 tile further. When an enemy
 unit comes into view, an "Enemy sighted" banner tells you where. The
-computer colonies' aircraft only go for targets they can see; otherwise
+computer colonies' aircraft only go for targets they can see (and, like yours, patrols
+only chase what they can see); otherwise
 they aren't limited by the fog yet.
 
 ### Tutorial tips
@@ -859,7 +924,8 @@ extractor, then fetching Electrum for research. After that come tips for
 each unit type (and battle groups) as you first train one, each specialist
 unit, structure and building as its tech is researched (Supply Depots with
 an animated price diagram), and events: food running out, the first enemy
-sighted, the first battle, your hub being hit, and how to win. Each tip
+sighted, the first battle, your hub being hit, and how to win - and one for
+each HUD panel (and the FOB panel) the first time you open it. Each tip
 shows once per game. **Turn off tips** on any tip, or the menu, turns them
 off; the menu turns them back on. Every tip is its own file in
 `scripts/tutorials/`.
@@ -872,7 +938,7 @@ off; the menu turns them back on. Every tip is its own file in
 | Mouse wheel | Zoom |
 | Left click | Select a target; click your hub or an FOB to open it, or a tile with your units on it for a box showing what they're doing (with Recall) |
 | Right click / Esc | Cancel targeting (Esc also closes the unit box, then the open panel; with nothing open it opens the menu) |
-| H / M / G / F / T / B / R | Central Hub, Mission Briefing, Battle Groups, In the Field, Training, Buildings, Research panels |
+| H / M / G / F / C / T / B / R | Central Hub, Mission Briefing, Battle Groups, In the Field, Air Command, Training, Buildings, Research panels |
 | E | Show or hide the event log (hidden at the start; also the log button at the right end of the bottom bar) |
 | Drag a unit card | Move a unit between the hub's rooms (Central Hub panel) |
 | Space | End turn (or Next); while idle turns are being skipped, stop on this turn |
@@ -903,8 +969,7 @@ The **Waiting on you** list down the right of the screen, under Events,
 always shows what's stopping turns being skipped: click an entry to open
 its panel, or, for units in enemy territory, to centre the map on them.
 
-The **End Turn button** is big and round, in the top right corner, apart
-from the top bar. Its icon says what it does: a **play** triangle ends the
+The **End Turn button** is big and round, in the bottom right corner. Its icon says what it does: a **play** triangle ends the
 turn; a bouncing **arch arrow** is Next; a **pause** sign shows while idle
 turns are being skipped - click it to stop on this turn. Clicking it and
 pressing **Space** do exactly the same thing. (Enter always ends the turn,

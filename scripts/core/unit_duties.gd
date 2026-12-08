@@ -83,6 +83,23 @@ func recall_unit(u: Unit) -> String:
 		player.battle_groups.recall(u as BattleGroupUnit)
 		player.unit_event.emit("%s and its units were recalled to the hub" % u.display_name)
 		return ""
+	if u is BattleGroupUnit:
+		# The star's at home (or on its way): its units still out on missions
+		# of their own (joining it) are recalled, wherever they are.
+		var recalled := 0
+		for m in player.battle_groups.get_members(u as BattleGroupUnit):
+			if m.state == Unit.State.ON_MISSION and not m.is_in_hub() and not m.flies:
+				m.stop_repeats()
+				m.recall()
+				recalled += 1
+		if u.state == Unit.State.RETURNING:
+			u.stop_repeats()
+			u.stood_down = true
+			recalled += 1
+		if recalled == 0:
+			return "%s has nobody out to recall" % u.display_name
+		player.unit_event.emit("%s's units out were recalled" % u.display_name)
+		return ""
 	if u.state == Unit.State.RETURNING and not u.is_in_hub():
 		if not u.will_go_out_again() and u.stood_down:
 			return "it's already heading home"
@@ -196,8 +213,8 @@ func start_regroup_refusal() -> String:
 func get_regroup_units(group: BattleGroupUnit = null) -> Array[Unit]:
 	var result: Array[Unit] = []
 	for u in (player.battle_groups.get_members(group) if group else player.units):
-		if u.can_take("regroup") and not (group and u.joining_group):
-			result.append(u)  # (A unit joining the group once its own mission's over isn't waited for.)
+		if u.can_take("regroup"):
+			result.append(u)  # (A group waits for a unit joining it once its own mission's over, too.)
 	return result
 
 
@@ -330,7 +347,9 @@ func _rejoin_duties() -> void:
 ## Before that: units back from healing take up the standby duty they left
 ## (Unit.rejoin_mission), and during a Regroup (button) military units join it.
 func repeat_orders() -> void:
+	Postings.take_up_duties(player)
 	_rejoin_duties()
+	_air_duties()
 	_join_regroup()
 	for u in player.units:
 		if u.repeats_left == 0 or not u.needs_orders():
@@ -368,6 +387,8 @@ func return_to_bases() -> void:
 			continue
 		if u.room_id != player.get_ready_room(u) or u.return_hex() != u.home_hex():
 			continue  # Healing, or off duty: not yet.
+		if u.is_injured() and u.hex == player.hex and player.get_healing_room_for(u) != null:
+			continue  # Still being healed here: a battle group's armour waits in the Garage, which is also where it's repaired.
 		var m := RebaseMission.new(u.home_hex())
 		if u.can_accept_mission(m) and player.assign_mission(u, m):
 			player.unit_event.emit("%s is heading back to its base" % u.display_name)
@@ -388,3 +409,86 @@ func _repeat_group_order(group: BattleGroupUnit) -> void:
 		player.unit_event.emit("%s stopped repeating its order: %s" % [group.display_name, reason])
 		return
 	group.repeats_left = more - 1 if more > 0 else more
+
+
+# --- Air Command -------------------------------------------------------------
+
+## Air Command's third place: refitting.
+const REFIT := "refit"
+
+
+## Air Command's three places for an aircraft (see AirCommandPanel):
+## AirUnit.INTERCEPT, AirUnit.STANDBY (Unit.air_duty), or REFIT - sent to
+## refit (and be repaired) now. Sets `u`'s duty, which it keeps going back
+## to after each flight and refit: on Intercept it stands by in the Hangar
+## to go after enemy aircraft (InterceptMission, see _air_duties()); on
+## Standby it waits there for a Sortie. Returns "" or why it can't.
+func set_air_duty(u: Unit, duty: String) -> String:
+	var reason := get_air_duty_refusal(u, duty)
+	if reason != "":
+		return reason
+	if u.mission is InterceptMission and u.can_cancel_mission():
+		player.cancel_mission(u)  # Off intercept standby, waiting in the Hangar.
+		u.stood_down = false
+	if duty == REFIT:
+		u.refit_turns_left = player.get_refit_turns(u)
+		u.set_room(player.get_quarters_for(u).id)
+		u.state_changed.emit(u)
+		player.unit_event.emit("%s is refitting in the Hangar (%d turns)" % [u.display_name, u.refit_turns_left])
+		return ""
+	u.air_duty = duty
+	_take_up_air_duty(u)
+	u.state_changed.emit(u)
+	player.unit_event.emit("%s is on %s" % [u.display_name, duty.capitalize()])
+	return ""
+
+
+## Why aircraft `u` can't be put on `duty` (see set_air_duty()), or "".
+## Out flying (or waiting to), it can still change duty - it takes it up
+## when it's back - but only refits once home.
+func get_air_duty_refusal(u: Unit, duty: String) -> String:
+	if u.player != player:
+		return "not one of our units"
+	if not u.flies:
+		return "%s isn't an aircraft" % u.display_name
+	if player.get_quarters_for(u) == null:
+		return "build a Hangar first"
+	match duty:
+		AirUnit.INTERCEPT:
+			if not u.can_take(InterceptMission.kind_name()):
+				return "%ss can't intercept" % u.unit_name
+			if u.air_duty == duty:
+				return "%s is already on Intercept" % u.display_name
+		AirUnit.STANDBY:
+			if u.air_duty == duty:
+				return "%s is already on Standby" % u.display_name
+		REFIT:
+			if u.refit_turns_left > 0:
+				return "%s is already refitting" % u.display_name
+			var on_standby := u.mission is InterceptMission and u.can_cancel_mission()
+			if u.hex != player.hex or (u.state != Unit.State.IN_HUB and not on_standby):
+				return "%s is busy - it refits anyway when it's back" % u.display_name
+		_:
+			return "unknown duty"
+	return ""
+
+
+## Puts `u` on intercept standby if that's its duty and it's free: at home
+## in the Hangar, with nothing else to do and not refitting.
+func _take_up_air_duty(u: Unit) -> void:
+	if u.air_duty != AirUnit.INTERCEPT or not u.can_take(InterceptMission.kind_name()):
+		return
+	if u.state != Unit.State.IN_HUB or u.hex != player.hex or u.mission != null or u.refit_turns_left > 0:
+		return
+	var quarters := player.get_quarters_for(u)
+	if quarters == null or u.room_id != quarters.id:
+		return
+	player.assign_mission(u, InterceptMission.new())
+
+
+## Aircraft back in the Hangar (refitted, or new) on Intercept duty go back
+## on intercept standby.
+func _air_duties() -> void:
+	for u in player.units:
+		if u.flies:
+			_take_up_air_duty(u)

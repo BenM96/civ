@@ -30,6 +30,9 @@ var panel_width := 380.0
 ## False for panels opened some other way (e.g. FobPanel, by clicking an FOB):
 ## no bottom-bar button or shortcut.
 var on_bottom_bar := true
+## Opens on the right (e.g. AirCommandPanel), over the event log and
+## "Waiting on you", instead of the bottom left.
+var on_right := false
 
 ## Set by Hud before each fill().
 var player: Player

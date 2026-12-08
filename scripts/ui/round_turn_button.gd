@@ -1,7 +1,7 @@
 class_name RoundTurnButton
 extends Button
-## The big round End Turn button in the top right corner (Hud), apart from
-## the top bar. Its icon says what clicking it (or pressing Space - the
+## The big round End Turn button in the bottom right corner (Hud), apart
+## from the bars. Its icon says what clicking it (or pressing Space - the
 ## very same thing, see Game._on_end_turn_pressed()) does:
 ##   END      - a play triangle: end the turn;
 ##   NEXT     - a bouncing arch-shaped arrow: something wants your attention
@@ -9,12 +9,13 @@ extends Button
 ##   SKIPPING - a pause sign: idle turns are being skipped - stop on this one;
 ##   WAITING  - three dots: a network game is waiting for the others - take
 ##              the turn back.
-## A short caption under the circle names it too.
+## A short caption beside the circle names it too.
 
 enum Mode { END, NEXT, SKIPPING, WAITING }
 
 const DIAMETER := 84.0
-const CAPTION_HEIGHT := 20.0
+## Room for the caption to the left of the circle.
+const CAPTION_WIDTH := 96.0
 const FILL := Color(0.22, 0.16, 0.13)
 const FILL_HOVER := Color(0.3, 0.22, 0.17)
 const RIM := Color(1.0, 0.75, 0.3)
@@ -29,7 +30,7 @@ var _time := 0.0
 
 
 func _init() -> void:
-	custom_minimum_size = Vector2(DIAMETER, DIAMETER + CAPTION_HEIGHT)
+	custom_minimum_size = Vector2(DIAMETER + CAPTION_WIDTH, DIAMETER)
 	focus_mode = Control.FOCUS_NONE  # Space is the game's, not the button's.
 	flat = true
 	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
@@ -51,12 +52,17 @@ func _process(delta: float) -> void:
 
 ## Round: only clicks inside the circle (or on the caption) count.
 func _has_point(point: Vector2) -> bool:
-	var centre := Vector2(size.x / 2, DIAMETER / 2)
-	return point.distance_to(centre) <= DIAMETER / 2 or (point.y > DIAMETER and point.y <= size.y)
+	return point.distance_to(_centre()) <= DIAMETER / 2 \
+		or Rect2(0, DIAMETER / 2 - 14, CAPTION_WIDTH, 28).has_point(point)
+
+
+## The circle's centre: at the right-hand end, the caption to its left.
+func _centre() -> Vector2:
+	return Vector2(size.x - DIAMETER / 2, DIAMETER / 2)
 
 
 func _draw() -> void:
-	var centre := Vector2(size.x / 2, DIAMETER / 2)
+	var centre := _centre()
 	var r := DIAMETER / 2 - 3
 	var rim := RIM
 	match mode:
@@ -81,12 +87,11 @@ func _draw() -> void:
 				draw_circle(centre + Vector2((i - 1) * r * 0.32, 0), r * 0.1, icon)
 	var caption := _caption()
 	var font := get_theme_default_font()
-	var font_size := 14
+	var font_size := 16
 	var width := font.get_string_size(caption, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
-	draw_string_outline(font, Vector2((size.x - width) / 2, DIAMETER + 14), caption,
-		HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, 4, Color(0, 0, 0, 0.8))
-	draw_string(font, Vector2((size.x - width) / 2, DIAMETER + 14), caption,
-		HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, rim if not disabled else Color(rim, 0.4))
+	var at := Vector2(size.x - DIAMETER - 8 - width, DIAMETER / 2 + 6)  # Left of the circle, level with it.
+	draw_string_outline(font, at, caption, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, 4, Color(0, 0, 0, 0.8))
+	draw_string(font, at, caption, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, rim if not disabled else Color(rim, 0.4))
 
 
 func _caption() -> String:

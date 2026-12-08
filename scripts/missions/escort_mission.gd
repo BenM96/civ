@@ -189,3 +189,13 @@ func load_dict(data: Dictionary) -> void:
 	_destination = SaveGame.hex_from_data(data["target"])
 	_escortee_left = bool(data["escortee_left"])
 	_escortee_name = str(data["escortee_name"])
+
+
+## Escorting a battle group's star: moves when the star does (its lead
+## unit's phase - see BattleGroupMission.get_move_phase()), so the group
+## moves as one.
+func get_move_phase() -> MovePhase:
+	var e := _escortee()
+	if e is BattleGroupUnit and e.mission:
+		return e.mission.get_move_phase()
+	return MovePhase.NORMAL

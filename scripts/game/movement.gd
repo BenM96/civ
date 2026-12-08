@@ -41,6 +41,11 @@ extends RefCounted
 ## _plan_intercepts()), and they land the same way. Their flights are shown
 ## first, in that order, then everyone else's moves.
 ##
+## Battle groups move as one: before each ground phase's ticks, everyone
+## with a group's star takes its lead's route, cut to the slowest one's
+## reach (see _keep_groups_together()); the star and its escorts move in
+## the lead's phase.
+##
 ## Aircraft fly home after combat, in the air return phase
 ## (return_aircraft(), run by TurnManager).
 ##
@@ -101,6 +106,7 @@ static func _move_units(map: HexMap) -> Array:
 	_plan_intercepts(map, interceptors)
 	_land(map, outbreaks, battle_hexes)
 	var normal_delay := _anim_end(interceptors, intercept_delay)
+	_keep_groups_together(normal)
 	_run_ticks(map, normal, outbreaks, battle_hexes)
 	var late_delay := _anim_end(normal, normal_delay)
 	# Battle groups' stars pick first: their units go where they chose.
@@ -110,6 +116,7 @@ static func _move_units(map: HexMap) -> Array:
 	for u in late:
 		if not u is BattleGroupUnit:
 			u.mission.react()
+	_keep_groups_together(late)
 	_run_ticks(map, late, outbreaks, battle_hexes)
 	for u in air:
 		u.play_movement()  # Aircraft are shown first.
@@ -133,8 +140,9 @@ static func _anim_end(units: Array[Unit], delay: float) -> float:
 
 ## Each colony sends its interceptors on standby at the enemy aircraft in
 ## its territory (on one of its structures, or on or next to its hub): the
-## nearest to its hub first, as many as it takes to have 2 of our aircraft
-## there for every enemy one (counting ours already there), then the next.
+## nearest to its hub first, as many as it takes to have one more of our aircraft
+## there than the enemy has (counting ours already there), then the next;
+## the rest stay on standby in reserve.
 ## Interceptors go in unit id order. Every colony decides from the same
 ## picture before anyone launches, so the order colonies are handled in
 ## doesn't matter.
@@ -165,7 +173,7 @@ static func _plan_intercepts(map: HexMap, interceptors: Array[Unit]) -> void:
 						ours += 1
 					else:
 						enemies += 1
-			while ours < enemies * 2 and not waiting.is_empty():
+			while ours < enemies + 1 and not waiting.is_empty():  # One more than theirs; the rest stay in reserve.
 				launches.append([waiting.pop_front(), h])
 				ours += 1
 	for launch: Array in launches:
@@ -209,6 +217,44 @@ static func _land(map: HexMap, outbreaks: Array, battle_hexes: Dictionary) -> vo
 	for u in map.get_units_in_world():
 		if battle_hexes.has(u.hex):
 			u.engage()
+
+
+## Battle groups move as one: every unit of a group out on the map that's on
+## its lead's tile (see BattleGroupUnit.get_group_lead()) - its star, its
+## units on the mission and its escorts - takes the lead's route this turn,
+## cut short to as far as the slowest of them can walk, so they all end the
+## turn on one tile - on the way home too, with the star leading. Units that
+## have broken off or finished (while the group carries on), are going
+## somewhere else, or are still on a mission of their own (joining it) go
+## their own way; one that's fallen
+## behind catches up at the group's destination. `units` are the units
+## moving in this phase, with their routes already planned.
+static func _keep_groups_together(units: Array[Unit]) -> void:
+	var moving := {}
+	for u in units:
+		moving[u] = true
+	for u in units:
+		if not u is BattleGroupUnit:
+			continue
+		var star := u as BattleGroupUnit
+		var lead := star.get_group_lead()
+		if lead == null or not moving.has(lead) or lead.engaged or not lead.is_in_world():
+			continue
+		var together: Array[Unit] = [lead]
+		if star != lead and star.hex == lead.hex:
+			together.append(star)
+		for m in star.player.battle_groups.get_members(star):
+			if m == lead or not moving.has(m) or m.hex != lead.hex or m.engaged or m.joining_group:
+				continue
+			if m.state == lead.state and (m.state != Unit.State.RETURNING or m.return_hex() == lead.return_hex()):
+				together.append(m)  # Out on the mission with it, or heading home to the same place.
+		var path := lead.get_remaining_path()
+		var steps := path.size()
+		for m in together:
+			if m != star:  # The star never holds them up.
+				steps = mini(steps, m.count_reachable_steps(path))
+		for m in together:
+			m.set_path(path, steps)  # The whole route, but only as far as the slowest gets.
 
 
 ## Moves `units`, tick by tick, adding any battles that break out.

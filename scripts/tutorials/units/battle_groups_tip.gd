@@ -9,8 +9,9 @@ func _init() -> void:
 		"Open Battle Groups (G) and drag units into a group. Each group gets a gold star on the " +
 		"map: give the star an order in Mission Briefing and the whole group goes - units that " +
 		"can do the mission do it, and the rest escort the star.\n\n" +
-		"When a group comes home it regroups, defending the hub while hurt units heal, and the " +
-		"star is ready for orders once everyone is back to full health. Infantry and armour can " +
+		"The group moves as one, at its slowest unit's pace; units that break head home and " +
+		"the rest carry on. Back home it regroups, and the star is ready for orders once everyone " +
+		"is back (units that joined while out too) and healed. Infantry and armour can " +
 		"join groups; aircraft and Guards can't.")
 
 

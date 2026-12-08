@@ -1,11 +1,54 @@
 Below are things I want to change. Read all of the items and lets make a plan to implement
 
-chnag edefault game so everyone is on their own team
+patrol is going after units in the fog of war. it should ony go for units it can see
 
-when i pause the turns you don't need to info in the top bar.
+on patrole the battle group unit is behind the individual unit when chasing an enermy
 
-you also don't need the button control in the top bar. clean it up
+there are cases where battle groups don't show up as a single battle group when hovering over the map
 
-move the waiting for you to under the end turn button, it is slighty to the side
+maybe we need to add more logic so they stick together more
 
-lets replace the green house tech in t1 with something. give me options
+When a unit was out of the base and I added it to a battle group I was able to give the battle group orders. instead the battle group should wwait for all units to return to base before I can give it orders
+
+battle group not waiting for all units to heal at the hub and return before being able to give orders again. 
+
+allow builders to assign all build actions with the resource, they can queu and wait for them to be avalable
+
+move feild medicin to t3
+
+battle group units should show up on assult and demolish animations
+
+no warning when an infantry unit in a battle group is in a fob without healing?
+
+error on units 'heading to new base' when it hasnn't healed fully.
+
+guards automatically return to their fob on qrf duty after healing at hub
+
+builders on medic duty should enter fob they are in. lets have a red cross show on the fob fo each medic
+
+I think we need an overhall of the battel group system to make sure it is working properly. Lets have a chat about it.
+
+It is hard to keep track of units when we have lots of them.
+Change the 'in the feild' hud so that it looks like the tile system we have in other huds. have 4 coloulms: civilian, battle groups, ground, air
+If units are in a bettle group have it show as a single tile (like we do for rooms) if a unit is in a battle group but not with the main force still have it in the battle group tile, a little larger and with it's won show bbutton
+Give units a show and recall button. Battle groups have a single set of buttons
+
+Lets have a new hud called air command, put the button at the bottom with the figher bomber outline as the symbole
+Air units no longer go to mission breifing, they stay in the hanger room
+The way we give air units missions is with the new air command hud
+Have the hud come up just on the left, so it doesn't cover to much of the map
+There will be three sections that the user can drag units between in order to give orders.
+Intercept (units here have the intercept mission)
+Standby (units sit here and do nothing)
+Refitting (where units go to refit)
+Air unit not in refit will have a button for sortie, the player can click this and then click a target on the map
+By default units go into sortie when they spawn. Units return to standy or intercept after refit depending on where they were before
+bombers can't intercept
+
+Make sure the intercept mission send air units 2 to 1 and no more. If we have more units than we need to do this then we should keep them in reserve for next turn.
+
+In the battle group hub have a show and recal button for battle groups. If battle group units are together they can share a show button. A battle group will have a single recall button no matter where the units are.
+
+update feild medicin so that it also allows builders to do the mission 'mechanic' which is the same as medic but for armour units. if there is a mechanic in a fob add a wrench icon for each one (we should do a red cross for medics also)
+
+make the alert that a unit is not healing less urgent, the sound in particualr is very iritaiting as the popup happens alot. keep the sound in case we do need an very urgent soun later.

@@ -13,7 +13,8 @@ extends RefCounted
 ##     to wait in its quarters; if the group is out (or has orders), it goes
 ##     out with the group's next order;
 ##   - out on a mission of its own, it finishes it, then goes to the group's
-##     base;
+##     base - the group waits for it before taking orders (it's one of
+##     the units its regroup waits for);
 ##   - leaving a group that's out, it keeps the group's current mission as
 ##     its own and comes home when it's done (if it was the last unit on the
 ##     group's mission, the group breaks - see on_member_dropped()).
@@ -31,6 +32,9 @@ extends RefCounted
 ## (QrfMission.react()), so the group moves as one.
 ##
 ## Coming home: when the main units are done the star comes home, its
+## Out on the map the group moves as one (Movement._keep_groups_together()):
+## everyone with the star walks its lead's route at the slowest one's pace.
+##
 ## escorts with it, and the group regroups - the same Regroup as the whole
 ## army's (see Player's Regroup section), just for its own units: they stand
 ## by in the QRF room defending the hub, hurt ones go off to heal and come
@@ -286,7 +290,8 @@ func _dissolve_if_empty(group: BattleGroupUnit) -> bool:
 ## Why `group` can't be given mission `kind` at `target`, or "" if it can.
 ## Every unit that can do it must be able to right now (Orders checks the
 ## star is in Mission Briefing).
-func get_mission_refusal(group: BattleGroupUnit, kind: String, target: Vector2i) -> String:
+## `then_duty` is the duty a Rebase is for (see Postings).
+func get_mission_refusal(group: BattleGroupUnit, kind: String, target: Vector2i, then_duty := "") -> String:
 	var total := {}
 	var main := 0
 	for u in get_members(group):
@@ -296,6 +301,8 @@ func get_mission_refusal(group: BattleGroupUnit, kind: String, target: Vector2i)
 		var m := MissionRegistry.create(player, kind, target)
 		if m == null:
 			return "unknown mission"
+		if m is RebaseMission:
+			(m as RebaseMission).then_duty = then_duty
 		m.unit = u
 		var reason := m.get_invalid_reason(u)
 		if reason != "":
@@ -313,13 +320,18 @@ func get_mission_refusal(group: BattleGroupUnit, kind: String, target: Vector2i)
 ## the rest escort the star. `repeats` as in the "mission" order (QRF has
 ## no time limit and doesn't repeat). Check get_mission_refusal() first. Returns "" or why
 ## not.
-func give_mission(group: BattleGroupUnit, kind: String, target: Vector2i, repeats: int) -> String:
+## Guard works like QRF: the star goes on Guard too, waiting with them in
+## the Guard Room. `then_duty` is the duty a Rebase is for (see Postings).
+func give_mission(group: BattleGroupUnit, kind: String, target: Vector2i, repeats: int, then_duty := "") -> String:
 	var is_qrf := kind == QrfMission.kind_name()
+	var standing := is_qrf or kind == GuardMission.kind_name()  # Standing duties: no repeats.
 	var turns := Unit.REPEAT_FOREVER  # QRF has no time limit.
 	var own: Mission
 	if is_qrf:
 		own = MissionRegistry.create(player, kind, target)
 		(own as QrfMission).turns_left = turns
+	elif standing:
+		own = GuardMission.new(target)
 	else:
 		own = BattleGroupMission.new(kind, target)
 	if not group.can_accept_mission(own):
@@ -336,6 +348,8 @@ func give_mission(group: BattleGroupUnit, kind: String, target: Vector2i, repeat
 		var m := MissionRegistry.create(player, kind, target)
 		if is_qrf:
 			(m as QrfMission).turns_left = turns
+		if m is RebaseMission:
+			(m as RebaseMission).then_duty = then_duty
 		if not player.assign_mission(u, m):
 			player.unit_event.emit("%s couldn't go with %s" % [u.display_name, group.display_name])
 	if kind == RebaseMission.kind_name():
@@ -344,7 +358,7 @@ func give_mission(group: BattleGroupUnit, kind: String, target: Vector2i, repeat
 	for u in escorts:
 		if not player.assign_mission(u, EscortMission.new(group.id)):
 			player.unit_event.emit("%s couldn't go with %s" % [u.display_name, group.display_name])
-	if is_qrf:
+	if standing:
 		group.set_repeats(target, 0)
 	else:
 		group.set_repeats(target, repeats - 1 if repeats > 0 else Unit.REPEAT_FOREVER)
@@ -434,6 +448,8 @@ func update_group(group: BattleGroupUnit) -> void:
 		_send_to_heal(u)
 	if group.mission is QrfMission and group.state == Unit.State.ON_MISSION:
 		_join_qrf(group)
+	if group.mission is GuardMission:
+		_join_guard(group)
 	if group.state != Unit.State.IN_HUB or group.mission != null:
 		return
 	if not group.regrouping:
@@ -454,7 +470,8 @@ func update_group(group: BattleGroupUnit) -> void:
 		player.finish_regroup(group)
 		group.regrouping = false
 		group.set_room(MissionBriefingRoom.ID)
-		player.unit_event.emit("%s is home, healed and ready for orders in Mission Briefing" % group.display_name)
+		if not Postings.take_up_duty(player, group):  # Posted here for Guard or QRF.
+			player.unit_event.emit("%s is home, healed and ready for orders in Mission Briefing" % group.display_name)
 
 
 ## A hurt unit of a group waiting at home (with nothing to do) goes off to be
@@ -465,7 +482,7 @@ func _send_to_heal(unit: Unit) -> void:
 	if unit.state != Unit.State.IN_HUB or unit.mission != null or not unit.is_injured():
 		return
 	if unit.is_inside_fob():
-		if player.fobs.heals(unit) and unit.room_id != MedBayRoom.ID:
+		if player.fobs.heals(unit) and not Fobs.is_repaired(unit) and unit.room_id != MedBayRoom.ID:
 			unit.set_room(MedBayRoom.ID)
 			player.unit_event.emit("%s is hurt and went to the Med Bay at %s" % [unit.display_name, player.fobs.place_name(unit.hex)])
 		return
@@ -473,6 +490,18 @@ func _send_to_heal(unit: Unit) -> void:
 	if healer and unit.room_id != healer.id:
 		unit.set_room(healer.id)
 		player.unit_event.emit("%s is hurt and went to the %s" % [unit.display_name, healer.display_name])
+
+
+## On Guard: units home (inside the base), healed and with nothing to do go
+## back on Guard with the group.
+func _join_guard(group: BattleGroupUnit) -> void:
+	for u in get_members(group):
+		if u.state != Unit.State.IN_HUB or u.mission != null or u.joining_group or not u.is_inside_fob():
+			continue
+		if u.room_id == MedBayRoom.ID or not u.can_take(GuardMission.kind_name()):
+			continue
+		if player.assign_mission(u, GuardMission.new(group.home_hex())):
+			player.unit_event.emit("%s is back on Guard with %s" % [u.display_name, group.display_name])
 
 
 ## On QRF duty: units home, healed and with nothing to do go back on the

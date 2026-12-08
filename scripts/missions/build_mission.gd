@@ -63,9 +63,16 @@ static func menu_choices(player: Player, _unit: Unit) -> Array:
 			var locked := player.get_buildable_refusal(b)
 			var price := b.get_cost_at(player, player.hex)
 			var label := "Build %s (%s)" % [b.display_name, b.get_cost_now_text(player)]
-			choices.append(["build:" + b.id, label + ("  - %s" % locked if locked != "" else ""),
-				"Pick %s.\nCosts %s." % [b.site_name, b.get_cost_text()], locked == "" and player.can_afford(price),
-				"Can't yet: %s." % locked if locked != "" else "Need %s." % Cost.format(price)])
+			var short := Cost.shortfall(price, player.inventory)
+			if locked != "":
+				label += "  - %s" % locked
+			elif not short.is_empty():
+				label += "  - waits for %s" % Cost.format(short)
+			# Ordered before we can afford it, the Builder waits in the Airlock
+			# and pays when it sets out (see Mission.can_wait_for_payment()).
+			var waits := "" if short.is_empty() else "\nWe can't afford it yet: the Builder waits in the Airlock until we can, then pays and sets out (orders waiting like this are paid for in the order they were given)."
+			choices.append(["build:" + b.id, label, "Pick %s.\nCosts %s.%s" % [b.site_name, b.get_cost_text(), waits],
+				locked == "", "Can't yet: %s." % locked])
 	return choices
 
 
@@ -142,6 +149,12 @@ func get_work_turns() -> int:
 
 func get_cost() -> Dictionary:
 	return buildable.get_cost_at(unit.player, target) if unit and unit.player else buildable.cost
+
+
+## Can be ordered before we can afford it: the Builder waits in the Airlock
+## and pays when it sets out (see Mission.awaiting_payment).
+func can_wait_for_payment() -> bool:
+	return true
 
 
 ## The tile to work from when starting at `from`, or null if none is

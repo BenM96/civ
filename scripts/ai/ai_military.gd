@@ -197,7 +197,8 @@ func plan_healing() -> void:
 			continue
 		if u.is_inside_fob():
 			if ai.player.fobs.heals(u):
-				ai._order(Orders.move_room(u, MedBayRoom.ID))
+				if not Fobs.is_repaired(u):  # Armour is repaired where it waits (a Mechanic).
+					ai._order(Orders.move_room(u, MedBayRoom.ID))
 			else:
 				ai._order(Orders.heal_at_hub(u))  # And back once healed.
 		else:
@@ -215,7 +216,7 @@ func plan_medics() -> void:
 	for u in ai.player.units:
 		if u.can_take(MedicMission.kind_name()):
 			builders += 1
-			if u.mission is MedicMission:
+			if u.mission is MedicMission and not u.mission is MechanicMission:
 				posted[(u.mission as MedicMission).target] = u
 	for h: Vector2i in posted:
 		var medic: Unit = posted[h]
@@ -374,28 +375,42 @@ func plan_air() -> void:
 
 
 ## Keeps half our interceptor-capable aircraft (rounded down) on Intercept
-## duty - counting those refitting before going back on it.
+## duty in Air Command (Unit.air_duty - they go back to it after every
+## flight and refit); the rest on Standby, to fly sorties.
 func _plan_intercepts() -> void:
-	var total := 0
+	var able: Array[Unit] = []
 	var on_duty := 0
 	for u in ai.player.units:
-		if not u.can_take("intercept"):
-			continue
-		total += 1
-		if u.mission is InterceptMission or u.get_rejoin_kind() == "intercept":
-			on_duty += 1
-	for u in ai.player.get_units_needing_orders():
-		if on_duty >= total / 2:
-			return
-		if u.can_take("intercept") and ai._order(Orders.mission(u, "intercept", ai.player.hex, Orders.REPEAT_FOREVER)):
-			on_duty += 1
+		if u.can_take("intercept"):
+			able.append(u)
+			if u.air_duty == AirUnit.INTERCEPT:
+				on_duty += 1
+	var want := able.size() / 2
+	for u in able:
+		if on_duty > want and u.air_duty == AirUnit.INTERCEPT:
+			if ai._order(Orders.air_duty(u, AirUnit.STANDBY)):
+				on_duty -= 1
+		elif on_duty < want and u.air_duty == AirUnit.STANDBY:
+			if ai._order(Orders.air_duty(u, AirUnit.INTERCEPT)):
+				on_duty += 1
+
+
+## Our aircraft on Standby in the Hangar, ready to fly: not refitting, with
+## nothing to do.
+func _ready_aircraft() -> Array[Unit]:
+	var result: Array[Unit] = []
+	for u in ai.player.units:
+		if u.flies and u.state == Unit.State.IN_HUB and u.mission == null and u.refit_turns_left <= 0 \
+				and u.hex == ai.player.hex and u.air_duty == AirUnit.STANDBY:
+			result.append(u)
+	return result
 
 
 ## Sends ready Bombers at the nearest rival's structures nearest us (one
 ## each), or its hub when there's nothing else.
 func _plan_carpet_bombing() -> void:
 	var taken := ai._targets_in_progress()
-	for u in ai.player.get_units_needing_orders():
+	for u in _ready_aircraft():
 		if not u.can_take("carpet_bomb"):
 			continue
 		for rival in ai._rivals_by_distance():
@@ -411,7 +426,7 @@ func _plan_carpet_bombing() -> void:
 ## first, then the enemy units nearest our hub. Never at a hub.
 func _plan_sorties() -> void:
 	var aircraft: Array[Unit] = []
-	for u in ai.player.get_units_needing_orders():
+	for u in _ready_aircraft():
 		if u.can_take("sortie"):
 			aircraft.append(u)
 	if aircraft.is_empty():

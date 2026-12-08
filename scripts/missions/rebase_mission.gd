@@ -9,14 +9,22 @@ extends Mission
 ## still goes to the hub to heal - see Unit.return_hex()). Given to a battle
 ## group's star, the whole group rebases (see BattleGroups.give_mission()).
 ##
+## Also how Guard and QRF given at another base get there: the duty to take
+## up there is then_duty (see Postings). A battle group can be based at a
+## Supply Depot only to guard it.
+##
 ## Also used by itself to walk a unit back to its base when it's at home
 ## somewhere else - healed at the hub, say (see UnitDuties.return_to_bases()).
 
 var target: Vector2i
+## The duty ("guard", "qrf") it's being posted there for, or "" (see
+## Postings). Kept on the unit too (Unit.then_duty), which is what's saved.
+var then_duty := ""
 
 
-func _init(p_target: Vector2i) -> void:
+func _init(p_target: Vector2i, p_then_duty := "") -> void:
 	target = p_target
+	then_duty = p_then_duty
 
 
 static func kind_name() -> String:
@@ -61,7 +69,21 @@ func _place_name() -> String:
 
 
 func get_description() -> String:
+	var duty := _duty(unit) if unit else then_duty
+	if duty != "":
+		return "%s at %s" % ["Guard" if duty == "guard" else "QRF", _place_name()]
 	return "Rebase to %s" % _place_name()
+
+
+## The duty it's being posted for: its own, or its unit's (or the unit's
+## battle group's) once saved and loaded.
+func _duty(u: Unit) -> String:
+	if then_duty != "":
+		return then_duty
+	if u.then_duty != "":
+		return u.then_duty
+	var group := u.player.get_unit(u.battle_group_id) if u.battle_group_id != 0 else null
+	return group.then_duty if group else ""
 
 
 func get_progress_text() -> String:
@@ -80,8 +102,8 @@ func get_target_hex() -> Variant:
 func get_invalid_reason(u: Unit) -> String:
 	if not u.player.fobs.is_valid_base(target):
 		return "pick your hub or one of your FOBs or Supply Depots"
-	if u.player.fobs.is_depot(target) and (u is BattleGroupUnit or u.battle_group_id != 0):
-		return "battle groups can't be based at a Supply Depot"
+	if u.player.fobs.is_depot(target) and (u is BattleGroupUnit or u.battle_group_id != 0) and _duty(u) != "guard":
+		return "battle groups can only be based at a Supply Depot to guard it (give Guard)"
 	if u.player.fobs.is_locked_in(u):
 		return "enemy Infantry are about to storm its base - nobody can leave"
 	if target == u.home_hex() and u.hex == target:

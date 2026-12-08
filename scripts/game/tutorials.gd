@@ -32,6 +32,8 @@ const HUB_DAMAGED := "hub_damaged"
 const TURN_STARTED := "turn_started"
 ## One of our Guards was killed. {"unit": Unit}
 const GUARD_LOST := "guard_lost"
+## A HUD panel was opened. {"section": Hud.Section}
+const PANEL_OPENED := "panel_opened"
 
 var game: Game
 ## Whether tips are shown. Turning them off drops any waiting.

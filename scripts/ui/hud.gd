@@ -39,6 +39,8 @@ signal regroup_requested
 signal battle_group_join_requested(unit: Unit, number: int)
 ## Asks to take a unit in the hub out of its battle group.
 signal battle_group_leave_requested(unit: Unit)
+## Air Command: put aircraft `unit` on `duty` (see Orders.air_duty()).
+signal air_duty_requested(unit: Unit, duty: String)
 ## A blockers-list entry (see set_blockers()) with a map location was clicked.
 signal location_requested(h: Vector2i)
 ## An event banner (see Notices) has just come on screen.
@@ -55,6 +57,8 @@ signal repair_hub_requested
 ## Emitted when the section panel closes.
 signal hub_panel_closed
 ## A section stopped being shown (closed, or another one opened instead).
+## A panel was opened (see open_section()).
+signal section_opened(section: Section)
 signal section_closed(section: Section)
 signal train_requested(blueprint: UnitBlueprint)
 signal cancel_training_requested(index: int)
@@ -79,7 +83,7 @@ signal tips_toggled(on: bool)
 signal popup_closed
 
 ## The bottom-bar sections, in the order their buttons appear.
-enum Section { NONE, HUB, BRIEFING, FIELD, TRAINING, BUILDINGS, RESEARCH, FOB, GROUPS }
+enum Section { NONE, HUB, BRIEFING, FIELD, TRAINING, BUILDINGS, RESEARCH, FOB, GROUPS, AIR }
 
 const MAX_LOG_LINES := 8
 ## Shows or hides the event log (as does the Events button on the bottom bar).
@@ -144,6 +148,7 @@ func _make_panels() -> void:
 	_panels[Section.BRIEFING] = MissionBriefingPanel.new(self)
 	_panels[Section.GROUPS] = BattleGroupsPanel.new(self)
 	_panels[Section.FIELD] = FieldPanel.new(self)
+	_panels[Section.AIR] = AirCommandPanel.new(self)
 	_panels[Section.TRAINING] = TrainingPanel.new(self)
 	_panels[Section.BUILDINGS] = BuildingsPanel.new(self)
 	_panels[Section.RESEARCH] = ResearchPanel.new(self)
@@ -236,9 +241,12 @@ func open_section(section: Section) -> void:
 		return
 	if _section != Section.NONE and _section != section:
 		section_closed.emit(_section)
+	var was := _section
 	_section = section
 	_section_panel.visible = true
 	refresh()
+	if was != section:
+		section_opened.emit(section)
 
 
 func close_section() -> void:
@@ -356,7 +364,7 @@ func set_hint(text: String) -> void:
 ## A drag in the Central Hub (or an FOB) lights up rooms; redraw the panel
 ## when it ends to clear them (whether or not the unit was dropped anywhere).
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_DRAG_END and (_section == Section.HUB or _section == Section.FOB or _section == Section.GROUPS):
+	if what == NOTIFICATION_DRAG_END and _section in [Section.HUB, Section.FOB, Section.GROUPS, Section.AIR]:
 		refresh.call_deferred()
 
 
@@ -408,23 +416,36 @@ func refit_section() -> void:
 
 
 ## Sizes the section panel to its contents (so it shrinks again too), kept
-## pinned just above the bottom bar on the left. If that would run up under
-## the top bar, the contents scroll instead (the title row stays visible).
+## pinned just above the bottom bar on the left (on the right for a
+## HudPanel.on_right panel). If that would run up under the top bar, the
+## contents scroll instead (the title row stays visible).
 func _fit_section_panel() -> void:
 	var content := _section_list.get_combined_minimum_size().y
 	_section_scroll.custom_minimum_size.y = content
-	var room := get_viewport().get_visible_rect().size.y - BOTTOM_BAR_HEIGHT - 8 - TOP_CLEARANCE
+	var panel: HudPanel = _panels.get(_section)
+	var on_right := panel != null and panel.on_right
+	# On the right it runs the full height (over the event log and "Waiting
+	# on you"), clear of the round End Turn button.
+	var bottom := BOTTOM_BAR_HEIGHT + (18.0 if on_right else 8.0)
+	var top := TOP_CLEARANCE
+	var room := get_viewport().get_visible_rect().size.y - bottom - top
 	var overflow := _section_panel.get_combined_minimum_size().y - room
 	var scrolling := overflow > 0
-	if scrolling:
+	if on_right:
+		# Always the full height: its wrapping rows only know their height
+		# once laid out, so it doesn't size itself to them.
 		_section_scroll.custom_minimum_size.y = maxf(content - overflow, 80)
-	var panel: HudPanel = _panels.get(_section)
+	elif scrolling:
+		_section_scroll.custom_minimum_size.y = maxf(content - overflow, 80)
 	var width := panel.panel_width if panel else PANEL_WIDTH
 	_section_panel.custom_minimum_size.x = width + (SCROLL_BAR_ROOM if scrolling else 0.0)
 	var s := _section_panel.get_combined_minimum_size()
-	_section_panel.offset_left = 12
-	_section_panel.offset_right = 12 + s.x
-	_section_panel.offset_bottom = -BOTTOM_BAR_HEIGHT - 8
+	var side := 1.0 if on_right else 0.0
+	_section_panel.anchor_left = side
+	_section_panel.anchor_right = side
+	_section_panel.offset_left = -12 - s.x if on_right else 12.0
+	_section_panel.offset_right = -12.0 if on_right else 12 + s.x
+	_section_panel.offset_bottom = -bottom
 	_section_panel.offset_top = _section_panel.offset_bottom - s.y
 
 
@@ -486,9 +507,10 @@ func _build() -> void:
 
 	top_bar = HudTopBar.new(self)
 	root.add_child(top_bar)
-	# The round End Turn button: in the top right corner, over the end of the
-	# bar (which leaves a gap for it).
-	_pin(top_bar.end_turn_button, Vector2(1, 0), Vector2(-10, 4), Control.GROW_DIRECTION_BEGIN, Control.GROW_DIRECTION_END)
+	# The round End Turn button: in the bottom right corner, over the right
+	# end of the bottom bar (drawn after it - see below), its caption beside it.
+	_pin(top_bar.end_turn_button, Vector2(1, 1), Vector2(-10, -5),
+		Control.GROW_DIRECTION_BEGIN, Control.GROW_DIRECTION_BEGIN)
 	root.add_child(top_bar.end_turn_button)
 
 	# Section panel: sits just above the bottom bar on the left, grows upward.
@@ -523,9 +545,8 @@ func _build() -> void:
 	# Right column (top right): the event log, then what's stopping turns
 	# being skipped.
 	var right := VBoxContainer.new()
-	# Under the round End Turn button, lined up with its right edge.
-	_pin(right, Vector2(1, 0), Vector2(-10, 4 + RoundTurnButton.DIAMETER + RoundTurnButton.CAPTION_HEIGHT + 6),
-		Control.GROW_DIRECTION_BEGIN, Control.GROW_DIRECTION_END)
+	# A panel on the right moves down or up as the event log grows or shrinks.
+	_pin(right, Vector2(1, 0), Vector2(-12, 52), Control.GROW_DIRECTION_BEGIN, Control.GROW_DIRECTION_END)
 	right.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	right.add_theme_constant_override("separation", 8)
 	root.add_child(right)
@@ -562,7 +583,7 @@ func _build() -> void:
 
 	# Hovered tile info (bottom right, above the bar)
 	_tile_panel = PanelContainer.new()
-	_pin(_tile_panel, Vector2(1, 1), Vector2(-12, -BOTTOM_BAR_HEIGHT - 8),
+	_pin(_tile_panel, Vector2(1, 1), Vector2(-12, -BOTTOM_BAR_HEIGHT - 18),  # Clear of the round button.
 		Control.GROW_DIRECTION_BEGIN, Control.GROW_DIRECTION_BEGIN)
 	_tile_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_tile_panel.add_theme_stylebox_override("panel", UiStyle.box_style(Color(0.1, 0.07, 0.07, 0.85), Color(1, 1, 1, 0.1), 1, 6))

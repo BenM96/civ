@@ -117,6 +117,10 @@ func _main_units() -> Array[Unit]:
 
 ## The main unit it moves with: the lowest id one out on the map (or, if
 ## none has left yet, the lowest id one).
+func get_lead() -> Unit:
+	return _lead()
+
+
 func _lead() -> Unit:
 	var best: Unit = null
 	for u in _main_units():
@@ -174,3 +178,13 @@ func to_dict() -> Dictionary:
 func load_dict(data: Dictionary) -> void:
 	super(data)
 	_destination = SaveGame.hex_from_data(data["destination"])
+
+
+## Moves when its lead unit does - e.g. after everyone else, like QRF, while
+## its units are patrolling - so the group moves as one (see
+## Movement._keep_groups_together()).
+func get_move_phase() -> MovePhase:
+	var lead := _lead()
+	if lead and lead.mission and not lead.mission is BattleGroupMission:
+		return lead.mission.get_move_phase()
+	return MovePhase.NORMAL

@@ -4,15 +4,14 @@ extends CentralHubPanel
 ## bottom-bar button): its health, its Guards (with Recruit Guard), and its
 ## rooms (see Fobs.get_rooms()) holding the units inside, as cards like the
 ## Central Hub's - an FOB's QRF, Mission Briefing, Guard Room, Med Bay
-## (locked until a Builder is on Medic duty here - see MedicMission) and
-## Return to Hub; a depot's Guard Room, Med Bay and Return to Hub. Both
+## (locked until a Builder is on Medic duty here - see MedicMission); a
+## depot's Guard Room and Med Bay. Both
 ## have an Airlock, where units given a mission wait to set out at the end
 ## of the turn (drag one out to call it off). Units in the Guard Room have
 ## a Rebase button, and every hurt unit a Heal at hub button - a battle
 ## group's block too, for its hurt units here (to the hub and back - see
 ## HealAtHubMission, Player.send_to_heal_at_hub()). Drag a unit between
-## rooms to take it off QRF, send it to be healed, or rebase it to the hub
-## (a "move_room" order, via hud.room_move_requested). Units based here but
+## rooms to take it off QRF or send it to be healed (a "move_room" order, via hud.room_move_requested). Units based here but
 ## out on a mission or away healing at the hub are listed underneath.
 ##
 ## The Med Bay heals like a hub room: a green box at the top holds the units
@@ -67,12 +66,7 @@ func fill() -> void:
 		grid.add_child(box)
 	add(grid)
 
-	var medics := player.fobs.get_medics(fob)
-	if not medics.is_empty():
-		var names: PackedStringArray = []
-		for m in medics:
-			names.append(m.display_name)
-		_add_wrapped_note("On Medic duty here: %s. Recall one from the map to end its duty." % ", ".join(names))
+	_add_carers()
 
 	# Based here but not inside: out on a mission, or gone to the hub to heal.
 	var away: Array[Unit] = []
@@ -123,9 +117,6 @@ func _make_fob_room(room_id: String) -> PanelContainer:
 	if locked:
 		column.add_child(_small_text("Locked - %s" % _medic_needed_text()))
 		return box
-	if room_id == Fobs.RETURN_TO_HUB:
-		column.add_child(_small_text("Drop a unit here to rebase it to the hub."))
-		return box
 	var healing_now: Array[Unit] = []
 	if room_id == MedBayRoom.ID:
 		var slots := player.fobs.get_heal_slots(fob)
@@ -162,6 +153,29 @@ func _make_fob_room(room_id: String) -> PanelContainer:
 	if units.is_empty():
 		column.add_child(UiStyle.note("Empty"))
 	return box
+
+
+## The Builders working inside here on Medic or Mechanic duty (shown on the
+## map as red crosses and wrenches), each with a Recall button to end the
+## duty - they're inside, so they can't be picked on the map.
+func _add_carers() -> void:
+	var carers: Array[Unit] = player.fobs.get_medics(fob) + player.fobs.get_mechanics(fob)
+	if carers.is_empty():
+		return
+	add(UiStyle.heading("Medics and Mechanics (%d)" % carers.size()))
+	for c in carers:
+		var row := HBoxContainer.new()
+		var label := Label.new()
+		var medic := not c.mission is MechanicMission
+		label.text = "%s (%s) - %s" % [c.display_name, "Medic" if medic else "Mechanic",
+			"heals 1 infantry unit here at a time" if medic else "repairs 1 armour unit here at a time"]
+		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(label)
+		var unit := c
+		var recall := UiStyle.make_button("Recall", func() -> void: hud.recall_requested.emit(unit))
+		recall.tooltip_text = "End %s's %s duty: it comes home to the hub." % [c.display_name, (c.mission as MedicMission).role()]
+		row.add_child(recall)
+		add(row)
 
 
 ## What it takes to open the FOB's Med Bay, e.g. "send a Builder here on
@@ -406,8 +420,6 @@ func _can_drop_room(_at: Vector2, data: Variant, room_id: String, onto: Unit) ->
 	match room_id:
 		QrfRoom.ID:
 			_set_drag_hint("Put on QRF duty here", true)
-		Fobs.RETURN_TO_HUB:
-			_set_drag_hint("Rebase to the hub: walks home%s" % note, true)
 		_:
 			_set_drag_hint("Move to the %s%s" % [name, note], true)
 	return true

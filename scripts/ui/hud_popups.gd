@@ -446,15 +446,17 @@ func show_tip(tip: Tutorial, on_closed: Callable) -> void:
 ## An alert about one of our bases (see BaseAlerts): a warning icon, its
 ## title and text, and `buttons` - [label, Callable] each (an empty Callable
 ## just closes it); any of them closes it, then does its thing.
-## `on_closed()` is called when it's closed, before `popup_closed`. Blocks
+## `on_closed()` is called when it's closed, before `popup_closed`. `sound` is
+## what plays as it opens: the urgent "warning" by default, or a milder one
+## for something that isn't urgent (e.g. "alert", the heads-up). Blocks
 ## the map until then.
-func show_alert(title: String, message: String, buttons: Array, on_closed: Callable) -> void:
+func show_alert(title: String, message: String, buttons: Array, on_closed: Callable, sound := "warning") -> void:
 	if game_over:
 		return
 	if popup:
-		_waiting_popups.append(show_alert.bind(title, message, buttons, on_closed))
+		_waiting_popups.append(show_alert.bind(title, message, buttons, on_closed, sound))
 		return
-	GameAudio.play("warning")
+	GameAudio.play(sound)
 	var shade := ColorRect.new()
 	shade.set_anchors_preset(Control.PRESET_FULL_RECT)
 	shade.color = Color(0, 0, 0, 0.0)

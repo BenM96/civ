@@ -1,0 +1,11 @@
+class_name GroupsPanelTip
+extends PanelTip
+## The Battle Groups panel was opened for the first time.
+
+
+func _init() -> void:
+	super("panel_groups", "Battle Groups", Hud.Section.GROUPS,
+		"Battle Groups (G): drag ground units from the list on the left into a group, or back " +
+		"out. The group then takes orders together, through its gold star in Mission Briefing.\n\n" +
+		"Each group has Show (centre the map on it) and Recall (call the whole group home, " +
+		"wherever its units are). A unit out on the map away from its group gets a Show of its own.")

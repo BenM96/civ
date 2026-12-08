@@ -7,16 +7,15 @@ extends QrfMission
 ## Interceptors move straight after the sorties, before anyone on the
 ## ground (see Movement): each
 ## colony looks at the enemy aircraft in its territory, nearest its hub
-## first, and sends standby interceptors to each until it has 2 aircraft
-## there for every enemy one (counting any of ours already there), then
+## first, and sends standby interceptors to each until it has one more aircraft
+## there than the enemy (counting any of ours already there), then
 ## moves on to the next (see Movement._plan_intercepts()). They fight like
 ## anyone else, and in the air return phase fly home, refit in the Hangar
-## (which repairs them), and go straight back on duty (Unit.rejoin_mission) -
-## unless their turns of duty have run out.
+## (which repairs them), and go straight back on Intercept standby - their
+## Air Command duty (Unit.air_duty, see UnitDuties.set_air_duty()).
 ##
-## Turns of duty work as for the QRF (see QrfMission): the number picked in
-## Mission Briefing, or no limit; dragging it out of the Hangar takes it off
-## duty. Needs no target tile.
+## Put on and taken off it in Air Command (see AirCommandPanel), by dragging
+## the aircraft to Intercept or Standby. Needs no target tile.
 
 ## Set when it's been called out this turn (for messages).
 var _launched := false
@@ -32,7 +31,7 @@ static func create(_player: Player, _kind: String, _target: Vector2i) -> Mission
 
 static func menu_choices(player: Player, unit: Unit) -> Array:
 	return [["intercept", "Intercept",
-		"Stand by in the Hangar for the number of turns picked in the next dropdown (INF: until you drag it out). When enemy aircraft come onto our structures or onto or next to our hub, flies straight at them that same turn (nearest the hub first, 2 of ours for each of theirs), fights, and flies home at the end of the turn. Then it refits for %d turns and goes back on standby." % player.get_refit_turns(unit), true]]
+		"Stand by in the Hangar (put on and taken off it in Air Command). When enemy aircraft come onto our structures or onto or next to our hub, flies straight at them that same turn (nearest the hub first, one more of ours than theirs; the rest stay in reserve), fights, and flies home at the end of the turn. Then it refits for %d turns and goes back on standby." % player.get_refit_turns(unit), true]]
 
 
 static func needs_target(_player: Player, _kind: String) -> bool:
@@ -61,7 +60,7 @@ func get_deploying_text() -> String:
 
 func get_completion_text() -> String:
 	if _launched:
-		var back := ", then refits and goes back on duty" if unit and unit.get_rejoin_kind() == get_kind() else ", then refits"
+		var back := ", then refits and goes back on Intercept" if unit and unit.air_duty == AirUnit.INTERCEPT else ", then refits"
 		return "intercepted enemy aircraft at (%d, %d)%s" % [_chasing.x, _chasing.y, back]
 	return "finished intercept duty"
 
@@ -110,15 +109,12 @@ func react() -> void:
 	pass
 
 
-## Back from a call-out: home to refit, then on duty again (if any turns
-## are left).
+## Back from a call-out: home to refit, then back on Intercept (its Air
+## Command duty - see UnitDuties._air_duties()).
 func air_return() -> void:
-	if turns_left != 0:
-		unit.rejoin_mission = make_rejoin()
 	complete()
 
 
-## Broke in battle: back on duty once home and refitted.
+## Broke in battle: home to refit, then back on its Air Command duty.
 func on_broken() -> void:
-	if turns_left != 0:
-		unit.rejoin_mission = make_rejoin()
+	pass

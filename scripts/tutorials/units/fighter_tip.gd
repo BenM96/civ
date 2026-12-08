@@ -8,6 +8,6 @@ func _init() -> void:
 		"The Fighter rules the skies: 10 damage to aircraft, 6 to infantry and civilians, but only " +
 		"2 to armour.\n\n" +
 		"Put Fighters on Intercept to chase off enemy aircraft that come into your territory, or " +
-		"send them on sorties against infantry in the open. They train in the Hangar and cost 1 " +
-		"more Electrum than a Chopper.")
+		"send them on sorties against infantry in the open. They train in the Hangar and cost " +
+		"3 Electrum on top of a Chopper's price.")
 	unlocks = "Fighter"

@@ -155,6 +155,10 @@ func _ready() -> void:
 	hud.recall_all_requested.connect(func() -> void:
 		targeting.cancel()
 		submit(Orders.recall_all()))
+	hud.air_duty_requested.connect(func(unit: Unit, duty: String) -> void:
+		var reason := submit(Orders.air_duty(unit, duty))
+		if reason != "":
+			hud.log_event("Can't move %s: %s" % [unit.display_name, reason]))
 	hud.recall_requested.connect(func(unit: Unit) -> void:
 		var reason := submit(Orders.recall(unit))
 		if reason != "":
@@ -235,6 +239,8 @@ func _ready() -> void:
 		tutorials.on_event(Tutorials.UNIT_TRAINED, {"unit": unit}))
 	local_player.tech_researched.connect(func(tech_id: String) -> void:
 		tutorials.on_event(Tutorials.TECH_RESEARCHED, {"tech": TechList.get_tech(tech_id)}))
+	hud.section_opened.connect(func(section: Hud.Section) -> void:
+		tutorials.on_event(Tutorials.PANEL_OPENED, {"section": section}))
 	local_player.extractor_connected.connect(func(_h: Vector2i, type: ResourceDeposit.Type) -> void:
 		tutorials.on_event(Tutorials.EXTRACTOR_CONNECTED, {"type": type}))
 	local_player.hub_damaged.connect(func(_attacker: Player, health: int) -> void:
@@ -799,3 +805,11 @@ func _refresh_markers() -> void:
 			if target != null:
 				markers.append(target)
 	overlay.set_markers(markers)
+	# A red cross for each Medic, a wrench for each Mechanic, on our bases.
+	var carers := {}
+	for h in local_player.fobs.get_bases():
+		var medics := local_player.fobs.get_medics(h).size()
+		var mechanics := local_player.fobs.get_mechanics(h).size()
+		if medics + mechanics > 0:
+			carers[h] = [medics, mechanics]
+	overlay.set_carers(carers)

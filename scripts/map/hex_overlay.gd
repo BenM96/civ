@@ -12,6 +12,8 @@ var _preview_path: Array[Vector2i] = []
 var _preview_valid := true
 var _preview_label := ""
 var _markers: Array[Vector2i] = []
+## See set_carers().
+var _carers: Dictionary = {}
 ## Range outlines (see set_ranges()): [{"radius", "label", "color",
 ## "edges": PackedVector2Array (pairs of points, map-local), "top": Vector2}].
 var _ranges: Array[Dictionary] = []
@@ -90,6 +92,42 @@ func set_markers(markers: Array[Vector2i]) -> void:
 	queue_redraw()
 
 
+## Our bases with Builders inside on Medic or Mechanic duty: hex ->
+## [medics, mechanics]. Each base gets a row of badges along its top - a red
+## cross per Medic, a wrench per Mechanic.
+func set_carers(carers: Dictionary) -> void:
+	if carers == _carers:
+		return
+	_carers = carers
+	queue_redraw()
+
+
+## A row of `medics` red crosses then `mechanics` wrenches over the base at `h`.
+func _draw_carers(h: Vector2i, medics: int, mechanics: int) -> void:
+	var size := map.hex_size
+	var r := size * 0.17
+	var count := medics + mechanics
+	var step := r * 2.3
+	var c := to_local(map.hex_to_world(h)) + Vector2(-step * (count - 1) / 2.0, -size * 0.68)
+	for i in count:
+		var p := c + Vector2(step * i, 0)
+		draw_circle(p, r * 1.15, Color(0.08, 0.08, 0.08, 0.9))
+		draw_circle(p, r, Color(0.97, 0.97, 0.95))
+		if i < medics:
+			var arm := r * 0.62
+			var w := r * 0.42
+			draw_rect(Rect2(p - Vector2(arm, w / 2.0), Vector2(arm * 2.0, w)), Color(0.85, 0.12, 0.12))
+			draw_rect(Rect2(p - Vector2(w / 2.0, arm), Vector2(w, arm * 2.0)), Color(0.85, 0.12, 0.12))
+		else:
+			# A wrench: a handle on the diagonal, an open jaw at the top right.
+			var dir := Vector2(1, -1).normalized()
+			var metal := Color(0.3, 0.33, 0.38)
+			draw_line(p - dir * r * 0.65, p + dir * r * 0.25, metal, r * 0.32)
+			var jaw := p + dir * r * 0.42
+			draw_circle(jaw, r * 0.34, metal)
+			draw_circle(jaw + dir * r * 0.2, r * 0.17, Color(0.97, 0.97, 0.95))
+
+
 func _draw() -> void:
 	if map == null:
 		return
@@ -108,6 +146,9 @@ func _draw() -> void:
 
 	for m in _markers:
 		_draw_hex_outline(m, size * 0.85, Color(1.0, 0.9, 0.3, 0.8), 2.0)
+
+	for h: Vector2i in _carers:
+		_draw_carers(h, _carers[h][0], _carers[h][1])
 
 	if _preview_path.size() > 0:
 		var color := Color(0.4, 1.0, 0.5) if _preview_valid else Color(1.0, 0.35, 0.3)

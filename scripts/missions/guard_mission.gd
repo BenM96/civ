@@ -7,35 +7,45 @@ extends Mission
 ## QRF or Guard (or healing, or waiting for orders in an FOB's Mission
 ## Briefing); a Supply Depot's units are always on Guard.
 ##
-## No target and no time limit: it lasts until the unit is dragged out of
-## the Guard Room, or given Rebase or Heal at hub (which take it off - see
-## Orders). Hurt infantry are healed in place while a Medic is there.
-## Given by dragging a unit into the Guard Room, from an FOB's Mission
-## Briefing, or automatically to a unit waiting in a depot (see
-## Fobs.put_on_guard()).
+## No time limit: it lasts until the unit is dragged out of the Guard Room,
+## or given Rebase or Heal at hub (which take it off - see Orders). Hurt
+## infantry are healed in place while a Medic is there.
+## Given from Mission Briefing (the hub's or an FOB's) with a target, one of
+## the colony's FOBs or depots: the base it's in starts it there and then;
+## any other, it's posted there first (see Postings) - battle groups too,
+## whose star then waits in the Guard Room with them. Also given by
+## dragging a unit into the Guard Room, and automatically to a unit waiting
+## in a depot (see Fobs.put_on_guard()).
+
+## The base it was given for (see Postings), or null (given in place).
+var post: Variant = null
+
+
+func _init(p_post: Variant = null) -> void:
+	post = p_post
 
 
 static func kind_name() -> String:
 	return "guard"
 
 
-static func create(_player: Player, _kind: String, _target: Vector2i) -> Mission:
-	return GuardMission.new()
+static func create(_player: Player, _kind: String, target: Vector2i) -> Mission:
+	return GuardMission.new(target)
 
 
-static func menu_choices(_player: Player, unit: Unit) -> Array:
-	if unit == null or not unit.is_inside_fob():
-		return []  # Only inside an FOB or depot.
+static func menu_choices(player: Player, _unit: Unit) -> Array:
+	if player.fobs.get_bases().is_empty():
+		return []  # Nowhere to guard yet.
 	return [["guard", "Guard",
-		"Stay inside this base in the Guard Room and defend it if it's stormed. Never goes out (that's QRF).", true]]
+		"Pick one of your FOBs or Supply Depots: the unit goes there (based there from then on - see Rebase), then stays inside in the Guard Room and defends it if it's stormed. Never goes out (that's QRF).", true]]
 
 
 static func needs_target(_player: Player, _kind: String) -> bool:
-	return false
+	return true
 
 
 static func target_hint(_player: Player, _kind: String) -> String:
-	return ""
+	return "an FOB or depot to guard"
 
 
 func get_invalid_reason(u: Unit) -> String:

@@ -54,14 +54,16 @@ func has_work(player: Player) -> bool:
 func get_activity_text(unit: Unit) -> String:
 	if unit is BattleGroupUnit and (unit as BattleGroupUnit).regrouping:
 		return unit.player.battle_groups.get_waiting_text(unit as BattleGroupUnit)
+	# Being healed comes first: a battle group's armour waits in the Garage,
+	# where it's also repaired.
+	var healing := get_healing_text(unit)
+	if healing != "":
+		return healing
 	if unit.battle_group_id != 0 and unit.wait_turns_left <= 0:
 		var group := unit.player.battle_groups.get_group_of(unit)
 		return "Waiting for %s's orders" % (group.display_name if group else "its battle group")
 	if unit.refit_turns_left > 0:
 		return "Refitting - %d turn(s) left" % unit.refit_turns_left
-	var healing := get_healing_text(unit)
-	if healing != "":
-		return healing
 	if unit.wait_turns_left > 0:
 		return "Off duty - back in Mission Briefing in %d turn(s)" % unit.wait_turns_left
 	return "Off duty"
@@ -72,7 +74,8 @@ func holds_training(blueprint: UnitBlueprint) -> bool:
 
 
 ## Heals (if this room heals - the Garage); refitting units get a turn
-## closer, and finished ones are repaired and go to Mission Briefing.
+## closer, and finished ones are repaired and wait for orders (aircraft stay
+## in the Hangar, back on their Air Command duty).
 func process_turn(player: Player) -> void:
 	super(player)
 	for unit in player.get_units_in_room(id):
@@ -83,8 +86,12 @@ func process_turn(player: Player) -> void:
 			unit.state_changed.emit(unit)  # Show the new count.
 			continue
 		unit.heal(unit.max_health)
-		unit.set_room(MissionBriefingRoom.ID)
-		player.unit_event.emit("%s has finished refitting (fully repaired) and is in Mission Briefing" % unit.display_name)
+		unit.set_room(player.get_ready_room(unit))
+		if unit.flies:
+			# Stays in the Hangar, back on its duty (see UnitDuties.set_air_duty()).
+			player.unit_event.emit("%s has finished refitting (fully repaired) and is back on %s" % [unit.display_name, unit.air_duty.capitalize()])
+		else:
+			player.unit_event.emit("%s has finished refitting (fully repaired) and is in %s" % [unit.display_name, player.get_room(unit.room_id).display_name])
 	# Timed waits (the Wait button's number) count down; then back to work.
 	for unit in player.get_units_in_room(id):
 		if unit.wait_turns_left <= 0 or unit.state != Unit.State.IN_HUB or unit.refit_turns_left > 0:

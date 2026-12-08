@@ -67,7 +67,7 @@ static func _storm(map: HexMap, target: Vector2i, player: Player, missions: Arra
 	var sheltering: Array[Unit] = []  # Armour inside: out of the fight.
 	if owner:
 		defenders = get_defenders(map, target, owner)
-		sheltering = owner.fobs.get_units_inside(target).filter(func(u: Unit) -> bool: return not u in defenders)
+		sheltering = owner.fobs.get_units_inside(target).filter(func(u: Unit) -> bool: return not u in defenders and not u is BattleGroupUnit)
 	var what: String = (missions[0] as CaptureMission).get_what()
 	var bystanders := get_bystanders(map, target, attackers, defenders)
 	var report := Combat.resolve_assault(map, target, attackers, defenders, what, turn)
@@ -123,4 +123,4 @@ static func get_bystanders(map: HexMap, target: Vector2i, attackers: Array[Unit]
 ## Who defends `owner`'s FOB or depot at `target` (see the top of this file).
 static func get_defenders(_map: HexMap, target: Vector2i, owner: Player) -> Array[Unit]:
 	return owner.fobs.get_units_inside(target).filter(
-		func(u: Unit) -> bool: return u.unit_type != Unit.UnitType.ARMOUR)
+		func(u: Unit) -> bool: return u.unit_type != Unit.UnitType.ARMOUR and not u is BattleGroupUnit)  # (A star on Guard isn't a fighter.)

@@ -1,15 +1,17 @@
 class_name HangarRoom
 extends QuartersRoom
-## Where off-duty air units wait, and are held while training. Opened by the
-## Hangar building. Aircraft back from any flight refit here for
+## Where aircraft live, and are held while training. Opened by the Hangar
+## building. Aircraft never go to Mission Briefing: they wait here on
+## Intercept or Standby and get their orders in Air Command (see
+## AirCommandPanel). Back from any flight they refit here for
 ## AirUnit.REFIT_TURNS (one less per Flight Crew Quarters - see
-## Player.get_refit_turns()), which repairs them fully (see QuartersRoom).
-## Interceptors on standby wait here too (see InterceptMission).
+## Player.get_refit_turns()), which repairs them fully (see QuartersRoom),
+## then go back on their duty.
 
 const ID := "hangar"
 
 
 func _init() -> void:
 	super(ID, "Hangar", Unit.UnitType.AIR, HangarBuilding.ID)
-	description += "\nAircraft back from a flight refit here for %d turns (each Flight Crew Quarters cuts a turn off), which also repairs them fully. Then they go to Mission Briefing - or, if they're on Intercept duty, straight back on standby here." % AirUnit.REFIT_TURNS
-	description += "\nInterceptors stand by here; drag one out to take it off intercept duty."
+	description += "\nAircraft live here and get their orders in Air Command (C): on Intercept they stand by to go after enemy aircraft; on Standby they wait for a Sortie."
+	description += "\nBack from a flight they refit here for %d turns (each Flight Crew Quarters cuts a turn off), which also repairs them fully, then go back on Intercept or Standby." % AirUnit.REFIT_TURNS

@@ -8,8 +8,8 @@ extends RefCounted
 ##   - Under attack: enemy Infantry have started waiting next to one to
 ##     storm it (see Fobs.is_besieged()). Once per siege.
 ##   - Hurt units not healing: units inside that are hurt but aren't being
-##     healed - infantry with no Medic there, or armour, which is only ever
-##     repaired at the hub. Once per base, until none there are left hurt and
+##     healed - infantry with no Medic there, or armour with no Mechanic
+##     there. Once per base, until none there are left hurt and
 ##     not healing; "Don't tell me again" turns these off for the game. Hurt
 ##     a "Heal at hub" button sends them all to the hub to be healed or
 ##     repaired, then back (see HealAtHubMission).
@@ -102,8 +102,9 @@ func update() -> void:
 				_names(infantry), "is" if infantry.size() == 1 else "are", place, "it" if infantry.size() == 1 else "them",
 				"it" if infantry.size() == 1 else "them"])
 		if not armour.is_empty():
-			parts.append("%s %s damaged at %s. Armour can't be repaired there - send %s to the hub to be repaired." % [
-				_names(armour), "is" if armour.size() == 1 else "are", place, "it" if armour.size() == 1 else "them"])
+			parts.append("%s %s damaged at %s with no Mechanic there to repair %s. Send a Builder there on Mechanic duty (Field Medicine), or send %s to the hub to be repaired." % [
+				_names(armour), "is" if armour.size() == 1 else "are", place, "it" if armour.size() == 1 else "them",
+				"it" if armour.size() == 1 else "them"])
 		parts.append("Heal at hub sends %s to the hub; %s back here afterwards." % [
 			"it" if hurt.size() == 1 else "them", "it comes" if hurt.size() == 1 else "they come"])
 		buttons.append(["Heal at hub", func() -> void:
@@ -124,7 +125,10 @@ func update() -> void:
 	_showing = true
 	game.targeting.cancel()
 	game.turns.paused = true  # Until it's closed (see Game: popup_closed).
-	game.hud.popups.show_alert(title, message, buttons, func() -> void: _showing = false)
+	# A siege is urgent; hurt units not healing come up a lot, so get the
+	# milder heads-up sound.
+	var sound := "warning" if alert["kind"] == "siege" else "alert"
+	game.hud.popups.show_alert(title, message, buttons, func() -> void: _showing = false, sound)
 
 
 static func _names(units: Array) -> String:

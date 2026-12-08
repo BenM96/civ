@@ -41,6 +41,9 @@ const DRAG_TURNS := Unit.REPEAT_FOREVER
 
 ## Turns of duty left, or Unit.REPEAT_FOREVER for no limit.
 var turns_left := Unit.REPEAT_FOREVER
+## The base it was given for - the hub or an FOB, picked in Mission
+## Briefing (see Postings) - or null. Once there it stands by at its base.
+var post: Variant = null
 ## The enemy-held tile being headed for, or null (standing by, or going home).
 var _chasing: Variant = null
 ## Finished because it went off to heal (comes back afterwards).
@@ -60,24 +63,27 @@ static func kind_name() -> String:
 	return "qrf"
 
 
-## No target: it stands by at the unit's base. Turns of duty are set by
-## Orders from the order's repeat number.
-static func create(_player: Player, _kind: String, _target: Vector2i) -> Mission:
-	return QrfMission.new(Unit.REPEAT_FOREVER)
+## The target is the base to do it at: the unit's own, or another it's
+## posted to first (see Postings). Turns of duty are set by Orders from the
+## order's repeat number.
+static func create(_player: Player, _kind: String, target: Vector2i) -> Mission:
+	var m := QrfMission.new(Unit.REPEAT_FOREVER)
+	m.post = target
+	return m
 
 
 static func menu_choices(_player: Player, _unit: Unit) -> Array:
 	return [["qrf", "QRF (quick reaction force)",
-		"Stand by at its base - the QRF room, or inside the FOB it's based at (see Rebase) - until you drag it out or recall it. After everyone else has moved each turn, head for the nearest enemy on one of our extractors or belts within %d tiles of its base; come back when they've gone." % RANGE + " Hurt, it goes to be healed and then back on duty.", true]]
+		"Pick your hub or one of your FOBs: the unit goes there (based there from then on - see Rebase) and stands by - in the QRF room, or inside the FOB - until you drag it out or recall it. After everyone else has moved each turn, head for the nearest enemy on one of our extractors or belts within %d tiles of its base; come back when they've gone." % RANGE + " Hurt, it goes to be healed and then back on duty.", true]]
 
 
-## Stands by at the unit's base: nothing to pick.
+## Pick where it stands by: the hub or an FOB.
 static func needs_target(_player: Player, _kind: String) -> bool:
-	return false
+	return true
 
 
 static func target_hint(_player: Player, _kind: String) -> String:
-	return ""
+	return "a QRF base (your hub or an FOB)"
 
 
 ## Where it stands by: its FOB, or the hub.

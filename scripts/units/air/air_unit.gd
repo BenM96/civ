@@ -6,6 +6,9 @@ extends Unit
 ## at the end of the same turn. Missions: Sortie and Intercept (the Bomber:
 ## Carpet Bomb instead). Back home they refit in the Hangar for REFIT_TURNS
 ## (one less per Flight Crew Quarters), which also repairs them fully.
+## They live in the Hangar and get their orders in Air Command (see
+## AirCommandPanel): on Intercept or Standby (Unit.air_duty), going back
+## there after every flight.
 ##
 ## In battle they fire before any ground unit and always shoot enemy
 ## aircraft first (see Combat, get_target_preference()).
@@ -17,11 +20,16 @@ extends Unit
 
 ## Turns spent refitting in the Hangar after every flight.
 const REFIT_TURNS := 10
+## Its duties in Air Command (Unit.air_duty): on Intercept standby, or on
+## Standby in the Hangar, ready to fly a sortie.
+const INTERCEPT := "intercept"
+const STANDBY := "standby"
 
 
 func _init() -> void:
 	unit_type = UnitType.AIR
 	flies = true
+	air_duty = INTERCEPT  # New aircraft go on Intercept (Bombers on Standby).
 	refit_turns = REFIT_TURNS
 	cost = {ResourceDeposit.Type.GOLD: 1, ResourceDeposit.Type.TITANIUM: 2, ResourceDeposit.Type.ELECTRUM: 2}
 	upkeep = 1

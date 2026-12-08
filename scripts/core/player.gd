@@ -552,7 +552,7 @@ func add_unit(unit: Unit) -> void:
 		_units_ever_had[unit.unit_name] = _units_ever_had.get(unit.unit_name, 0) + 1
 		unit.display_name = "%s %d" % [unit.unit_name, _units_ever_had[unit.unit_name]]
 	if unit.room_id == "":
-		unit.room_id = MissionBriefingRoom.ID
+		unit.room_id = get_ready_room(unit)
 	units.append(unit)
 	unit.setup(self, map)
 	unit.state_changed.connect(_on_unit_state_changed)
@@ -684,6 +684,8 @@ func get_room_move_refusal(unit: Unit, room_id: String) -> String:
 		return "%s isn't in the hub" % unit.display_name
 	if unit.room_id == room_id:
 		return "%s is already in the %s" % [unit.display_name, room.display_name]
+	if unit.flies and get_quarters_for(unit) and room_id != get_quarters_for(unit).id:
+		return "aircraft stay in the Hangar - give them their orders in Air Command"
 	if unit.battle_group_id != 0:
 		# Its group gives its orders; it can only go to heal, or back to its
 		# quarters.
@@ -757,10 +759,13 @@ func _room_for_returning(unit: Unit) -> String:
 ## (the Barracks or Garage). A group's star goes to Mission Briefing (while
 ## its group regroups it waits in its quarters - see BattleGroups). Inside a
 ## Supply Depot it's based at, the depot's Guard Room (it gets no orders
-## there, only Rebase).
+## there, only Rebase). Aircraft wait in the Hangar, where Air Command gives
+## their orders.
 func get_ready_room(unit: Unit) -> String:
 	if unit.base != null and unit.hex == unit.base and fobs.is_depot(unit.base):
 		return Fobs.GUARD_ROOM
+	if unit.flies and get_quarters_for(unit):
+		return get_quarters_for(unit).id  # Aircraft wait in the Hangar (Air Command).
 	if unit.battle_group_id != 0:
 		var quarters := get_quarters_for(unit)
 		if quarters:
@@ -778,20 +783,79 @@ func get_field_units() -> Array[Unit]:
 
 ## Gives `mission` to a garrisoned unit. Its cost leaves the stockpile at
 ## once and goes with the unit (Unit.materials), so no other order can spend
-## the same resources. The unit departs when the turn ends.
+## the same resources. The unit departs when the turn ends. A mission that
+## can wait for payment (Mission.can_wait_for_payment() - a one-off build)
+## is given even if we can't afford it yet: the unit waits in the Airlock,
+## and pays and sets out once we can (see pay_waiting_orders()).
 func assign_mission(unit: Unit, mission: Mission) -> bool:
 	if unit.player != self or not unit.can_accept_mission(mission):
 		return false
 	var cost := mission.get_cost()
+	var wait := false
 	if not can_afford(cost):
-		return false
-	change_resources(cost, -1)
+		if not mission.can_wait_for_payment():
+			return false
+		wait = true
 	unit.assign_mission(mission)
 	unit.set_room(mission.get_departure_room_id())
-	unit.add_materials(cost)
+	if wait:
+		mission.awaiting_payment = true
+		mission.payment_ticket = _next_payment_ticket()
+	else:
+		change_resources(cost, -1)
+		unit.add_materials(cost)
 	mission.on_assigned()  # Line builds take their first job's materials.
-	unit_event.emit("%s ordered: %s" % [unit.display_name, mission.get_description()])
+	if wait:
+		unit_event.emit("%s ordered: %s - waiting for %s to set out" % [unit.display_name, mission.get_description(),
+			Cost.format(Cost.shortfall(cost, inventory))])
+	else:
+		unit_event.emit("%s ordered: %s" % [unit.display_name, mission.get_description()])
 	return true
+
+
+## One more than the highest ticket of the orders waiting to be paid for.
+func _next_payment_ticket() -> int:
+	var ticket := 0
+	for u in units:
+		if u.mission and u.mission.awaiting_payment:
+			ticket = maxi(ticket, u.mission.payment_ticket)
+	return ticket + 1
+
+
+## Orders waiting to be paid for (see assign_mission()), first given first:
+## their units, waiting in the Airlock.
+func get_waiting_for_payment() -> Array[Unit]:
+	var result: Array[Unit] = []
+	for u in units:
+		if u.state == Unit.State.DEPLOYING and u.mission and u.mission.awaiting_payment:
+			result.append(u)
+	result.sort_custom(func(a: Unit, b: Unit) -> bool:
+		return a.mission.payment_ticket < b.mission.payment_ticket)
+	return result
+
+
+## Start of the Set out step: pays for orders waiting to be paid for, first
+## given first, while we can. The first we can't afford holds up the rest,
+## so the earliest order is never overtaken. Paid ones set out this turn.
+func pay_waiting_orders() -> void:
+	for u in get_waiting_for_payment():
+		var cost := u.mission.get_cost()
+		if not can_afford(cost):
+			return
+		change_resources(cost, -1)
+		u.add_materials(cost)
+		u.mission.awaiting_payment = false
+		unit_event.emit("%s has its %s and sets out: %s" % [u.display_name, Cost.format(cost), u.mission.get_description()])
+
+
+## What a unit waiting to be paid for is doing, e.g. "Waiting for 3
+## Titanium to set out (1st in line) - Build an FOB at (3, 4)".
+func get_payment_wait_text(unit: Unit) -> String:
+	var line := get_waiting_for_payment()
+	var place := line.find(unit)
+	var need := Cost.shortfall(unit.mission.get_cost(), inventory)
+	var what := "the orders before it" if need.is_empty() else Cost.format(need)
+	return "Waiting for %s to set out (%s in line) - %s" % [what, Words.ordinal(place + 1), unit.mission.get_description()]
 
 
 ## Withdraws an order from a unit that hasn't left yet (or is back at the hub
@@ -1066,6 +1130,7 @@ func process_extractors() -> void:
 
 ## "Set out" step: deployed units leave, units out in the world get ready.
 func start_units_turn() -> void:
+	pay_waiting_orders()  # Orders that were waiting to be paid for set out if they can.
 	# Units following others (Battle Group units, escorts) go after them, so
 	# they see this turn's plans (see Mission.get_set_out_order()).
 	var by_order := {}  # set-out order -> units
@@ -1384,8 +1449,8 @@ func _on_unit_returned(unit: Unit) -> void:
 	var at_fob := unit.hex != hex
 	if at_fob:
 		unit.set_room(fobs.room_for_arriving(unit))
-		if unit.room_id == Fobs.GUARD_ROOM:
-			fobs.put_on_guard(unit)  # A depot's units are on Guard.
+		if unit.room_id == Fobs.GUARD_ROOM and unit.battle_group_id == 0 and unit.then_duty == "":
+			fobs.put_on_guard(unit)  # A depot's units are on Guard (a group's go with the group).
 	elif unit.refit_turns > 0 and quarters:
 		# Refits in its quarters (repaired at the end), e.g. an aircraft in the Hangar.
 		unit.refit_turns_left = get_refit_turns(unit)
@@ -1411,3 +1476,5 @@ func _on_unit_returned(unit: Unit) -> void:
 		unit_event.emit("%s returned to %s" % [unit.display_name, where])
 	else:
 		unit_event.emit("%s returned to %s and %s" % [unit.display_name, where, " and ".join(parts)])
+	if unit.then_duty != "" and not unit is BattleGroupUnit:
+		Postings.take_up_duty(self, unit)  # Posted here for Guard or QRF.

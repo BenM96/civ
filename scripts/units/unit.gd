@@ -112,6 +112,10 @@ var heading_to_heal := false
 ## its regroup doesn't wait for it, and it gets no group orders. Cleared
 ## once it's home.
 var joining_group := false
+## The duty ("guard" or "qrf") to take up once home at its base: it was
+## posted there (see Postings). "" for none. Cleared when its orders are
+## called off or recalled.
+var then_duty := ""
 var map: HexMap
 var state: State = State.IN_HUB
 var mission: Mission
@@ -125,6 +129,10 @@ var room_id := ""
 ## Turns of refitting still to do (see refit_turns); counted down by its
 ## quarters room.
 var refit_turns_left := 0
+## An aircraft's duty in Air Command (AirUnit.INTERCEPT or AirUnit.STANDBY;
+## "" for ground units): where it waits in the Hangar, and goes back to
+## after a flight and its refit (see UnitDuties.set_air_duty()).
+var air_duty := ""
 ## The kind of the last mission this unit was given (e.g. "harvest",
 ## "build:foundation"), so the HUD can offer it again. "" if it's never had one.
 var last_mission_kind := ""
@@ -170,6 +178,9 @@ var _icon_offset := Vector2.ZERO
 var _icon_scale := 1.0
 
 var _path: Array[Vector2i] = []
+## How many more steps it may take this turn (-1: no limit) - set by its
+## battle group so it keeps pace with the slowest (see set_path()).
+var _steps_allowed := -1
 var _anim_steps: Array[Vector2] = []
 var _move_tween: Tween
 ## Which way an aircraft's nose points, in radians (0 = up the screen).
@@ -378,6 +389,8 @@ func is_garrisoned() -> bool:
 ## stays outside. If it's destroyed or captured, they're out on its tile
 ## again (and head home - see Fobs.check_bases()).
 func is_inside_fob() -> bool:
+	if mission is MedicMission and (mission as MedicMission).is_inside_base():
+		return true  # A Medic or Mechanic on duty there works inside.
 	if map == null or base == null or hex != base:
 		return false
 	if state == State.RETURNING or (state == State.ON_MISSION and not (mission is QrfMission or mission is GuardMission)):
@@ -404,7 +417,7 @@ func set_room(new_room_id: String) -> void:
 
 
 ## Adds SPECIALIST_COST to this unit's price (on top of what it already
-## costs of the same resource - e.g. aircraft already pay Electrum).
+## costs of the same resource - e.g. most aircraft already pay Electrum).
 func add_specialist_cost() -> void:
 	for type: ResourceDeposit.Type in SPECIALIST_COST:
 		cost[type] = cost.get(type, 0) + SPECIALIST_COST[type]
@@ -444,6 +457,7 @@ func to_dict() -> Dictionary:
 		"state": State.keys()[state],
 		"room": room_id,
 		"refit_turns_left": refit_turns_left,
+		"air_duty": air_duty,
 		"last_mission_kind": last_mission_kind,
 		"repeats_left": repeats_left,
 		"repeat_target": SaveGame.hex_to_data(repeat_target),
@@ -452,6 +466,7 @@ func to_dict() -> Dictionary:
 		"stood_down": stood_down,
 		"heading_to_heal": heading_to_heal,
 		"joining_group": joining_group,
+		"then_duty": then_duty,
 		"battle_group": battle_group_id,
 		"health": health,
 		"cargo": SaveGame.resources_to_data(cargo),
@@ -468,6 +483,7 @@ func load_dict(data: Dictionary) -> void:
 	state = State[data["state"]]
 	room_id = data["room"]
 	refit_turns_left = int(data["refit_turns_left"])
+	air_duty = data["air_duty"]
 	last_mission_kind = data["last_mission_kind"]
 	repeats_left = int(data["repeats_left"])
 	repeat_target = SaveGame.hex_from_data(data["repeat_target"])
@@ -481,6 +497,7 @@ func load_dict(data: Dictionary) -> void:
 	stood_down = data["stood_down"]
 	heading_to_heal = data["heading_to_heal"]
 	joining_group = data["joining_group"]
+	then_duty = data["then_duty"]
 	battle_group_id = int(data["battle_group"])
 	health = int(data["health"])
 	cargo = SaveGame.resources_from_data(data["cargo"])
@@ -617,6 +634,7 @@ func will_go_out_again() -> bool:
 func stop_repeats() -> void:
 	repeats_left = 0
 	rejoin_mission = null
+	then_duty = ""
 
 
 ## Withdraws the mission from a unit that hasn't left yet. Use
@@ -628,6 +646,7 @@ func cancel_mission() -> bool:
 	mission = null
 	repeats_left = 0  # Calling it off stops any repeats too.
 	rejoin_mission = null
+	then_duty = ""
 	stood_down = true  # Waits for the player's next order.
 	_path.clear()
 	_set_state(State.IN_HUB)
@@ -649,10 +668,13 @@ func can_cancel_mission() -> bool:
 ## deployed, and let the mission re-plan its route.
 func start_turn() -> void:
 	movement_left = get_max_movement()
+	_steps_allowed = -1
 	engaged = false
 	moved_this_turn = false
 	if state == State.DEPLOYING and _held_in_by_siege():
 		pass  # Waits inside until the enemies outside are gone.
+	elif state == State.DEPLOYING and mission.awaiting_payment:
+		pass  # Waits until we can pay for it (see Player.pay_waiting_orders()).
 	elif state == State.DEPLOYING:
 		_set_state(State.ON_MISSION)
 		mission.begin()
@@ -812,6 +834,31 @@ func follow_route_of(other: Unit) -> bool:
 	return set_destination(path.back() if not path.is_empty() else other.hex)
 
 
+## Takes `path` (next tile first) as its route, walking at most `max_steps`
+## of it this turn (-1: as far as it can) - e.g. its battle group's, so it
+## keeps pace with the slowest (see Movement._keep_groups_together()).
+func set_path(path: Array[Vector2i], max_steps := -1) -> void:
+	_path = path.duplicate()
+	_steps_allowed = max_steps
+
+
+## How many tiles of `path` it can walk this turn with the movement it has
+## left (see get_next_step_tick()).
+func count_reachable_steps(path: Array[Vector2i]) -> int:
+	var mp := movement_left
+	var steps := 0
+	for h in path:
+		var tile := map.get_tile(h)
+		if tile == null:
+			break
+		var cost := tile.get_move_cost()
+		if not _can_enter(cost, mp):
+			break
+		mp = maxi(mp - cost, 0)
+		steps += 1
+	return steps
+
+
 func has_destination() -> bool:
 	return not _path.is_empty()
 
@@ -831,6 +878,8 @@ func get_remaining_path() -> Array[Vector2i]:
 func get_next_step_tick() -> int:
 	if engaged or _path.is_empty() or not is_in_world():
 		return -1
+	if _steps_allowed == 0:
+		return -1  # Keeping pace with its battle group: no further this turn.
 	var tile := map.get_tile(_path[0])
 	# Blocked - e.g. a bridge gone, or another colony's FOB built across the
 	# route since it was planned (we never walk through one): the mission
@@ -853,6 +902,8 @@ func get_next_step_hex() -> Vector2i:
 ## Takes the step get_next_step_tick() planned. Called by Movement.
 func take_step() -> void:
 	var next: Vector2i = _path.pop_front()
+	if _steps_allowed > 0:
+		_steps_allowed -= 1
 	movement_left = maxi(movement_left - map.get_tile(next).get_move_cost(), 0)
 	hex = next
 	moved_this_turn = true
@@ -975,6 +1026,8 @@ func _get_activity_text() -> String:
 			return room.get_activity_text(self) if room else "In hub"
 		State.DEPLOYING:
 			if mission:
+				if mission.awaiting_payment and player:
+					return player.get_payment_wait_text(self)
 				return mission.get_deploying_text()
 		State.ON_MISSION:
 			if mission:

@@ -60,6 +60,21 @@ func can_take(kind: String) -> bool:
 	return false
 
 
+## The unit the group moves with out on the map (see
+## Movement._keep_groups_together()): on a mission, its lead unit (see
+## BattleGroupMission); on QRF, the star itself, which picks the intruder;
+## heading home, the star itself too.
+## Null when it isn't going anywhere as a group.
+func get_group_lead() -> Unit:
+	if state == State.RETURNING:
+		return self  # Coming home: its units on the way home with it walk with it.
+	if mission is BattleGroupMission:
+		return (mission as BattleGroupMission).get_lead()
+	if mission is QrfMission:
+		return self
+	return null
+
+
 ## The group broke (see BattleGroups): back at its base (the hub, or the
 ## group's FOB) at once, with no mission, to regroup there.
 func send_home() -> void:

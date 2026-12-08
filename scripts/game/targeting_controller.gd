@@ -141,8 +141,23 @@ func update_hover_info() -> void:
 		return game.map.shows_unit_at(u, hover_hex))
 	if not units_here.is_empty():
 		info += "\nUnits here:"
-		for u in units_here:
+		# A battle group's star with its units here listed under it, as one.
+		var stars := {}
+		for u: Unit in units_here:
+			if u is BattleGroupUnit:
+				stars[u.id] = true
+		for u: Unit in units_here:
+			if u.battle_group_id != 0 and stars.has(u.battle_group_id):
+				continue  # Listed under its star.
 			info += "\n  " + u.get_hover_text()
+			if u is BattleGroupUnit:
+				for m: Unit in units_here:
+					if m.battle_group_id == u.id:
+						info += "\n      %s - HP %d/%d" % [m.display_name, m.health, m.max_health]
+			elif u.battle_group_id != 0:
+				var group := u.player.get_unit(u.battle_group_id)
+				if group:
+					info += " (in %s, away from it)" % group.display_name
 
 	if unit:
 		# Preview: the same checks the order will get, without sending it.
@@ -154,8 +169,13 @@ func update_hover_info() -> void:
 		var label := ""
 		if valid:
 			var line := mission as LineBuildMission
-			var path: Array[Vector2i] = line.plan_route(game.local_player, game.map, game.local_player.hex, hover_hex) if line \
-				else game.map.find_path(unit.hex, mission.get_travel_hex(), game.local_player.id)  # From where it sets out: the hub or its FOB.
+			var post: Variant = Postings.get_post(mission)  # Guard or QRF: where it's going to do it.
+			var dest: Variant = post if post != null else mission.get_travel_hex()
+			var path: Array[Vector2i] = []  # None if it does it where it is.
+			if line:
+				path = line.plan_route(game.local_player, game.map, game.local_player.hex, hover_hex)
+			elif dest != unit.hex:
+				path = game.map.find_path(unit.hex, dest, game.local_player.id)  # From where it sets out: the hub or its FOB.
 			preview.append(game.local_player.hex if line else unit.hex)
 			preview.append_array(path)
 			if line:
@@ -178,7 +198,11 @@ func update_hover_info() -> void:
 				var work := mission.get_work_turns()
 				if work > 0:
 					label += " + %d working" % work
-				info += "\nRoute: %d tiles, ~%s (then returns home)" % [path.size(), label]
+				if post != null:
+					label = "here" if path.is_empty() else "%d turn%s to get there" % [trip_turns, "" if trip_turns == 1 else "s"]
+					info += "\n%s" % ("Takes it up here" if path.is_empty() else "Moves its base there: %d tiles, ~%s" % [path.size(), label])
+				else:
+					info += "\nRoute: %d tiles, ~%s (then returns home)" % [path.size(), label]
 			if not line and not mission.get_cost().is_empty():
 				info += "\nCost: %s" % Cost.format(mission.get_cost())
 			if kind == "build:" + FobBuildable.ID:
@@ -188,16 +212,18 @@ func update_hover_info() -> void:
 			label = reason.left(1).to_upper() + reason.substr(1)
 			info += "\n" + label
 		game.overlay.set_preview(preview, valid, label)
-		game.overlay.set_ranges(hover_hex, get_range_rings(kind))
+		# QRF: what it would cover from there - only somewhere it can stand by.
+		game.overlay.set_ranges(hover_hex, get_range_rings(kind) if valid or kind != QrfMission.kind_name() else [])
 
 	game.hud.set_tile_info(info)
 
 
 ## The range outlines to show round the tile being picked for order kind
-## `kind` (see HexOverlay.set_ranges()): an FOB's QRF range, or the bands
+## `kind` (see HexOverlay.set_ranges()): the QRF range (placing an FOB, or
+## picking where a unit stands by on QRF), or the bands
 ## of what foundations and belts cost round a Supply Depot. [] for others.
 static func get_range_rings(order_kind: String) -> Array:
-	if order_kind == "build:" + FobBuildable.ID:
+	if order_kind == "build:" + FobBuildable.ID or order_kind == QrfMission.kind_name():
 		return [[QrfMission.RANGE, "QRF range (%d tiles)" % QrfMission.RANGE, Color(1.0, 0.75, 0.3)]]
 	if order_kind == "build:" + SupplyDepotBuildable.ID:
 		var colors := [Color(0.45, 1.0, 0.5), Color(1.0, 0.9, 0.35), Color(1.0, 0.55, 0.3)]

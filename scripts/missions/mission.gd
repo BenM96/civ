@@ -38,6 +38,11 @@ var unit: Unit
 var result := Result.IN_PROGRESS
 var fail_reason := ""
 var phase := Phase.TRAVELLING
+## Given while we couldn't pay for it (see can_wait_for_payment()): the unit
+## waits to set out until we can, in turn with any others waiting (lowest
+## payment_ticket first - see Player.pay_waiting_orders()).
+var awaiting_payment := false
+var payment_ticket := 0
 
 
 # --- Mission info ----------------------------------------------------------
@@ -202,6 +207,14 @@ func get_move_phase() -> MovePhase:
 	return MovePhase.NORMAL
 
 
+## REACTION phase missions: called by Movement once everyone else has moved,
+## to pick where to go (see QrfMission, PatrolMission). Nothing by default
+## (e.g. a battle group's star, which moves with its lead unit - see
+## Movement._keep_groups_together()).
+func react() -> void:
+	pass
+
+
 ## AIR phase missions: called by Movement before anyone on the ground
 ## moves, to fly the unit straight to its target (Unit.fly_to()).
 func fly() -> void:
@@ -223,6 +236,13 @@ func get_departure_room_id() -> String:
 ## Status line between being given the mission and setting out.
 func get_deploying_text() -> String:
 	return "Departs at end of turn - %s" % get_description()
+
+
+## Whether it can be given while we can't afford it: the unit then waits
+## (in the Airlock) to set out until we can, and pays then (see
+## awaiting_payment). A one-off build can; most missions can't.
+func can_wait_for_payment() -> bool:
+	return false
 
 
 ## Whether the player may call this mission off while the unit is back at
@@ -253,6 +273,8 @@ func to_dict() -> Dictionary:
 		"result": Result.keys()[result],
 		"fail_reason": fail_reason,
 		"phase": Phase.keys()[phase],
+		"awaiting_payment": awaiting_payment,
+		"payment_ticket": payment_ticket,
 	}
 
 
@@ -262,6 +284,8 @@ func load_dict(data: Dictionary) -> void:
 	result = Result[data["result"]]
 	fail_reason = data["fail_reason"]
 	phase = Phase[data["phase"]]
+	awaiting_payment = bool(data["awaiting_payment"])
+	payment_ticket = int(data["payment_ticket"])
 
 
 # --- Helpers ---------------------------------------------------------------

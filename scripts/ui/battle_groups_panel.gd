@@ -2,8 +2,9 @@ class_name BattleGroupsPanel
 extends HudPanel
 ## The colony's battle groups (see BattleGroups): on the left, the ground
 ## military units at home (in the hub or an FOB) that aren't in a group; on the right, a box per
-## group (1 to BattleGroupUnit.MAX_GROUPS) with its units and what its star
-## is doing. Drag a unit card onto a group to put it in (a
+## group (1 to BattleGroupUnit.MAX_GROUPS) with its units, what its star
+## is doing, and Show and Recall for the whole group (a unit out on the map
+## away from its star gets a Show of its own). Drag a unit card onto a group to put it in (a
 ## "join_battle_group" order, via hud.battle_group_join_requested), or back
 ## onto the list to take it out (hud.battle_group_leave_requested). While
 ## dragging, the places it can go light up green and the rest get a red
@@ -123,6 +124,7 @@ func _make_group_box(number: int) -> PanelContainer:
 		box.tooltip_text = "An empty battle group. Drag ground units here to make it."
 		return box
 	column.add_child(_small_text(group.get_status_text()))
+	column.add_child(_make_group_buttons(group))
 	box.tooltip_text = "%s\n%s" % [group.display_name, group.get_status_text()]
 	if player.battle_groups.is_on_qrf_standby(group):
 		box.tooltip_text += "\nOn QRF standby: units can join it (going on its QRF once home and healed) or leave it (coming off QRF)."
@@ -171,7 +173,41 @@ func _make_unit_card(unit: Unit) -> PanelContainer:
 	if unit.base != null:
 		lines.add_child(_small_text("Based at %s" % player.fobs.place_name(unit.base)))
 	lines.add_child(_small_text(unit.get_status_text()))
+	var group := player.battle_groups.get_group_of(unit)
+	if group and _is_apart(unit, group):
+		# Out on the map away from its group's star: a Show of its own.
+		var u := unit
+		var show := UiStyle.make_button("Show", func() -> void: hud.focus_requested.emit(u))
+		show.tooltip_text = "Centre the camera on %s (away from %s)" % [unit.display_name, group.display_name]
+		lines.add_child(show)
 	return card
+
+
+## Whether `unit` is out on the map apart from `group`'s star (the star at
+## home, or elsewhere).
+func _is_apart(unit: Unit, group: BattleGroupUnit) -> bool:
+	if not unit.is_in_world() or unit.is_garrisoned():
+		return false
+	return not group.is_in_world() or group.is_garrisoned() or group.hex != unit.hex
+
+
+## A group's Show (centres the camera on its star - its units with it share
+## it) and Recall (calls the whole group home, wherever its units are).
+func _make_group_buttons(group: BattleGroupUnit) -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 4)
+	var show := UiStyle.make_button("Show", func() -> void: hud.focus_requested.emit(group))
+	show.tooltip_text = "Centre the camera on %s's star (and its units with it)" % group.display_name
+	row.add_child(show)
+	var recall := UiStyle.make_button("Recall", func() -> void: hud.recall_requested.emit(group))
+	var anyone_out := group.is_in_world() and not group.is_garrisoned()
+	for m in player.battle_groups.get_members(group):
+		if m.state == Unit.State.ON_MISSION and not m.is_garrisoned():
+			anyone_out = true
+	recall.disabled = not anyone_out
+	recall.tooltip_text = "Call the whole group home, wherever its units are." if anyone_out else "Nobody in %s is out." % group.display_name
+	row.add_child(recall)
+	return row
 
 
 func _card(stripe: Color) -> PanelContainer:

@@ -3,8 +3,8 @@ extends PanelContainer
 ## The bar across the top of the screen (Hud.top_bar): the turn, every
 ## resource (stockpile and change per turn), command points and initiative,
 ## a hint while picking a target, and Skip idle turns. The End Turn button
-## is round and sits apart, in the corner (see RoundTurnButton); the bar
-## keeps a gap for it. Its buttons emit the Hud's signals.
+## is made here but sits apart, round, in the bottom right corner (see
+## RoundTurnButton, Hud._build()). Its buttons emit the Hud's signals.
 
 var hud: Hud
 var _turn_label: Label
@@ -14,8 +14,8 @@ var _inventory_labels: Dictionary = {}
 var _command_points_label: Label
 var _initiative_label: Label
 var _hint_label: Label
-## The round End Turn button (made here, but placed by the Hud over the
-## bar's right-hand end - see Hud._build()).
+## The round End Turn button (made here, but placed by the Hud in the
+## bottom right corner - see Hud._build()).
 var end_turn_button: RoundTurnButton
 
 
@@ -67,9 +67,6 @@ func _init(p_hud: Hud) -> void:
 	auto_end.tooltip_text = "Move straight on to the next turn when every unit is already busy at the start of a turn.\nTurns where you give orders are never ended for you.\nClick the pause button (or press Space) while turns are being skipped to stop on the current one; ending it carries on skipping."
 	auto_end.toggled.connect(func(on: bool) -> void: hud.auto_end_toggled.emit(on))
 	top_row.add_child(auto_end)
-	var gap := Control.new()  # Room for the round button.
-	gap.custom_minimum_size.x = RoundTurnButton.DIAMETER + 16
-	top_row.add_child(gap)
 	end_turn_button = RoundTurnButton.new()
 	end_turn_button.pressed.connect(func() -> void: hud.end_turn_requested.emit())
 	set_next_turn_hint(false, "")

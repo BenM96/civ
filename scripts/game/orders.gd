@@ -101,6 +101,13 @@ static func start_regroup() -> Dictionary:
 
 
 ## Puts a unit in the hub into battle group `number` (1-9).
+## Air Command: puts aircraft `unit` on `duty` (AirUnit.INTERCEPT,
+## AirUnit.STANDBY, or UnitDuties.REFIT to refit now - see
+## UnitDuties.set_air_duty()).
+static func air_duty(unit: Unit, duty: String) -> Dictionary:
+	return {"order": "air_duty", "unit": unit.id, "duty": duty}
+
+
 static func join_battle_group(unit: Unit, number: int) -> Dictionary:
 	return {"order": "join_battle_group", "unit": unit.id, "group": number}
 
@@ -194,6 +201,21 @@ func _carry_out(faction: int, order: Dictionary) -> String:
 			var reason := get_invalid_reason(player, unit, m)
 			if reason != "":
 				return reason
+			var post: Variant = Postings.get_post(m)
+			if post != null and Postings.needs_move(unit, post):
+				# Guard or QRF at another base: rebase there first.
+				var was_guarding := unit.mission is GuardMission
+				if was_guarding:
+					player.cancel_mission(unit)
+				reason = Postings.send(player, unit, m.get_kind(), post)
+				if reason != "" and was_guarding and not unit is BattleGroupUnit:
+					player.fobs.put_on_guard(unit)
+				return reason
+			if unit.mission is InterceptMission and m.get_kind() != InterceptMission.kind_name():
+				player.cancel_mission(unit)  # Off intercept standby for a sortie; back on it after.
+				unit.stood_down = false
+			if unit.mission is GuardMission and unit is BattleGroupUnit:
+				player.cancel_mission(unit)  # The group's off Guard for its new order.
 			if unit.mission is GuardMission:
 				player.cancel_mission(unit)  # Off Guard for its new order.
 				if not player.assign_mission(unit, m):
@@ -244,6 +266,11 @@ func _carry_out(faction: int, order: Dictionary) -> String:
 			if unit == null:
 				return "no such unit"
 			return player.recall_unit(unit)
+		"air_duty":
+			var unit := _own_unit(player, order)
+			if unit == null:
+				return "no such unit"
+			return player.duties.set_air_duty(unit, str(order.get("duty", "")))
 		"start_regroup":
 			return player.start_regroup()
 		"join_battle_group":
@@ -307,20 +334,35 @@ func get_player(faction: int) -> Player:
 
 ## Why `unit` can't take `m` right now ("" if it can): everything the
 ## mission's own get_invalid_reason() checks, plus whether this unit may do
-## that kind of mission at all, is at home, and can be paid for.
+## that kind of mission at all, is at home, and can be paid for (or, for a
+## mission that can wait for payment - a one-off build - waited for).
 static func get_invalid_reason(player: Player, unit: Unit, m: Mission) -> String:
 	var on_guard := unit.mission is GuardMission and unit.is_inside_fob()
-	if unit.state != Unit.State.IN_HUB and not on_guard:
+	var intercepting := unit.mission is InterceptMission and unit.can_cancel_mission()
+	if intercepting and m.get_kind() == InterceptMission.kind_name():
+		return "%s is already on Intercept" % unit.display_name
+	if unit.state != Unit.State.IN_HUB and not on_guard and not intercepting:
 		return "%s is already out" % unit.display_name
+	if unit.refit_turns_left > 0:
+		return "%s is refitting (%d turn(s) left)" % [unit.display_name, unit.refit_turns_left]
 	var guarding := on_guard or (unit.room_id == Fobs.GUARD_ROOM and unit.is_inside_fob())
-	if guarding and not m.get_kind() in [RebaseMission.kind_name(), HealAtHubMission.kind_name()]:
-		return "%s is on Guard - its only orders are Rebase and Heal at hub (drag it out of the Guard Room for others)" % unit.display_name
-	if unit.room_id != MissionBriefingRoom.ID and not guarding:
+	var post: Variant = Postings.get_post(m)
+	var moving := post != null and Postings.needs_move(unit, post)
+	if guarding and not moving and not m.get_kind() in [RebaseMission.kind_name(), HealAtHubMission.kind_name()]:
+		return "%s is on Guard - its only orders are Rebase, Heal at hub, and Guard or QRF somewhere else (drag it out of the Guard Room for others)" % unit.display_name
+	var in_hangar := unit.flies and player.get_quarters_for(unit) != null and unit.room_id == player.get_quarters_for(unit).id
+	if unit.room_id != MissionBriefingRoom.ID and not guarding and not in_hangar:
 		return "%s must be in Mission Briefing to get orders" % unit.display_name
 	if player.fobs.is_locked_in(unit) and not m is QrfMission:
 		return "enemy Infantry are about to storm its base - nobody can leave"
 	if not unit.can_take(m.get_kind()):
 		return "%s can't %s" % [unit.display_name, m.get_kind().get_slice(":", 0)]
+	if post != null:
+		var place := Postings.get_place_refusal(player, m.get_kind(), post)
+		if place != "":
+			return place
+		if moving:
+			return Postings.get_refusal(player, unit, m.get_kind(), post)
 	if unit is BattleGroupUnit:
 		# Checked for each of its units that would do it.
 		m.unit = unit
@@ -335,7 +377,7 @@ static func get_invalid_reason(player: Player, unit: Unit, m: Mission) -> String
 	var reason := m.get_invalid_reason(unit)
 	if reason != "":
 		return reason
-	if not player.can_afford(m.get_cost()):
+	if not player.can_afford(m.get_cost()) and not m.can_wait_for_payment():
 		return "need %s" % Cost.format(m.get_cost())
 	return ""
 

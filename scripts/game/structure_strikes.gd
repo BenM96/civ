@@ -73,7 +73,7 @@ static func _make_report(map: HexMap, first: Dictionary, actors: Array[Unit], he
 			hexes.append(n)
 	var shown: Array[Unit] = actors.duplicate()
 	for u in map.get_units_in_world():
-		if u in shown or not u.hex in hexes or u.is_inside_fob() or u.health <= 0:
+		if u in shown or not u.hex in hexes or u.is_inside_fob() or u.health <= 0 or u is BattleGroupUnit:
 			continue
 		if map.get_player_at(u.hex) != null:
 			continue  # Safe inside a hub.

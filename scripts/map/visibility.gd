@@ -18,7 +18,8 @@ extends RefCounted
 ##
 ## Only what the player is shown is fogged: the AI still sees everything,
 ## except that its aircraft only go for targets in its own view (see
-## AiController.seen).
+## AiController.seen). Patrols (anyone's) only chase enemies their colony
+## can see (see PatrolMission).
 
 ## How far each thing sees (0 = just its own tile).
 const UNIT_RANGE := 1

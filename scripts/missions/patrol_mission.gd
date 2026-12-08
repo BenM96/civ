@@ -6,8 +6,8 @@ extends Mission
 ## On the tile it fights any enemy that walks onto it or tries to slip past
 ## it (see Movement and Combat). It also hunts: once there, every turn -
 ## after everyone else has moved, like QRF (MovePhase.REACTION, see
-## react()) - it goes after the nearest enemy unit it can fight within
-## HUNT_RANGE tiles of the patrol tile, and once there are none left it
+## react()) - it goes after the nearest enemy unit it can fight and can see
+## (not in the fog) within HUNT_RANGE tiles of the patrol tile, and once there are none left it
 ## walks back to the tile. The turns count from its arrival, chasing or not;
 ## when they're up it finishes the chase it's on (if any) and comes home.
 
@@ -37,7 +37,7 @@ static func create(_player: Player, _kind: String, p_target: Vector2i) -> Missio
 
 static func menu_choices(_player: Player, _unit: Unit) -> Array:
 	return [["patrol", "Patrol",
-		"Walk to a tile and patrol around it for %d turns: it holds the tile, and goes after any enemy unit within %d tiles of it, then comes back. Then it comes home." % [PATROL_TURNS, HUNT_RANGE], true]]
+		"Walk to a tile and patrol around it for %d turns: it holds the tile, and goes after any enemy unit it can see within %d tiles of it, then comes back. Then it comes home." % [PATROL_TURNS, HUNT_RANGE], true]]
 
 
 static func needs_target(_player: Player, _kind: String) -> bool:
@@ -129,15 +129,25 @@ func work() -> void:
 
 
 ## The tile of the nearest enemy unit (by walking cost) it can fight, out on
-## the map within HUNT_RANGE of the patrol tile, or null. Ties go to the
-## lowest hex, so every computer picks the same.
+## the map within HUNT_RANGE of the patrol tile and in our colony's view
+## (not in the fog - see Visibility), or null. Ties go to the lowest hex,
+## so every computer picks the same.
 func _nearest_enemy() -> Variant:
 	var map := unit.map
 	var best: Variant = null
 	var best_cost := 1 << 30
+	var seen := {}
+	var looked := false
 	for enemy in map.get_units_in_world():
 		if unit.player.is_ally(enemy.player) or not enemy.fights or enemy.flies or enemy.is_inside_fob():
 			continue
+		if Hex.distance(enemy.hex, target) > HUNT_RANGE:
+			continue
+		if not looked:  # Only worked out once there's someone in range.
+			seen = Visibility.compute(map, unit.player)
+			looked = true
+		if not seen.has(enemy.hex):
+			continue  # In the fog: we don't know it's there.
 		if Hex.distance(enemy.hex, target) > HUNT_RANGE or map.is_closed_to(enemy.hex, unit.player.id):
 			continue
 		var cost := 0
