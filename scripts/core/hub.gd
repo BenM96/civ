@@ -25,10 +25,10 @@ func _init(p_player: Player) -> void:
 	player = p_player
 
 
-## `attacker`'s Infantry finished demolishing part of the hub (or a Bomber
-## hit it): 1 health off.
-func damage(attacker: Player) -> void:
-	if health <= 0:
+## `attacker`'s besiegers blew a hole in the hub (or a Bomber hit it): 1
+## health off, never below `floor_health`. At 0 it's stormed (see Assaults).
+func damage(attacker: Player, floor_health := 0) -> void:
+	if health <= floor_health:
 		return
 	health -= 1
 	last_attacker = attacker

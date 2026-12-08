@@ -52,25 +52,29 @@ icon then "5 (+1)" (hover over one for its name), then your command points
   at the end of a turn, each one linked to your hub by conveyor belts (see
   Control points). You can keep playing afterwards.
 - **Lose:** your colony has no units left and none in training, or your
-  hub is knocked out (see Hub health).
+  hub is stormed (see Sieges).
 - A rival that loses all its units (with none in training) or its hub
-  collapses. Outlast every rival and you also win.
+  collapses. Its units vanish - except the Guards inside its FOBs and
+  Supply Depots, which stay there on Guard, so those still have to be
+  besieged to take them. Its other structures are left to nobody (no
+  longer anyone's territory, so units on them don't stop Skip idle turns). Outlast every rival and you also win.
 
 ### Teams
 
 Colonies on the same team are allies (teams are picked when the game is set
 up - see Starting a game). Allies never fight each other: their
 units share tiles and pass each other without starting a battle, and in a
-battle they never shoot each other. They can't capture, demolish or carpet
+battle they never shoot each other. They can't capture, demolish, besiege or carpet
 bomb each other's structures or hubs, and their QRF and interceptors only go
 after enemies. A team wins together: the control-point win counts command
 points held by any colony on the team (each linked to its own hub).
 
 ### Hub health
 
-Every hub has **10 health**. Enemy Infantry can **demolish** a hub: they
-stand on a tile next to it (as for a bridge) and each finished demolish (3
-turns) knocks 1 health off. At 0 the colony is knocked out and collapses.
+Every hub has **10 health**. Enemy Infantry **besiege** it (see Sieges):
+each blast knocks 1 health off, and at 0 they storm it - if they win, the
+hub becomes their FOB and the colony is knocked out and collapses. A
+Bomber run takes 1 too, but never the last.
 A damaged hub shows a health bar on the map; you can repair it in the
 Central Hub panel for 10 Titanium and 10 Sediment per health, once a turn.
 A banner warns you whenever your hub is hit (and cheers when your Infantry
@@ -97,8 +101,17 @@ rival's.
 - Nobody can walk through another colony's command point, FOB, Supply Depot or hub
   (allies' included): units route round them. They can stop on a command
   point to capture or demolish it, but never on another colony's hub, FOB
-  or Supply Depot - those are demolished (and FOBs and depots stormed)
-  from a tile next to them.
+  or Supply Depot - those are besieged from a tile next to them (see
+  Sieges).
+- Each linked command point also gives you **+1 initiative**. Initiative
+  isn't stored - like biomass, it's worked out each turn from your linked
+  command points plus your Initiative techs. In a battle, the colony with
+  the most initiative fires first (see Combat).
+- The top bar shows how many you hold by the flag icon (e.g. "2/5") and
+  your initiative by the lightning bolt.
+
+The computer colonies go for control points once they reach their last phase
+(see Units).
 
 ### Forward Operating Bases (FOBs)
 
@@ -118,6 +131,7 @@ tiles).
 Every FOB you build comes with **3 free Guards** inside it, on QRF duty
 there with no time limit (like the hub's own - see Guards below), and
 every Supply Depot with 3 in its Guard Room. A captured one doesn't.
+Every FOB also comes with a **free foundation** under it.
 
 **Rebasing.** Once you have an FOB or a Supply Depot, you can give a
 ground military unit (infantry or armour, not Guards) **Rebase** in
@@ -153,15 +167,16 @@ map. It walks there and is based there from then on:
 - **Hurt**, it goes to the hub to be healed (if the hub has a Med Bay or
   Garage for it), then walks back to its base by itself. While a Builder
   is on **Medic** duty at the FOB or depot (see Medics and Mechanics, below), hurt
-  infantry go back there and heal there instead (armour too, with a
-  **Mechanic** there).
+  infantry go back there and heal in its **Med Bay** instead (armour too,
+  in its **Workshop**, with a **Mechanic** there). A hurt unit waiting
+  inside a base that can't treat it heads to the hub to heal by itself.
 - **Broken** (in battle), it runs back to its own base - its FOB or depot,
   not the hub.
 - **Regroup**: units based at an FOB regroup there, standing by inside it.
 - **Battle groups** have one base: give the group's star Rebase and the
   whole group moves, and a unit that joins a group walks to its base.
   Units at home in the hub or an FOB can be moved between groups.
-- If the FOB or depot is **destroyed or captured**, everyone based there
+- If the FOB or depot is **destroyed or taken**, everyone based there
   is based at the hub again: anyone inside comes out (unhurt) at once and
   walks home, and the rest come home to the hub after their mission.
 
@@ -188,6 +203,11 @@ units inside - drag a unit between them like the hub's rooms:
   Mission Briefing (the Guard Room at a depot). Infantry coming back hurt
   go straight in. If the last Medic leaves, anyone waiting goes back to the
   hub to heal.
+- **Workshop**: the same for armour - locked until a Builder is on
+  **Mechanic** duty here; each Mechanic repairs one armour unit at a time.
+
+Each base shows a **red cross** for each Medic and a **wrench** for each
+Mechanic along the bottom left of its tile.
 
 To send a unit back to the hub, give it **Rebase** (the button on its card
 in the Guard Room, or from Mission Briefing) and pick the hub.
@@ -200,51 +220,53 @@ block has the button too when any of its units there is hurt: only its
 hurt units go. Units based there but out on a mission, or away healing at
 the hub, are listed underneath.
 
-**Alerts.** A popup tells you when units inside one of your FOBs or depots
-are hurt and not healing - infantry with no Medic there, or armour with no
-Mechanic there -
-with **Acknowledge**, **Show me** (opens its panel), **Heal at hub** and
-**Don't tell me again**. It comes once per FOB or depot,
-and again only once that's been sorted out and it happens anew. It plays a
-softer sound than the urgent warnings (such as an FOB under attack).
-
 An FOB has **5 health**. Like a hub, enemy Infantry
-demolish it from next to it (each demolish, 3 turns, takes 1 health) and each
-Bomber run takes 1; at 0 it's flattened to Rubble and any QRF units inside
-come out. A damaged FOB shows a health bar. Give a Builder **Repair**
+besiege it (see Sieges) and each Bomber run takes 1 (never the last). A
+damaged FOB shows a health bar. Give a Builder **Repair**
 (5 Titanium + 5 Sediment) to restore 1 health a trip; repeat it for more.
 Your own Infantry demolish your own FOB in one go. Enemy ground units can't
 stand on it (they go round); a Bomber that flies onto it fights the QRF
 units inside. **Recall** (Field) brings an
 FOB's QRF unit home.
 
-**Storming an FOB or depot.** Enemy Infantry can also **capture** an FOB
-or Supply Depot. They wait 3 turns on a tile next to it - and while they
-wait, **nobody inside can leave**: QRF units stay in to defend it, orders
-to go out wait, and Rebase is refused, though your
-other units can still come **in** to help. A popup warns you when it
-starts (**Acknowledge** or **Show me**). Then **every** one of their
-Infantry next to it (whatever its orders) goes in and fights everyone
-inside: QRF units, units in Mission Briefing, the Guard Room or the Med
-Bay, and Medics - but not armour, which can't fight in there: it shelters
-out of the way, and if it falls it breaks and heads home to the hub. The
-defenders are **Unbreakable**: they never break and run, they fight until
-they die. Rounds are fought one after another, straight away, until one
-side is gone, so there's always a winner. If the attackers win (or nobody
-was inside) it's theirs, keeping its health; if every attacker dies or
-breaks, it holds. (If neither side could hurt the other at all, the
-attackers give up and withdraw.)
-- Each linked command point also gives you **+1 initiative**. Initiative
-  isn't stored - like biomass, it's worked out each turn from your linked
-  command points plus your Initiative techs. In a battle, the colony with
-  the most initiative fires first (see Combat).
-- The top bar shows how many you hold by the flag icon (e.g. "2/5") and
-  your initiative by the lightning bolt.
+### Sieges
 
-The computer colonies go for control points once they reach their last phase
-(see Units).
+Hubs, FOBs and Supply Depots can't be demolished or captured: they're
+taken by **Siege** (Infantry, Assault, AT and Stinger Infantry). Each
+besieger goes to a tile next to the target and stays there, without going
+home in between: every **3 turns** it sets off explosives, knocking 1 off
+the target's health (each blast has its own replay). Bombers can still
+hit a base, but never take its last health.
 
-### Biomass and starvation
+- **Nobody inside can leave** while besiegers are at their posts - not even
+  QRF (aircraft still fly) - though your other units can still come **in**
+  to help. A popup warns you when one starts (**Acknowledge** or **Show
+  me**), the first siege brings up a tutorial tip, and every siege you're
+  in (yours or theirs) is listed under **Waiting on you** and stops Skip
+  idle turns.
+- **Storming.** At 0 health **every** one of the besiegers' Infantry next
+  to it (whatever its orders) goes in and fights everyone inside: in an
+  FOB or depot, QRF units, units in Mission Briefing, the Guard Room or
+  the Med Bay, and Medics; in a hub, everyone home. Not armour or
+  aircraft, which can't fight in there: armour in an FOB shelters out of
+  the way, and if it falls it breaks and heads home. The defenders are
+  **Unbreakable**: they fight until they die. Rounds are fought one after
+  another until one side is gone, so there's always a winner. If the
+  attackers win (or nobody was inside), an FOB or depot is theirs at
+  **1 health**; a hub becomes **their FOB** at 1 health, and its colony is
+  knocked out. Either way the besiegers **rebase into it**. If every
+  attacker dies or breaks, it holds - still at 0 health until it's
+  repaired, so the next besiegers storm it as soon as they're in place.
+  (If neither side could hurt the other, the attackers withdraw.)
+- **Sally out.** The panel of a besieged hub, FOB or depot has a **Sally
+  out** button. At the start of next turn, before anyone moves, everyone
+  inside who can fight comes out and fights everyone on the tiles around
+  it - a normal battle, so anyone can break. Survivors go back inside;
+  besiegers that break run home and drop the siege. In the replay the
+  garrison bursts out of the base one at a time, each as it first joins
+  the fight.
+
+### Biomass
 
 Biomass is food, and it isn't stored: it's a rate. Your **biomass
 production** is what your Greenhouses (3 a turn each) and Biomass extractors
@@ -254,12 +276,10 @@ shows it by the Biomass icon, e.g. "+2/turn".
 
 - You can't train a unit you couldn't feed: Training is blocked while the
   new unit (and any already training) would push production below zero.
-- If production does go below zero (say an extractor is captured, demolished
-  or runs dry), **one unit starves to death at the end of every turn** until
-  it's back to zero or above. The most injured unit goes first (ties at
-  random, so healthy ones go at random), and the Miner and Builders only once
-  nobody else is left. A popup tells you each time, with how short you are and how to
-  fix it.
+- Production can still go below zero (say an extractor is captured,
+  demolished or runs dry). Nobody starves - but you can't train any more
+  units until you bring it back to zero or above (a Greenhouse, or another
+  Biomass extractor). The top bar shows it in red meanwhile.
 
 ### Resources
 
@@ -470,11 +490,10 @@ out - at any time:
   just comes home). If it was the last unit on the group's mission, the
   group breaks and comes home.
 
-A group's hurt units at an FOB stay there, like units on Guard: they heal
+A group's hurt units at an FOB heal
 in its Med Bay while a Builder is on Medic duty there (armour: repaired
-while a Builder is on Mechanic duty there), otherwise they wait
-(send them with **Heal at hub**). They never walk off to the hub to heal by
-themselves.
+while a Builder is on Mechanic duty there, in its Workshop), otherwise they
+go to the hub to heal by themselves and come back.
 
 Each group is shown on the map by a gold **star** with its number. The star
 is a unit of its own: it can't be trained, eats nothing, and appears with
@@ -620,7 +639,7 @@ Each ground unit's icon shows its short name, e.g. W, I, AA. Aircraft show no la
 | Miner | Civilian | MI | Free (only 1) | 2 | Harvest |
 | Builder | Civilian | BU | 1 Gold, 1 Titanium | 2 | Build, Repair, Medic, Mechanic |
 | Guard | Infantry | G | Recruited, not trained: Gold only (3 at the start, no Biomass) | - | QRF |
-| Infantry | Infantry | I | 1 Gold, 2 Titanium | 3 | Move, guard, escort, capture, demolish, QRF |
+| Infantry | Infantry | I | 1 Gold, 2 Titanium | 3 | Move, guard, escort, capture, demolish, siege, QRF |
 | Assault Infantry | Infantry | AS | 1 Gold, 2 Titanium, 1 Electrum | 3 | As Infantry |
 | AT Infantry | Infantry | AT | 1 Gold, 2 Titanium, 1 Electrum | 3 | As Infantry |
 | Stinger Infantry | Infantry | ST | 1 Gold, 2 Titanium, 1 Electrum | 3 | As Infantry |
@@ -645,7 +664,7 @@ then - then any deposit. Within a phase they go for the objective that's
 no range limit; once they have the Command Points tech, control points
 compete too. If a **Supply Depot** on the way would make it cheaper overall,
 they build the depot first. Before any of that comes, most urgent first:
-food while they're starving, **relinking** their own cut-off extractors,
+food while they're short of biomass, **relinking** their own cut-off extractors,
 command points, depots and FOBs, **linking** structures they captured (they
 give up if it's taken back or destroyed first), and an **FOB** wherever one
 of their extractors is out of QRF range and an FOB could cover at least 3
@@ -672,10 +691,11 @@ enemies (Guards count at the hub), and stands them down once the enemies
 have gone. **Raids**: once their land units at home (idle or on QRF, not
 Guards) outnumber the nearest rival's units on QRF, all of them go
 together, armour escorting the Infantry. With at least twice the defenders
-at one of the rival's bases, they demolish that base (its hub or an FOB);
-otherwise they go for its nearest structure - capturing it if it's within
+at one of the rival's bases, they besiege that base (its hub, an FOB or a
+Supply Depot); otherwise they go for its nearest other structure - capturing it if it's within
 5 tiles of their own belts (and then linking it), demolishing it if not.
-Then they come home. A unit whose way to a mission passes one of their
+Then they come home. Their own besieged bases sally out when those inside
+have at least as much health between them as the besiegers. A unit whose way to a mission passes one of their
 other bases (an FOB, or the hub) rebases there first.
 Their aircraft only go for targets they can see (the fog of war): half of those that can intercept stand by on Intercept; Bombers carpet bomb the nearest rival's structures they can see (or its hub); the rest fly sorties at enemy units in sight. Hurt units go to be healed (a Med Bay or Garage, or an FOB's Med Bay while a Medic is there) before they're given anything else to do. With Field Medicine they keep one Builder on Medic duty at each FOB that has infantry based at it, as long as they have another Builder to build with.
 
@@ -686,15 +706,15 @@ target's type (hover over a unit in Training to see its numbers):
 
 | Attacker | vs Infantry | vs Civilian | vs Armour | vs Air |
 |---|---|---|---|---|
-| Miner, Builder | 1 | 2 (3 with Civil Defence) | 0 | 0 |
-| Infantry, Guard | 4 | 6 | 2 | 2 |
-| Assault Infantry | 6 | 10 | 5 | 2 |
-| AT Infantry | 5 | 7 | 10 | 2 |
-| Stinger Infantry | 4 | 5 | 6 | 10 |
-| APC (x2 shots) | 4 | 6 | 4 | 2 |
-| Tank Destroyer (x2) | 2 | 4 | 8 | 2 |
-| Tank (x2) | 6 | 8 | 4 | 2 |
-| Anti-Aircraft Gun (x2) | 4 | 6 | 4 | 10 |
+| Miner, Builder | 1 (2 with Civil Defence) | 1 (3 with Civil Defence) | 0 | 0 |
+| Infantry, Guard | 3 | 6 | 2 | 2 |
+| Assault Infantry | 6 | 10 | 2 | 2 |
+| AT Infantry | 3 | 6 | 6 | 2 |
+| Stinger Infantry | 3 | 6 | 3 | 10 |
+| APC (x2 shots) | 3 | 6 | 3 | 2 |
+| Tank Destroyer (x2) | 3 | 6 | 6 | 2 |
+| Tank (x2) | 6 | 10 | 3 | 2 |
+| Anti-Aircraft Gun (x2) | 3 | 6 | 3 | 10 |
 | Chopper | 6 | 6 | 6 | 6 |
 | Fighter | 6 | 6 | 2 | 10 |
 | Fighter Bomber | 6 | 6 | 10 | 6 |
@@ -742,20 +762,23 @@ After each turn the camera moves to every battle and replays it shot by
 shot. Each unit fires its own kind of shot: Assault Infantry,
 Anti-Aircraft Guns and Fighters a machine-gun spray, Tanks a big shell,
 Fighter Bombers and Stinger Infantry missiles, and everyone else a single
-bullet (looks only - it doesn't change the damage; storming a FOB or depot
-shows plain bullets). The top of the screen shows each side's initiative (highest fires
+bullet (looks only - it doesn't change the damage; storming a hub, FOB or
+depot shows plain bullets). The top of the screen shows each side's initiative (highest fires
 first). **Skip** jumps to the end of one battle; **Skip all battles** (or
 **Space**) skips the rest for that turn at once.
 
 Hubs, FOBs and depots get replays of their own too, played with the
 battles (when it's your structure or your units, or you can see it):
-- **Demolition**: the Infantry run up, lay dynamite against it, run back
-  and it blows; its health bar drops (or it's flattened).
+- **Siege blasts** (and demolition): the Infantry run up, lay dynamite
+  against it, run back and it blows; its health bar drops (or, your own,
+  it's flattened).
 - **Bombing**: the Bombers fly slowly over, each dropping a stick of bombs.
-- **Storming** an FOB or depot: the attackers stack up outside the door,
+- **Storming** a hub, FOB or depot: the attackers stack up outside the door,
   blow it in and fight inside - the Unbreakable defenders marked with a
   shield - ending **Captured!** (a flag goes up in their colour) or
   **Held!**.
+- **Sally out**: a normal battle round the base, the garrison bursting out
+  of it one at a time as each joins the fight.
 Every unit that did the same thing to the same structure that turn is in
 one replay, and anyone else standing nearby watches.
 
@@ -796,8 +819,9 @@ them. A bridge order goes to just the Builder you picked.
 | Mechanic | Builder (needs Field Medicine) | The same for armour: repair damaged armour inside a base, or one more at a time in the hub's Garage |
 | Repair | Builder | Take 5 Titanium + 5 Sediment to one of your damaged FOBs or Supply Depots and restore 1 of its 5 health (1 turn on the spot). Only offered while one is damaged |
 | Escort | Infantry, armour | Follow a unit from the hub wherever it goes, fighting beside it; done as soon as that unit's mission is over (it heads home too, and stops repeating once that unit has no repeats left). Not aircraft |
-| Capture | Infantry | Take over an enemy extractor, conveyor belt or command point (3 turns on the spot), or storm an enemy FOB or Supply Depot (3 turns next to it, then a fight inside - see Storming an FOB) |
-| Demolish | Infantry | Tear down foundations, bridges, belts, extractors or command points (3 turns on the spot), or knock 1 health off an enemy hub, FOB or Supply Depot from next to it (see Hub health) |
+| Capture | Infantry | Take over an enemy extractor, conveyor belt or command point (3 turns on the spot). Not hubs, FOBs or depots (use Siege) |
+| Demolish | Infantry | Tear down foundations, bridges, belts, extractors or command points (3 turns on the spot), or your own FOB or depot in one go. Not enemy hubs, FOBs or depots (use Siege) |
+| Siege | Infantry | Besiege an enemy hub, FOB or Supply Depot from next to it: 1 health off every 3 turns, staying put; at 0 storm it, and if it falls rebase into it (see Sieges) |
 | QRF | Infantry, armour | Pick your hub or one of your FOBs (its 5-tile range is outlined): go there (based there from then on), then stand by - the Quick Reaction Force room, or inside the FOB - and defend your extractors, belts and hub (see below) |
 | Regroup | Infantry, armour | Gather the whole ground army at home (units out finish their mission first; QRF units keep their job) and stand by like the QRF until every unit is home and healed, then the whole army goes to Mission Briefing (see The central hub's rooms) |
 | Rebase | Infantry, armour | Move the unit's base to one of your FOBs linked to the hub, or back to the hub (see FOBs) |
@@ -900,13 +924,12 @@ orange within 20 (10 each; 20 beyond).
   lower the price).
 - Its light is green while it's linked and red while it's cut off - then it
   doesn't lower any prices until the link is restored.
-- Enemy Infantry can **capture** it by storming it from next door, like an
-  FOB (see Storming an FOB) - it then works for them, if linked to their
-  hub. Like an FOB it has **5 health**: each enemy demolish (from on
-  the depot, 3 turns) or Bomber run takes 1, and at 0 it's flattened to
-  Rubble. A damaged depot shows a health bar; give a Builder **Repair** to
-  restore 1 health a trip. Your own Infantry demolish your own depot in one
-  go. Enemy units can't walk through it, but can stop on it to demolish it.
+- Enemy Infantry take it by **Siege**, like an FOB (see Sieges) - it then
+  works for them, if linked to their hub. Like an FOB it has **5 health**:
+  each besieger's blast or Bomber run takes 1 (a Bomber never the last). A
+  damaged depot shows a health bar; give a Builder **Repair** to restore 1
+  health a trip. Your own Infantry demolish your own depot in one go.
+  Enemy units can't walk through it.
 
 ### Movement
 
@@ -950,7 +973,7 @@ extractor, then fetching Electrum for research. After that come tips for
 each unit type (and battle groups) as you first train one, each specialist
 unit, structure and building as its tech is researched (Supply Depots with
 an animated price diagram), and events: food running out, the first enemy
-sighted, the first battle, your hub being hit, and how to win - and one for
+sighted, the first battle, the first siege, your hub being hit, and how to win - and one for
 each HUD panel (and the FOB panel) the first time you open it. Each tip
 shows once per game. **Turn off tips** on any tip, or the menu, turns them
 off; the menu turns them back on. Every tip is its own file in
@@ -979,8 +1002,9 @@ The bottom bar's buttons are icons only. Hover over one and the info box
 corner is its count, e.g. units ready for orders on Mission Briefing.
 
 **Skip idle turns** (top bar) moves straight on to the next turn while
-nothing needs you, and nobody is in enemy territory (your units on a
-rival's structures or hub, or theirs on yours). Something needs you when
+nothing needs you, nobody is in enemy territory (your units on a
+rival's structures or hub, or theirs on yours), and no siege you're in is
+going on. Something needs you when
 units are waiting for orders,
 when you can train a unit (you can afford it and feed it), when you can
 build a hub building (unlocked, room for it and affordable), or when you
@@ -993,7 +1017,8 @@ closed it, or one that went off offer and came back).
 
 The **Waiting on you** list down the right of the screen, under Events,
 always shows what's stopping turns being skipped: click an entry to open
-its panel, or, for units in enemy territory, to centre the map on them.
+its panel, or, for units in enemy territory or a siege, to centre the map
+on them.
 
 The **End Turn button** is big and round, in the bottom right corner. Its icon says what it does: a **play** triangle ends the
 turn; a bouncing **arch arrow** is Next; a **pause** sign shows while idle
@@ -1013,8 +1038,8 @@ count either.)
 
 Some events also stop Skip idle turns and show a banner at the top of the
 screen (the full list is in `scripts/game/notices.gd`): your hub being
-damaged (or you damaging a rival's), an enemy demolishing or capturing
-one of your structures, and - as a milder amber banner - an enemy unit
+damaged (or you damaging a rival's), an enemy demolishing, capturing or
+taking one of your structures, and - as a milder amber banner - an enemy unit
 coming into view out of the fog of war ("Enemy sighted"). Each banner, and
 each popup, moves the camera to where it happened.
 

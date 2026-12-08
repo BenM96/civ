@@ -27,7 +27,7 @@ extends RefCounted
 ## time: the cheapest objective for the phase by what its line would cost
 ## (see AiSites) - a deposit, or a control point once the Command Points tech
 ## is in - or first a Supply Depot on the way if that makes it cheaper.
-## Before that come, most urgent first: food when starving, relinking our
+## Before that come, most urgent first: food when short of it, relinking our
 ## cut-off structures, linking ones we captured, and FOBs where extractors
 ## are out of QRF range (see AiEconomy). The project gets resources before
 ## anything else but the workforce, and the Miner fetches whatever it's
@@ -57,9 +57,11 @@ extends RefCounted
 ## Military (see AiMilitary):
 ##   1. Raids - once our land units at home (idle or on QRF, not Guards)
 ##      outnumber the nearest rival's units on QRF, they all go: with twice
-##      the defenders at one of its bases, they demolish that base (hub or
-##      FOB); otherwise its nearest structure - captured if it's near our
-##      belts, else demolished.
+##      the defenders at one of its bases, they besiege that base (hub, FOB
+##      or Supply Depot - see SiegeMission); otherwise its nearest other
+##      structure - captured if it's near our belts, else demolished.
+##      Our own besieged bases sally out when they're strong enough (see
+##      AiMilitary.plan_sallies()).
 ##   2. QRF - only at a base with enemies within THREAT_RANGE: one more unit
 ##      than there are enemies. It stands down when they've gone.
 ##   3. Escorts - Builders going to repair or link a line take one if free.
@@ -166,7 +168,7 @@ func _base_on_the_way(u: Unit, target: Vector2i) -> Variant:
 
 
 ## Plans turn `turn`'s orders. Its dice are seeded from the map seed, the
-## turn and the colony, like the rest of the game (combat, starvation...),
+## turn and the colony, like the rest of the game (combat...),
 ## so the same game always plays out the same way.
 func take_turn(turn: int) -> void:
 	_rng.seed = hash([map.last_seed, turn, player.id])
@@ -193,6 +195,7 @@ func take_turn(turn: int) -> void:
 		economy.aim_research(economy.extractor_phase >= Phase.NEAR)
 		military.aim_army()
 	harvest.plan_harvesting()
+	military.plan_sallies()
 	military.plan_healing()
 	military.plan_medics()
 	military.plan_attack_wave()

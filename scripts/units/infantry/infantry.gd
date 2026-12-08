@@ -17,6 +17,6 @@ func _init() -> void:
 	max_movement = 3
 	unit_type = UnitType.INFANTRY
 	#                    civilian, infantry, armour, air
-	damage = damage_vs(6, 3, 3, 2)
+	damage = damage_vs(6, 3, 2, 2)
 	body_color = Color(0.9, 0.35, 0.3)
-	allowed_missions = ["move", "patrol", "escort", "capture", "demolish", "qrf", "guard"]
+	allowed_missions = ["move", "patrol", "escort", "capture", "demolish", "siege", "qrf", "guard"]

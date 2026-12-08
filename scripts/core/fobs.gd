@@ -15,6 +15,9 @@ var player: Player
 var healing_order: Dictionary = {}
 ## The same for damaged armour being repaired by Mechanics.
 var repair_order: Dictionary = {}
+## Our besieged bases (or the hub) whose units sally out at the start of
+## next turn: hex -> true (see Sallies). Part of the saved game.
+var sallies: Dictionary = {}
 
 
 func _init(p_player: Player) -> void:
@@ -148,23 +151,23 @@ func get_health(h: Vector2i) -> int:
 	return player.map.get_tile(h).structure_health
 
 
-## `attacker` demolished or bombed part of our FOB or Supply Depot at `h`: 1
-## health off. At 0 it's destroyed like anything else demolished - flattened
-## to Rubble - and any units inside an FOB come out (see check_bases()).
-## Returns the health left.
-func damage(h: Vector2i, attacker: Player) -> int:
+## `attacker` blasted (besieging) or bombed part of our FOB or Supply Depot
+## at `h`: 1 health off, never below `floor_health`. At 0 it's still standing,
+## but the besiegers storm it (see Assaults). Returns the health left.
+func damage(h: Vector2i, attacker: Player, floor_health := 0) -> int:
+	var health := get_health(h)
+	if health <= floor_health:
+		return health
 	if attacker and attacker != player:
 		attacker.structure_damage += 1
-	var health := get_health(h) - 1
-	if health > 0:
-		player.map.get_tile(h).structure_health = health
-		player.map.mark_dirty(h)
-		player.unit_event.emit("Our %s at (%d, %d) was damaged by the %s: %d/%d health left" % [
-			Structure.get_display_name(player.map.get_tile(h).structure), h.x, h.y,
-			Faction.get_display_name(attacker.id).to_lower() if attacker else "enemy", health, FobBuildable.MAX_HEALTH])
-		return health
-	DemolitionBuildable.flatten(player.map, h, attacker.id if attacker else Faction.NONE)
-	return 0
+	health -= 1
+	player.map.get_tile(h).structure_health = health
+	player.map.mark_dirty(h)
+	player.unit_event.emit("Our %s at (%d, %d) was damaged by the %s: %d/%d health left%s" % [
+		Structure.get_display_name(player.map.get_tile(h).structure), h.x, h.y,
+		Faction.get_display_name(attacker.id).to_lower() if attacker else "enemy", health, FobBuildable.MAX_HEALTH,
+		" - they'll storm it" if health == 0 else ""])
+	return health
 
 
 ## A Builder repaired our FOB or Supply Depot at `h` (see RepairMission): 1
@@ -182,16 +185,20 @@ func repair(h: Vector2i) -> void:
 # of the turn - drag one out to call it off), the Guard Room (doing nothing
 # - there to defend it if it's stormed, see Assaults) and the Med Bay
 # (healing - only while a Medic is there, and only units it treats). A
-# Supply Depot has only the Guard Room, the Airlock and the Med Bay: its
+# Supply Depot has only the Guard Room, the Airlock, the Med Bay and the
+# Workshop: its
 # units can't be given orders, only rebased (Guard and QRF elsewhere are
 # a rebase too - see Postings) or sent to heal at the hub.
 
 ## Where units wait doing nothing but guard the FOB or depot.
 const GUARD_ROOM := "guard_room"
+## Where damaged armour is repaired, while a Mechanic is here (the Med
+## Bay's twin for armour).
+const WORKSHOP := "workshop"
 ## An FOB's rooms, in order (see get_rooms()).
-const ROOMS := [QrfRoom.ID, MissionBriefingRoom.ID, AirlockRoom.ID, GUARD_ROOM, MedBayRoom.ID]
+const ROOMS := [QrfRoom.ID, MissionBriefingRoom.ID, AirlockRoom.ID, GUARD_ROOM, MedBayRoom.ID, WORKSHOP]
 ## A Supply Depot's.
-const DEPOT_ROOMS := [GUARD_ROOM, AirlockRoom.ID, MedBayRoom.ID]
+const DEPOT_ROOMS := [GUARD_ROOM, AirlockRoom.ID, MedBayRoom.ID, WORKSHOP]
 
 
 ## The rooms of our base at `h`: an FOB's (ROOMS) or a depot's (DEPOT_ROOMS).
@@ -211,6 +218,8 @@ static func get_room_name(room_id: String) -> String:
 			return "Airlock"
 		GUARD_ROOM:
 			return "Guard Room"
+		WORKSHOP:
+			return "Workshop"
 	return room_id
 
 
@@ -226,12 +235,25 @@ static func get_room_description(room_id: String) -> String:
 			return "Units with a mission wait here to set out at the end of the turn. Drag one out to call its mission off."
 		GUARD_ROOM:
 			return "Units here do nothing but guard it: they don't go out on QRF, but they all fight if enemy Infantry storm it. Their only orders are Rebase, Heal at hub, and Guard or QRF at another base."
+		WORKSHOP:
+			return "Open while a Builder is here on Mechanic duty (Field Medicine): each Mechanic repairs one damaged armour unit at a time, %d HP a turn. Repaired units move on to Mission Briefing (the Guard Room at a Supply Depot)." % MedicMission.HEAL_RATE
 	return ""
 
 
 ## Whether the Med Bay of our base at `h` is in use: a Medic is there.
 func is_med_bay_open(h: Vector2i) -> bool:
 	return get_heal_slots(h) > 0
+
+
+## Whether the Workshop of our base at `h` is in use: a Mechanic is there.
+func is_workshop_open(h: Vector2i) -> bool:
+	return get_repair_slots(h) > 0
+
+
+## The room `unit` is treated in at a base: the Med Bay for
+## infantry, the Workshop for armour.
+static func treatment_room(unit: Unit) -> String:
+	return WORKSHOP if is_repaired(unit) else MedBayRoom.ID
 
 
 ## Our units inside the FOB at `h` in room `room_id` (see ROOMS): on QRF
@@ -255,6 +277,8 @@ func get_room_of(unit: Unit) -> String:
 		return AirlockRoom.ID  # Given a mission, setting out at the end of the turn.
 	if unit.room_id == MedBayRoom.ID:
 		return MedBayRoom.ID
+	if unit.room_id == WORKSHOP:
+		return WORKSHOP
 	if unit.room_id == GUARD_ROOM or is_depot(unit.base):
 		return GUARD_ROOM
 	return MissionBriefingRoom.ID
@@ -287,9 +311,16 @@ func get_room_move_refusal(unit: Unit, room_id: String) -> String:
 			if not is_med_bay_open(unit.hex):
 				return "no Medic here - send a Builder on Medic duty to this FOB (Field Medicine)"
 			if is_repaired(unit) or not heals(unit):
-				return "only infantry go in the Med Bay (armour is repaired where it waits, by a Mechanic)"
+				return "only infantry go in the Med Bay (armour goes to the Workshop)"
 			if not unit.is_injured():
 				return "%s isn't hurt" % unit.display_name
+		WORKSHOP:
+			if not is_workshop_open(unit.hex):
+				return "no Mechanic here - send a Builder on Mechanic duty to this base (Field Medicine)"
+			if not is_repaired(unit) or not heals(unit):
+				return "only armour goes in the Workshop (infantry goes to the Med Bay)"
+			if not unit.is_injured():
+				return "%s isn't damaged" % unit.display_name
 	return ""
 
 
@@ -320,41 +351,85 @@ func move_unit_to_room(unit: Unit, room_id: String) -> String:
 ## Where `unit` goes when it gets back to (or is stood down at) its FOB or
 ## depot: the Med Bay if it's hurt and a Medic there treats it, else its
 ## ready room (Mission Briefing, its quarters in a battle group, or a
-## depot's Guard Room - see Player.get_ready_room()).
+## depot's Guard Room - see Player.get_ready_room()) - or the Workshop, for
+## damaged armour with a Mechanic there.
 func room_for_arriving(unit: Unit) -> String:
-	if unit.is_injured() and heals(unit) and not is_repaired(unit):  # Armour is repaired where it waits.
-		return MedBayRoom.ID
+	if unit.is_injured() and heals(unit):
+		return treatment_room(unit)
 	return player.get_ready_room(unit)
 
 
 # --- Under siege ---------------------------------------------------------------------
 
-## Whether enemy Infantry are waiting next to our FOB or depot at `h` to
-## storm it (see CaptureMission): nobody inside may leave until they're
-## gone or it's been stormed - QRF units stay in to defend it - though
-## units can still come in.
+## Whether enemy Infantry are besieging our hub, FOB or depot at `h` (see
+## SiegeMission): nobody inside may leave until they're gone or it's been
+## stormed - not even QRF (aircraft still fly) - though units can still
+## come in, and everyone inside can Sally out (see Sallies).
 func is_besieged(h: Variant) -> bool:
 	return not get_besiegers(h).is_empty()
 
 
-## The enemy units waiting next to our base at `h` to storm it.
+## The enemy units besieging our base (or hub) at `h`, at their posts next
+## to it.
 func get_besiegers(h: Variant) -> Array[Unit]:
 	var result: Array[Unit] = []
 	if h == null:
 		return result
 	for u in player.map.get_units_in_world():
-		if u.player == player or u.state != Unit.State.ON_MISSION or not u.mission is CaptureMission:
+		if u.player == player or u.state != Unit.State.ON_MISSION or not u.mission is SiegeMission:
 			continue
-		var m := u.mission as CaptureMission
-		if m.target == h and u.hex == m.get_travel_hex():
+		var m := u.mission as SiegeMission
+		if m.target == h and m.is_besieging():
 			result.append(u)
 	return result
 
 
-## Whether `unit` is inside its FOB or depot while enemies wait to storm
-## it, so can't leave (see is_besieged()).
+## Whether everyone inside our besieged base (or hub) at `h` is ordered to
+## sally out next turn (see Sallies).
+func is_sallying(h: Vector2i) -> bool:
+	return sallies.has(h)
+
+
+## Our units at home in the hub (at `h` = our hub's hex) or inside our base
+## at `h` that come out to fight in a sally: everyone that fights but
+## aircraft and battle group stars.
+func get_sally_units(h: Vector2i) -> Array[Unit]:
+	var inside: Array[Unit] = get_units_inside(h) if h != player.hex \
+		else player.units.filter(func(u: Unit) -> bool: return u.is_in_hub())
+	return inside.filter(func(u: Unit) -> bool:
+		return u.fights and u.health > 0 and not u.flies and not u is BattleGroupUnit)
+
+
+## Why our units at `h` (the hub or a base) can't sally out now, or "".
+func get_sally_refusal(h: Vector2i) -> String:
+	if not is_valid_base(h):
+		return "not one of our bases"
+	if not is_besieged(h):
+		return "it isn't under siege"
+	if get_sally_units(h).is_empty():
+		return "nobody inside can fight"
+	return ""
+
+
+## Orders (or, `on` false, calls off) a sally from our besieged hub or base
+## at `h`. Returns "" or why not.
+func set_sally(h: Vector2i, on: bool) -> String:
+	if not on:
+		sallies.erase(h)
+		return ""
+	var refusal := get_sally_refusal(h)
+	if refusal != "":
+		return refusal
+	sallies[h] = true
+	player.unit_event.emit("Everyone in %s will sally out at the start of next turn" % place_name(h))
+	return ""
+
+
+## Whether `unit` is at home (in the hub, or inside its FOB or depot)
+## while it's besieged, so can't leave (see is_besieged()). Aircraft still
+## fly.
 func is_locked_in(unit: Unit) -> bool:
-	return unit.is_inside_fob() and is_besieged(unit.hex)
+	return unit.is_garrisoned() and not unit.flies and is_besieged(unit.home_hex())
 
 
 # --- Guards ----------------------------------------------------------------------------
@@ -440,7 +515,7 @@ func guard_idle_units() -> void:
 		if u.state != Unit.State.IN_HUB or u.mission != null or u.battle_group_id != 0:
 			continue
 		if u is GuardUnit and u.base != null and u.is_inside_fob() and u.room_id != MedBayRoom.ID \
-				and not u.is_injured():
+				and u.room_id != WORKSHOP and not u.is_injured():
 			if is_depot(u.base):
 				put_on_guard(u)
 			elif u.can_take(QrfMission.kind_name()):
@@ -517,8 +592,8 @@ func heals(unit: Unit) -> bool:
 
 ## The injured units inside the base at `h` it treats, in treating order:
 ## the first slots' worth are healed (get_heal_rate() HP a turn each), the
-## rest wait. Infantry heal in the Med Bay (or on QRF or Guard); armour
-## (`armour`, with Mechanics) is repaired wherever it waits inside. Units
+## rest wait. Infantry heal in the Med Bay, armour (`armour`, with
+## Mechanics) is repaired in the Workshop - either also on QRF or Guard. Units
 ## that have arrived since last time join the end of the queue. Like
 ## Room.get_healing_queue(), with one place.
 func get_healing_queue(h: Vector2i, armour := false) -> Array[Unit]:
@@ -527,11 +602,7 @@ func get_healing_queue(h: Vector2i, armour := false) -> Array[Unit]:
 	for u in get_units(h):
 		if not u.is_inside_fob() or not u.is_injured() or not heals(u) or is_repaired(u) != armour:
 			continue
-		var room := get_room_of(u)
-		if armour:
-			if room != AirlockRoom.ID:
-				waiting.append(u)
-		elif u.room_id == MedBayRoom.ID or u.mission is QrfMission or room == GUARD_ROOM:
+		if u.room_id == treatment_room(u) or u.mission is QrfMission or get_room_of(u) == GUARD_ROOM:
 			waiting.append(u)
 	var order: Array[int] = []
 	for unit_id: int in orders.get(h, []):
@@ -579,26 +650,34 @@ func get_healing_text(unit: Unit) -> String:
 
 
 ## "Hub" step: each base heals the first get_heal_slots() units in its
-## healing queue, and repairs the first get_repair_slots() in its repair
-## queue. Units left in the Med Bay of a base with no Medic any more go back
-## to Mission Briefing - or, hurt, home to the hub to heal if it can (see
-## Unit.return_hex()).
+## healing queue (the Med Bay), and repairs the first get_repair_slots() in
+## its repair queue (the Workshop). Hurt units waiting inside with nothing to
+## do go to the room that treats them while it's open. Units left in a room
+## that has closed (its last Medic or Mechanic gone) go back to their ready
+## room - or, hurt, home to the hub to heal if it can (see Unit.return_hex()).
+## Hurt units the base can't treat at all go to the hub to heal (see
+## _send_untreated_to_hub()).
 func heal_all() -> void:
 	var rate := get_heal_rate()
 	for h in get_bases():
-		if not is_med_bay_open(h):
-			for u in get_units_in_room(h, MedBayRoom.ID):
-				u.set_room(player.get_ready_room(u))
-				if u.mission == null and u.return_hex() != h:
-					player.unit_event.emit("%s: no Medic at %s - heading to the hub to heal" % [u.display_name, place_name(h)])
-					u.leave_for_home()
-		else:
-			# Hurt infantry waiting inside with nothing to do (e.g. there
-			# before a Medic came) go to the Med Bay to be healed.
+		for armour in [false, true]:
+			var room := WORKSHOP if armour else MedBayRoom.ID
+			var carer := "Mechanic" if armour else "Medic"
+			if (get_repair_slots(h) if armour else get_heal_slots(h)) <= 0:
+				for u in get_units_in_room(h, room):
+					u.set_room(player.get_ready_room(u))
+					if u.mission == null and u.return_hex() != h:
+						player.unit_event.emit("%s: no %s at %s - heading to the hub to %s" % [u.display_name, carer,
+							place_name(h), "be repaired" if armour else "heal"])
+						u.leave_for_home()
+				continue
+			# Hurt units waiting inside with nothing to do (e.g. there before
+			# the Medic or Mechanic came) go in to be treated.
 			for u in get_units(h):
-				if u.is_inside_fob() and u.is_injured() and heals(u) and not is_repaired(u) and u.mission == null \
-						and u.state == Unit.State.IN_HUB and u.room_id != MedBayRoom.ID and get_room_of(u) != GUARD_ROOM:
-					u.set_room(MedBayRoom.ID)
+				if u.is_inside_fob() and u.is_injured() and heals(u) and is_repaired(u) == armour and u.mission == null \
+						and u.state == Unit.State.IN_HUB and u.room_id != room and get_room_of(u) != GUARD_ROOM:
+					u.set_room(room)
+		_send_untreated_to_hub(h)
 		for armour in [false, true]:
 			var queue := get_healing_queue(h, armour)
 			var slots := get_repair_slots(h) if armour else get_heal_slots(h)
@@ -606,9 +685,27 @@ func heal_all() -> void:
 				var unit := queue[i]
 				unit.heal(rate)
 				if not unit.is_injured():
-					if unit.room_id == MedBayRoom.ID and not unit.mission:
+					if unit.room_id == treatment_room(unit) and not unit.mission:
 						unit.set_room(player.get_ready_room(unit))  # Healed: on to Mission Briefing.
 					player.unit_event.emit("%s has been %s at %s" % [unit.display_name, "repaired" if armour else "healed", place_name(h)])
+
+
+## Hurt units inside our base at `h` that it can't treat (no Medic or
+## Mechanic for them) and that have nothing else to do - waiting, or on QRF
+## or Guard standby there - go to the hub to heal on a Heal at hub mission,
+## and walk back once healed. Not ones skipping healing, nor ones that can't
+## get out or the hub can't treat (see Player.get_heal_at_hub_refusal()).
+func _send_untreated_to_hub(h: Vector2i) -> void:
+	for u in get_units(h):
+		if not u.is_inside_fob() or not u.is_injured() or u.skips_healing or heals(u) or u.state != Unit.State.IN_HUB:
+			continue
+		if u.mission != null and not (u.mission is QrfMission or u.mission is GuardMission):
+			continue
+		if player.get_heal_at_hub_refusal(u) != "":
+			continue
+		if player.send_to_heal_at_hub(u) == "":
+			player.unit_event.emit("%s is hurt with no %s at %s - heading to the hub to %s" % [u.display_name,
+				"Mechanic" if is_repaired(u) else "Medic", place_name(h), "be repaired" if is_repaired(u) else "heal"])
 
 
 # --- Saving ------------------------------------------------------------------------
@@ -618,6 +715,7 @@ func to_dict() -> Dictionary:
 	return {
 		"fob_healing_order": _orders_to_data(healing_order),
 		"fob_repair_order": _orders_to_data(repair_order),
+		"sallies": sallies.keys().map(func(h: Vector2i) -> Variant: return SaveGame.hex_to_data(h)),
 	}
 
 
@@ -629,6 +727,9 @@ static func _orders_to_data(orders: Dictionary) -> Array:
 func load_dict(data: Dictionary) -> void:
 	_orders_from_data(healing_order, data["fob_healing_order"])
 	_orders_from_data(repair_order, data["fob_repair_order"])
+	sallies.clear()
+	for entry in data["sallies"]:
+		sallies[SaveGame.hex_from_data(entry)] = true
 
 
 static func _orders_from_data(orders: Dictionary, entries: Array) -> void:

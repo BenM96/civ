@@ -99,7 +99,7 @@ const FULL_COLOR := Color(1.0, 0.55, 0.3)
 ## Shows every resource type, including ones the hub has none of yet, plus
 ## the net change per turn, e.g. "5 (+1)" by the Titanium icon. Resources
 ## that aren't stored show only their production, e.g. "+2/turn" by the
-## Biomass icon (red below zero, when units are starving). The names are in
+## Biomass icon (red below zero, when no units can be trained). The names are in
 ## the hover text. `gold_cap`: the most Gold the stockpile holds
 ## (Player.get_gold_cap()), shown after it, e.g. "3/4" (orange when full);
 ## -1 for no cap.
@@ -111,9 +111,9 @@ func set_inventory(inventory: Dictionary, income: Dictionary = {}, gold_cap := -
 			var rate: float = income.get(type, 0.0)
 			label.text = "%s/turn" % ResourceDeposit.format_change(rate)
 			label.add_theme_color_override("font_color",
-				Hud.STARVING_COLOR if rate < 0 else ResourceDeposit.get_type_color(type))
-			label.tooltip_text = "Biomass made each turn (Greenhouses, Biomass extractors) less what your units eat (units in training count from the moment they're ordered). It isn't stored.\nBelow zero, one unit starves every turn - the most injured first, the Miner and Builders last." if rate >= 0 \
-				else "Your units eat more biomass than the colony makes: one unit will starve at the end of every turn until this is back to zero or above.\nBuild a Greenhouse (Buildings, B) or connect a Biomass extractor."
+				Hud.SHORT_COLOR if rate < 0 else ResourceDeposit.get_type_color(type))
+			label.tooltip_text = "Biomass made each turn (Greenhouses, Biomass extractors) less what your units eat (units in training count from the moment they're ordered). It isn't stored.\nBelow zero nobody starves, but you can't train more units until it's back to 0 or above." if rate >= 0 \
+				else "Your units eat more biomass than the colony makes: you can't train more units until this is back to 0 or above.\nBuild a Greenhouse (Buildings, B) or connect a Biomass extractor."
 			label.tooltip_text = "%s: %s a turn\n%s" % [type_name, ResourceDeposit.format_change(rate), label.tooltip_text]
 			_set_icon_tooltip(label)
 			continue

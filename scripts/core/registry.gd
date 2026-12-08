@@ -50,7 +50,7 @@ static func resources() -> Array[GDScript]:
 static func missions() -> Array[GDScript]:
 	return [MoveMission, PatrolMission, GuardMission, EscortMission, SortieMission, InterceptMission, CarpetBombMission,
 		QrfMission, RegroupMission, RebaseMission, HealAtHubMission, CaptureMission, HarvestMission, ResearchMission, BuildMission,
-		RepairMission, MedicMission, MechanicMission, DemolishMission, BattleGroupMission]
+		RepairMission, MedicMission, MechanicMission, DemolishMission, SiegeMission, BattleGroupMission]
 
 
 ## Every tutorial tip (see Tutorials). When several are triggered at once
@@ -69,7 +69,7 @@ static func tutorials() -> Array[GDScript]:
 		SupplyDepotTip, CommandPointTip, FobTip, LabworkTip, MedicTip,
 		BarracksTip, GarageTip, HangarTip, MedBayTip, RapidRecoveryTip, FlightCrewTip,
 		# Events.
-		FoodTip, EnemySightedTip, BattleTip, HubDamagedTip, GuardLostTip, HowToWinTip,
+		FoodTip, EnemySightedTip, BattleTip, SiegeTip, HubDamagedTip, GuardLostTip, HowToWinTip,
 		# HUD panels, the first time each is opened.
 		HubPanelTip, BriefingPanelTip, GroupsPanelTip, FieldPanelTip, AirPanelTip,
 		TrainingPanelTip, BuildingsPanelTip, ResearchPanelTip, FobPanelTip]

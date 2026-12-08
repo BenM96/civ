@@ -236,12 +236,14 @@ func is_regrouping(group: BattleGroupUnit = null) -> bool:
 ## the FOB it's based at - see Unit.base) and at full health (a hurt unit
 ## with nowhere to heal - no Med Bay or Garage yet - counts as healed), and
 ## not refitting or out on some other job. Units just given an order
-## (waiting to set out) count too.
+## (waiting to set out) count too - but not ones setting off to heal at the
+## hub (HealAtHubMission).
 func is_regrouped(unit: Unit) -> bool:
 	if not unit.is_garrisoned() or unit.hex != unit.home_hex() or unit.refit_turns_left > 0:
 		return false
-	if unit.is_injured() and (player.fobs.heals(unit) or (player.get_healing_room_for(unit) != null \
-			and not unit.stays_at_base_hurt())):
+	if unit.mission is HealAtHubMission:
+		return false  # Off to the hub to heal: not back until it's done.
+	if unit.is_injured() and (player.fobs.heals(unit) or player.get_healing_room_for(unit) != null):
 		return false  # Still to heal (hurt with nowhere to heal it counts as healed).
 	return unit.mission == null or unit.mission is QrfMission or unit.mission is GuardMission or unit.state == Unit.State.DEPLOYING
 

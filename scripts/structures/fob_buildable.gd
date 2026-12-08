@@ -1,7 +1,7 @@
 class_name FobBuildable
 extends Buildable
 ## A Forward Operating Base: a fort anywhere on open land - it needs no belts
-## or foundations. Units can be based there instead of the hub (see Fobs,
+## or foundations (it comes with a foundation, free). Units can be based there instead of the hub (see Fobs,
 ## RebaseMission): QRF units stand by in it and defend from it (see
 ## QrfMission), others wait in Mission Briefing or its Guard Room.
 ##
@@ -93,6 +93,8 @@ func is_built_at(map: HexMap, h: Vector2i, faction: int) -> bool:
 
 
 func apply(map: HexMap, h: Vector2i, owner_faction: int) -> void:
+	if not Terrain.is_foundation(map.get_tile(h).terrain):
+		map.set_terrain(h, Terrain.Type.FOUNDATION)  # Comes with one, free.
 	map.set_structure(h, Structure.Type.FOB, owner_faction)
 	var player: Player = map.players.get(owner_faction)
 	if player:

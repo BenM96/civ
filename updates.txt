@@ -1,11 +1,23 @@
 Below are things I want to change. Read all of the items and lets make a plan to implement. When you are done and happy commit, merge and push.
 
-Combat animation updates
+have a fob have a foundation on it for free as soon as it is built
 
-Currently all combat units have the same 'bullet'. can we add some more types
+in mission breinf (FOB) comes up in the unit is in a fob. Make this a button that moves the camera to teh fob
 
-spray, which is like amachine gun. used by assualt infantry AA guns and fighters
+the medic and mechanic symbol clips intot he above hex. Remove the white circle and have it come up at the bottom left of the fob and write left to right
 
-Fat bullet, which is used by the tank. I think this already exists and the tank uses it
+when trying to reabase a battle group from the battle group hub you cant see the map. when a payer clicks rebase close the hub so they can click on the map
 
-Missile, used by fighter-bomber, stinger infantry 
+lets update it so that if a unit it taken out of a battle group it retuns to base imediatly. Need to have a check to make sure if we have removed the only unit that can do amission in the battel group
+
+how much damage do guards and infantry and assult infantry do agaist armour? it should be 2
+
+we need a room at fob for armour to heal. lets call it workshop
+
+If a player is knocked out have their belts not be owned by anyone. Have to to click nexted ebcause i am in enermy teritory is annoying
+
+lets makie it so that units have to both destry and capture fobs in order to take them over. Lets have a new mission call besige. Units that do this on a fob, depo or hub move to the target, place explosices as they do now until all the health is gone. They do not return to hub inbetween. Once all the HP has gone they assault the struture. If the assut is successfull the besiging units rebase into the structure.
+Units can't leave a struture under seige, not even qrf
+If under seige lets add a button for the defender call sally out. It sends all of the units out to try and break the seige. In this fight is the garison and all units on the hexes surounding the structure. Lets have a animation for this. Have it be like the assualt animation where it is kenetic, have units leave the base in the order they are affected.
+
+the alerts that a unit is not healing is annoying. have the unit always return to hub to heal if there is no local healing

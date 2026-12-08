@@ -93,8 +93,8 @@ func set_markers(markers: Array[Vector2i]) -> void:
 
 
 ## Our bases with Builders inside on Medic or Mechanic duty: hex ->
-## [medics, mechanics]. Each base gets a row of badges along its top - a red
-## cross per Medic, a wrench per Mechanic.
+## [medics, mechanics]. Each base gets a row of badges along its bottom left
+## - a red cross per Medic, a wrench per Mechanic.
 func set_carers(carers: Dictionary) -> void:
 	if carers == _carers:
 		return
@@ -102,30 +102,34 @@ func set_carers(carers: Dictionary) -> void:
 	queue_redraw()
 
 
-## A row of `medics` red crosses then `mechanics` wrenches over the base at `h`.
+## A row of `medics` red crosses then `mechanics` wrenches along the bottom
+## left of the base at `h`, left to right - no backing disc, just a dark
+## outline so they show on any ground.
 func _draw_carers(h: Vector2i, medics: int, mechanics: int) -> void:
 	var size := map.hex_size
-	var r := size * 0.17
+	var r := size * 0.15
 	var count := medics + mechanics
-	var step := r * 2.3
-	var c := to_local(map.hex_to_world(h)) + Vector2(-step * (count - 1) / 2.0, -size * 0.68)
+	var step := r * 2.2
+	var start := to_local(map.hex_to_world(h)) + Vector2(-size * 0.55, size * 0.52)
+	var outline := Color(0.05, 0.05, 0.05, 0.85)
 	for i in count:
-		var p := c + Vector2(step * i, 0)
-		draw_circle(p, r * 1.15, Color(0.08, 0.08, 0.08, 0.9))
-		draw_circle(p, r, Color(0.97, 0.97, 0.95))
+		var p := start + Vector2(step * i, 0)
 		if i < medics:
-			var arm := r * 0.62
-			var w := r * 0.42
-			draw_rect(Rect2(p - Vector2(arm, w / 2.0), Vector2(arm * 2.0, w)), Color(0.85, 0.12, 0.12))
-			draw_rect(Rect2(p - Vector2(w / 2.0, arm), Vector2(w, arm * 2.0)), Color(0.85, 0.12, 0.12))
+			var arm := r * 0.9
+			var w := r * 0.6
+			for pass_ in 2:  # The outline, then the cross.
+				var grow := 1.5 if pass_ == 0 else 0.0
+				var c := outline if pass_ == 0 else Color(0.9, 0.12, 0.12)
+				draw_rect(Rect2(p - Vector2(arm + grow, w / 2.0 + grow), Vector2((arm + grow) * 2.0, w + grow * 2.0)), c)
+				draw_rect(Rect2(p - Vector2(w / 2.0 + grow, arm + grow), Vector2(w + grow * 2.0, (arm + grow) * 2.0)), c)
 		else:
 			# A wrench: a handle on the diagonal, an open jaw at the top right.
 			var dir := Vector2(1, -1).normalized()
-			var metal := Color(0.3, 0.33, 0.38)
-			draw_line(p - dir * r * 0.65, p + dir * r * 0.25, metal, r * 0.32)
-			var jaw := p + dir * r * 0.42
-			draw_circle(jaw, r * 0.34, metal)
-			draw_circle(jaw + dir * r * 0.2, r * 0.17, Color(0.97, 0.97, 0.95))
+			for pass_ in 2:
+				var grow := 1.5 if pass_ == 0 else 0.0
+				var metal := outline if pass_ == 0 else Color(0.82, 0.85, 0.9)
+				draw_line(p - dir * r * 0.95, p + dir * r * 0.35, metal, r * 0.42 + grow * 2.0)
+				draw_arc(p + dir * r * 0.6, r * 0.42, dir.angle() + PI * 0.75, dir.angle() + PI * 2.25, 12, metal, r * 0.32 + grow * 2.0)
 
 
 func _draw() -> void:

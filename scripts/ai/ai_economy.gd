@@ -5,7 +5,7 @@ extends RefCounted
 ## on, hub buildings and research.
 ##
 ## The project, most urgent first (see choose_project()):
-##   1. Food   - starving: the cheapest Biomass deposit.
+##   1. Food   - short of biomass: the cheapest Biomass deposit.
 ##   2. Repair - one of our extractors, command points, Supply Depots or
 ##               FOBs cut off from the hub, where our own belts still lead
 ##               to it: relink it.

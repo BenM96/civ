@@ -211,6 +211,7 @@ func _make_group_buttons(group: BattleGroupUnit) -> HBoxContainer:
 	recall.tooltip_text = "Call the whole group home, wherever its units are." if anyone_out else "Nobody in %s is out." % group.display_name
 	row.add_child(recall)
 	var rebase := UiStyle.make_button("Rebase", func() -> void:
+		hud.close_section()  # Out of the way, so the new base can be clicked on the map.
 		hud.mission_requested.emit(group, TargetingController.GROUP_REBASE, 1))
 	var elsewhere := group.base != null or not player.fobs.get_fob_bases().is_empty()
 	rebase.disabled = not elsewhere

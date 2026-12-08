@@ -3,7 +3,7 @@ extends ResourceType
 ## Food. It isn't stored: what the hub's Greenhouses and Biomass extractors
 ## make each turn is the colony's biomass production, set against what its
 ## units eat (see Player.get_biomass_production()). While production is
-## below zero, one unit starves each turn (see Player.starve()). Only
+## below zero no more units can be trained (nobody starves). Only
 ## extractors can mine it - there's nowhere to keep a hand-harvested load.
 
 

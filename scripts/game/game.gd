@@ -77,10 +77,6 @@ var _game_over := false
 var _skip_paused := false
 ## Whether the round End Turn button shows Pause (idle turns being skipped).
 var _showing_skipping := false
-## A starvation report (see Player.starve()) waiting for this turn's battle
-## replays to finish before its popup shows; {} if none.
-var _pending_starvation: Dictionary = {}
-
 
 func _ready() -> void:
 	overlay.map = map
@@ -202,6 +198,11 @@ func _ready() -> void:
 			hud.log_event("Repaired the hub (%d/%d health)." % [local_player.hub_health, Player.HUB_MAX_HEALTH])
 		else:
 			hud.log_event("Can't repair the hub: %s" % reason)
+		hud.refresh())
+	hud.sally_requested.connect(func(h: Vector2i, on: bool) -> void:
+		var reason := submit(Orders.sally_out(h, on))
+		if reason != "":
+			hud.log_event("Can't sally out: %s" % reason)
 		hud.refresh())
 	hud.recruit_guard_requested.connect(func(h: Vector2i) -> void:
 		var reason := submit(Orders.recruit_guard(h))
@@ -409,11 +410,12 @@ func _setup_turns(start_turn: int) -> void:
 		events.check_sightings()
 		events.show_notices.call_deferred()  # After any battles start (see there).
 		tutorials.on_event(Tutorials.TURN_STARTED, {"turn": turn})
+		if not turns.get_sieges().is_empty():
+			tutorials.on_event(Tutorials.SIEGE_STARTED)
 		alerts.check()
 		_update_inventory()
 		_refresh_markers())
 	turns.battles_fought.connect(_show_battles)
-	turns.unit_starved.connect(_on_unit_starved)
 	turns.colonies_eliminated.connect(_on_colonies_eliminated)
 	turns.win_goal_reached.connect(_on_win_goal_reached)
 	hud.popup_closed.connect(func() -> void: turns.paused = false)
@@ -454,7 +456,6 @@ func _show_battles(reports: Array[Dictionary]) -> void:
 			u.release_return()
 	_reveal_battle_results()
 	turns.showing_battles = false
-	_show_pending_starvation()
 	events.show_notices()
 
 
@@ -529,29 +530,6 @@ func _on_win_goal_reached(winners: Array[Player]) -> void:
 	hud.show_winner(title, message, color)
 
 
-## One of the local player's units starved (see Player.starve()): make sure
-## they notice, with a popup explaining why. Waits until this turn's battles
-## have been replayed.
-func _on_unit_starved(player: Player, report: Dictionary) -> void:
-	if player != local_player:
-		return
-	_pending_starvation = report
-	if not turns.showing_battles:
-		_show_pending_starvation()
-
-
-func _show_pending_starvation() -> void:
-	if _pending_starvation.is_empty() or _game_over:
-		_pending_starvation = {}
-		return
-	var report := _pending_starvation
-	_pending_starvation = {}
-	targeting.cancel()
-	turns.paused = true  # Until the popup is closed.
-	camera.focus_on(local_player.global_position)
-	hud.show_starvation(report)
-
-
 ## Losing every unit (with none in training), or the hub's health, knocks a
 ## colony out, and it collapses. For the local player that's a loss (even if
 ## others went on the same turn). For any other colony there's a triumphant
@@ -561,17 +539,17 @@ func _show_pending_starvation() -> void:
 ## the loser's included, so the games stay the same.
 func _on_colonies_eliminated(eliminated: Array[Player]) -> void:
 	if local_player in eliminated:
-		var hub_destroyed := local_player.hub_health <= 0
+		var hub_destroyed := local_player.hub_taken
 		var by := Faction.get_display_name(local_player.last_attacker.id).to_lower() if local_player.last_attacker else "enemy"
 		for colony in eliminated:
 			turns.remove_colony(colony)
 			colony.collapse()
 		if hub_destroyed:
 			camera.focus_on(local_player.global_position)
-			_end_game("Hub Destroyed",
-				"The %s's Infantry have torn down your hub (turn %d). Your colony is lost." % [by, turns.turn],
+			_end_game("Hub Stormed",
+				"The %s's Infantry have stormed your hub (turn %d) - it's their FOB now. Your colony is lost." % [by, turns.turn],
 				Color(1.0, 0.25, 0.2))
-			hud.log_event("Your hub has been destroyed - your colony is lost.")
+			hud.log_event("Your hub has been stormed - your colony is lost.")
 		else:
 			_end_game("Colony Lost",
 				"Your colony has no units left (turn %d)." % turns.turn,
@@ -582,16 +560,16 @@ func _on_colonies_eliminated(eliminated: Array[Player]) -> void:
 		turns.remove_colony(colony)
 		colony.collapse()
 		var colony_name := Faction.get_display_name(colony.id).to_lower()
-		if colony.hub_health <= 0:
+		if colony.hub_taken:
 			var by := colony.last_attacker
 			if by == local_player:
-				hud.log_event("We destroyed the %s's hub - it has collapsed!" % colony_name)
+				hud.log_event("We stormed the %s's hub - it has collapsed, and the hub is our FOB now!" % colony_name)
 				events.hub_hits.erase("%d:%d" % [local_player.id, colony.id])  # The popup says it all.
 				turns.paused = true  # Until the popup is closed.
 				camera.focus_on(colony.global_position)
 				hud.show_colony_destroyed(colony_name)
 			else:
-				hud.log_event("The %s's hub was destroyed%s - it has collapsed." % [colony_name,
+				hud.log_event("The %s's hub was stormed%s - it has collapsed." % [colony_name,
 					" by the %s" % Faction.get_display_name(by.id).to_lower() if by else ""])
 		else:
 			hud.log_event("The %s has lost every unit and collapsed." % colony_name)
@@ -665,6 +643,15 @@ func _skip_blockers() -> Array:
 		var text := "Your %s in %s territory at (%d, %d)" % [names, events.colony(info[1]), h.x, h.y] if info[0] \
 			else "Enemy %s in your territory at (%d, %d)" % [names, h.x, h.y]
 		entries.append({"text": text, "at": h})
+	for siege: Dictionary in turns.get_sieges():
+		var at: Vector2i = siege["at"]
+		var ours: bool = siege["by"] == local_player.id
+		var what := Player.HUB_NAME if map.get_player_at(at) else Structure.get_display_name(map.get_tile(at).structure)
+		var place := "the %s's %s" % [events.colony(siege["owner"]), what] if ours else "our %s" % what
+		var text := ("Our %d Infantry besieging %s at (%d, %d) - %d health left" if ours
+			else "Siege! %d enemy Infantry outside %s at (%d, %d) - %d health left") % [
+			siege["count"], place, at.x, at.y, siege["health"]]
+		entries.append({"text": text, "at": at})
 	return entries
 
 

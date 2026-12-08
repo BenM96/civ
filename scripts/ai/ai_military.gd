@@ -188,8 +188,8 @@ func _can_heal(u: Unit) -> bool:
 
 
 ## Hurt units waiting for orders go to be healed first: to the hub's Med
-## Bay or Garage, or - inside an FOB - to its Med Bay if a Medic there
-## treats them there, else back to the hub. They take orders again once
+## Bay or Garage, or - inside an FOB - to its Med Bay (armour: Workshop) if
+## a Medic (Mechanic) there treats them, else back to the hub. They take orders again once
 ## healed (their room sends them to Mission Briefing).
 func plan_healing() -> void:
 	for u in ai.player.get_units_needing_orders():
@@ -197,8 +197,7 @@ func plan_healing() -> void:
 			continue
 		if u.is_inside_fob():
 			if ai.player.fobs.heals(u):
-				if not Fobs.is_repaired(u):  # Armour is repaired where it waits (a Mechanic).
-					ai._order(Orders.move_room(u, MedBayRoom.ID))
+				ai._order(Orders.move_room(u, Fobs.treatment_room(u)))  # Med Bay, or Workshop for armour.
 			else:
 				ai._order(Orders.heal_at_hub(u))  # And back once healed.
 		else:
@@ -262,6 +261,25 @@ static func _defenders(rival: Player, base: Variant = null) -> int:
 	return count
 
 
+## Our besieged hub or bases (see SiegeMission) sally out (see Sallies)
+## when those inside who can fight have at least as much health between
+## them as the besiegers outside.
+func plan_sallies() -> void:
+	var places: Array[Vector2i] = [ai.player.hex]
+	places.append_array(ai.player.fobs.get_bases())
+	for h in places:
+		if ai.player.fobs.is_sallying(h) or ai.player.fobs.get_sally_refusal(h) != "":
+			continue
+		var ours := 0
+		for u in ai.player.fobs.get_sally_units(h):
+			ours += u.health
+		var theirs := 0
+		for u in ai.player.fobs.get_besiegers(h):
+			theirs += u.health
+		if ours >= theirs:
+			ai._order(Orders.sally_out(h, true))
+
+
 ## A raid on the nearest rival, once our party at home (see _raid_party())
 ## outnumbers its units on QRF duty. Everyone goes, off QRF if need be,
 ## after one target (see _pick_raid_target()): the Infantry do the work and
@@ -271,7 +289,7 @@ func plan_attack_wave() -> void:
 	if rival == null:
 		return
 	var party := _raid_party()
-	var infantry := party.filter(func(u: Unit) -> bool: return u.can_take("demolish"))
+	var infantry := party.filter(func(u: Unit) -> bool: return u.can_take("siege"))
 	if infantry.is_empty() or party.size() <= _defenders(rival):
 		return
 	var target := _pick_raid_target(rival, party.size(), infantry[0])
@@ -297,14 +315,13 @@ func plan_attack_wave() -> void:
 
 
 ## What a raid of `strength` units goes for, checked as an order for
-## `infantry` (one of them): {"hex", "kind" ("demolish" or "capture"),
-## "what" ("base" or "structure")}, or {} if nothing.
+## `infantry` (one of them): {"hex", "kind" ("siege", "demolish" or
+## "capture"), "what" ("base" or "structure")}, or {} if nothing.
 ##   - With at least twice the defenders on QRF at one of the rival's bases
-##     (its hub or an FOB), the nearest such base: demolish it.
-##   - Otherwise its nearest structure (not an FOB): captured if it's within
+##     (its hub, an FOB or a Supply Depot), the nearest such base: besiege it.
+##   - Otherwise its nearest other structure: captured if it's within
 ##     QrfMission.RANGE of our belt network (our Builders can link it up),
-##     else demolished. One that can only be captured (a Supply Depot) is
-##     skipped if it's far from our belts.
+##     else demolished.
 func _pick_raid_target(rival: Player, strength: int, infantry: Unit) -> Dictionary:
 	var by_distance := func(a: Vector2i, b: Vector2i) -> bool:
 		var da := Hex.distance(ai.player.hex, a)
@@ -316,14 +333,14 @@ func _pick_raid_target(rival: Player, strength: int, infantry: Unit) -> Dictiona
 		var tile: HexTile = ai.map.tiles[h]
 		if tile.structure_owner != rival.id or tile.structure == Structure.Type.NONE:
 			continue
-		if tile.structure == Structure.Type.FOB:
+		if Fobs.is_base_type(tile.structure):
 			bases.append(h)
 		else:
 			structures.append(h)
 	bases.sort_custom(by_distance)
 	for base in bases:
-		if strength >= 2 * _defenders(rival, base) and _valid_order(infantry, "demolish", base):
-			return {"hex": base, "kind": "demolish", "what": "base"}
+		if strength >= 2 * _defenders(rival, base) and _valid_order(infantry, "siege", base):
+			return {"hex": base, "kind": "siege", "what": "base"}
 	structures.sort_custom(by_distance)
 	var network := ai.player.get_network_tiles()
 	for h in structures:

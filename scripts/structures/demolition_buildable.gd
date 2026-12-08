@@ -6,12 +6,9 @@ extends Buildable
 ## bridge, which collapses back into the Chasm. Bridges are demolished from
 ## the bank so the unit isn't standing on it when it falls.
 ##
-## An enemy hub can be demolished too, from a tile next to it: each
-## demolition knocks 1 off its health (see Hub.damage()), and at 0 the
-## colony is knocked out. So can an enemy FOB or Supply Depot, the same way:
-## each has FobBuildable.MAX_HEALTH (5), and at 0 it's flattened (see
-## Player.fobs.damage()). (An FOB is worked on from next door; a depot from
-## its own tile.)
+## A Bomber's run on an enemy hub, FOB or Supply Depot knocks 1 off its
+## health instead (never below 1 - only a siege takes it to 0, see
+## SiegeMission); our own FOB or depot is torn down in one go.
 ## Used by DemolishMission and CarpetBombMission; Infantry do this, not
 ## Builders.
 
@@ -64,7 +61,7 @@ static func describe(tile: HexTile) -> String:
 func get_invalid_reason(map: HexMap, h: Vector2i) -> String:
 	var hub := map.get_player_at(h)
 	if hub:
-		return "that colony is already gone" if hub.collapsed or hub.hub_health <= 0 else ""
+		return "that colony is already gone" if hub.collapsed else ""
 	var tile := map.get_tile(h)
 	if tile == null or not is_man_made(tile):
 		return "nothing man-made to demolish"
@@ -85,12 +82,12 @@ func works_from_adjacent(map: HexMap, h: Vector2i) -> bool:
 func apply(map: HexMap, h: Vector2i, owner_faction: int) -> void:
 	var hub := map.get_player_at(h)
 	if hub:
-		hub.damage_hub(map.players.get(owner_faction))
+		hub.damage_hub(map.players.get(owner_faction), 1)  # Bombing never takes the last health.
 		return
 	var tile := map.get_tile(h)
 	var damaged_owner: Player = map.players.get(tile.structure_owner) if has_health(tile) else null
 	if damaged_owner and damaged_owner.id != owner_faction:  # Our own goes in one go.
-		damaged_owner.fobs.damage(h, map.players.get(owner_faction))  # Flattens it at 0.
+		damaged_owner.fobs.damage(h, map.players.get(owner_faction), 1)  # Bombing never takes the last health.
 		return
 	flatten(map, h, owner_faction)
 

@@ -1,21 +1,12 @@
 class_name HudPopups
 extends Node
-## The HUD's popups and event banners (Hud.popups): the starvation, colony
+## The HUD's popups and event banners (Hud.popups): the colony
 ## destroyed, winner and game over popups that cover the screen, and the
 ## banners (see Notices) that play at the top of it one after another.
 ## Popups wait their turn too: one shows at a time. The controls are added
 ## to the Hud's layer itself; Hud passes its show_...() calls on to this.
 
 var hud: Hud
-## A wilted sprout in a cracked pot, for the starvation popup.
-const WILTED_SVG := """<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64">
-<path d="M18 40h28l-4 18H22z" fill="#8a4a32" stroke="#c9785a" stroke-width="2"/>
-<path d="M30 42l3 6-3 4 2 5" fill="none" stroke="#2a1410" stroke-width="2"/>
-<path d="M32 40c0-10 2-16 8-20" fill="none" stroke="#9a8a4a" stroke-width="3" stroke-linecap="round"/>
-<path d="M40 20c6 2 8 8 7 14-5-2-8-7-7-14z" fill="#8a7a3a"/>
-<path d="M33 30c-6-1-10 2-12 7 6 1 10-2 12-7z" fill="#7a6a32"/>
-<circle cx="47" cy="38" r="1.6" fill="#8a7a3a"/>
-</svg>"""
 ## Our Infantry hit a rival hub (banner and knockout popup).
 const HUB_STRIKE_COLOR := Color(1.0, 0.8, 0.25)
 ## A burst with a cracked dome, for hitting a rival hub.
@@ -48,7 +39,7 @@ const TIP_SVG := """<svg xmlns="http://www.w3.org/2000/svg" width="36" height="3
 var game_over := false
 ## The popup covering the screen, or null.
 var popup: Control = null
-## Popups waiting for the open one to close (e.g. a starvation notice and a
+## Popups waiting for the open one to close (e.g. a colony knocked out and a
 ## winner on the same turn), shown in turn: Callables that show them.
 var _waiting_popups: Array[Callable] = []
 ## Event banners waiting to play (see show_notice()); the first is on screen.
@@ -64,102 +55,6 @@ func _init(p_hud: Hud) -> void:
 func raise_popup() -> void:
 	if popup:
 		hud.move_child(popup, -1)
-
-
-## Makes sure the player notices that one of their units has starved (see
-## Player.starve() for `report`): a red flash, then a popup that springs in
-## explaining why it happened and how to fix it. Blocks the map until closed
-## with Understood (`popup_closed` is emitted then).
-func show_starvation(report: Dictionary) -> void:
-	if game_over:
-		return
-	if popup:
-		_waiting_popups.append(show_starvation.bind(report))
-		return
-	hud.close_section()
-	GameAudio.play("starvation")
-	var shade := ColorRect.new()
-	shade.set_anchors_preset(Control.PRESET_FULL_RECT)
-	shade.color = Color(0.6, 0.05, 0.02, 0.0)
-	shade.mouse_filter = Control.MOUSE_FILTER_STOP  # Block clicks to the map.
-	hud.add_child(shade)
-	popup = shade
-	var center := CenterContainer.new()
-	center.set_anchors_preset(Control.PRESET_FULL_RECT)
-	shade.add_child(center)
-	var panel := PanelContainer.new()
-	panel.add_theme_stylebox_override("panel", UiStyle.box_style(Color(0.12, 0.05, 0.05, 0.98), Hud.STARVING_COLOR, 3, 10))
-	center.add_child(panel)
-	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 12)
-	panel.add_child(box)
-
-	var icon := TextureRect.new()
-	icon.texture = UiStyle.svg_texture(WILTED_SVG)
-	icon.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
-	box.add_child(icon)
-	var title := Label.new()
-	title.text = "A Unit Has Starved"
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_font_size_override("font_size", 34)
-	title.add_theme_color_override("font_color", Hud.STARVING_COLOR)
-	box.add_child(title)
-	var who := Label.new()
-	who.text = "%s has starved to death." % report["unit"]
-	who.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	who.add_theme_font_size_override("font_size", 20)
-	box.add_child(who)
-	var body := Label.new()
-	body.text = _starvation_text(report)
-	body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	body.custom_minimum_size.x = 480
-	box.add_child(body)
-	var buttons := HBoxContainer.new()
-	buttons.alignment = BoxContainer.ALIGNMENT_CENTER
-	box.add_child(buttons)
-	var ok := UiStyle.make_button("Understood", func() -> void:
-		var out := shade.create_tween()
-		out.tween_property(shade, "modulate:a", 0.0, 0.2)
-		out.tween_callback(shade.queue_free)
-		close_popup())
-	ok.custom_minimum_size.x = 160
-	buttons.add_child(ok)
-
-	# The animation: the screen flashes red and settles to a dark shade while
-	# the popup springs in, then the icon shudders.
-	panel.modulate.a = 0.0
-	panel.scale = Vector2(0.6, 0.6)
-	panel.resized.connect(func() -> void: panel.pivot_offset = panel.size / 2.0)
-	var flash := shade.create_tween()
-	flash.tween_property(shade, "color", Color(0.75, 0.05, 0.02, 0.55), 0.12)
-	flash.tween_property(shade, "color", Color(0.08, 0.0, 0.0, 0.65), 0.45)
-	var pop := shade.create_tween().set_parallel()
-	pop.tween_property(panel, "modulate:a", 1.0, 0.25).set_delay(0.1)
-	pop.tween_property(panel, "scale", Vector2.ONE, 0.45).set_delay(0.1) \
-		.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	icon.resized.connect(func() -> void: icon.pivot_offset = icon.size / 2.0)
-	var shake := shade.create_tween()
-	shake.tween_interval(0.5)
-	for angle in [0.18, -0.15, 0.1, -0.06, 0.0]:
-		shake.tween_property(icon, "rotation", angle, 0.07)
-
-
-## Why the unit starved and what to do about it.
-func _starvation_text(report: Dictionary) -> String:
-	var production: float = report["production"]
-	var eaten: int = report["eaten"]
-	var made := production + eaten
-	var lines: PackedStringArray = []
-	lines.append("Your colony makes %s biomass a turn, but your %d units eat %d: you're %s short." % [
-		ResourceDeposit.format_amount(made), report["units"], eaten, ResourceDeposit.format_amount(-production)])
-	lines.append("Every turn biomass production is below zero, another unit starves - the most injured first, the Miner and Builders last.")
-	var after: float = report["after"]
-	if after >= 0:
-		lines.append("With one less unit to feed, production is back to %s a turn, so nobody else will starve - for now." % ResourceDeposit.format_change(after))
-	else:
-		lines.append("Production is still %s a turn: another unit will starve at the end of next turn." % ResourceDeposit.format_change(after))
-	lines.append("To grow more food, build a Greenhouse (Buildings, B) or connect a Biomass extractor to your hub with conveyor belts.")
-	return "\n\n".join(lines)
 
 
 ## Covers the screen with a final message and a Play Again button. `won`
@@ -203,7 +98,7 @@ func _play_notice(notice: Dictionary) -> void:
 	var good: bool = notice["good"]
 	# A heads-up (e.g. an enemy sighted): amber, no flash, shake or red edges.
 	var alert: bool = notice.get("alert", false)
-	var color := HUB_STRIKE_COLOR if good else (ALERT_COLOR if alert else Hud.STARVING_COLOR)
+	var color := HUB_STRIKE_COLOR if good else (ALERT_COLOR if alert else Hud.SHORT_COLOR)
 	GameAudio.play("notice_good" if good else ("alert" if alert else "warning"))
 	var layer := Control.new()
 	layer.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -340,7 +235,7 @@ func show_colony_destroyed(other: String) -> void:
 	title.add_theme_color_override("font_color", HUB_STRIKE_COLOR)
 	box.add_child(title)
 	var body := Label.new()
-	body.text = "Our Infantry have torn down the %s's hub.\nTheir colony has fallen - one less rival standing between us and Mars." % other
+	body.text = "Our Infantry have stormed the %s's hub - it's our FOB now.\nTheir colony has fallen - one less rival standing between us and Mars." % other
 	body.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	body.add_theme_font_size_override("font_size", 18)
 	box.add_child(body)

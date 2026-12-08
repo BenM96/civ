@@ -32,6 +32,9 @@ const HUB_DAMAGED := "hub_damaged"
 const TURN_STARTED := "turn_started"
 ## One of our Guards was killed. {"unit": Unit}
 const GUARD_LOST := "guard_lost"
+## A siege involving us is going on (checked each turn - see
+## TurnManager.get_sieges()). {}
+const SIEGE_STARTED := "siege_started"
 ## A HUD panel was opened. {"section": Hud.Section}
 const PANEL_OPENED := "panel_opened"
 

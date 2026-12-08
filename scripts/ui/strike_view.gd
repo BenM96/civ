@@ -258,9 +258,8 @@ func _blow_up() -> void:
 	_blasts.erase(blast)
 	_shake = Vector2.ZERO
 	if not destroyed:
-		_popup("%d/%d health" % [int(after), int(_report["max"])], c + Vector2(0, _hex_size * 0.55), Color(1.0, 0.85, 0.4))
-	elif _report["hub"]:
-		_popup("Colony knocked out", c + Vector2(0, _hex_size * 0.55), Color(1.0, 0.85, 0.4))
+		_popup("%d/%d health%s" % [int(after), int(_report["max"]), " - storm it!" if after <= 0 else ""],
+			c + Vector2(0, _hex_size * 0.55), Color(1.0, 0.85, 0.4))
 
 
 ## A bomb landing: a quick flash and puff (no damage shown yet).

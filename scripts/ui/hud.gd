@@ -49,6 +49,9 @@ signal notice_shown(notice: Dictionary)
 signal heal_order_requested(unit: Unit, index: int)
 ## Recruit a Guard at the hub, or one of our FOBs or depots (see Fobs.recruit_guard()).
 signal recruit_guard_requested(h: Vector2i)
+## Sally out from our besieged hub, FOB or depot at `h` (`on`), or call it
+## off (see Sallies).
+signal sally_requested(h: Vector2i, on: bool)
 ## Send a hurt unit from its FOB or depot to the hub to heal, or a battle
 ## group's hurt units there (see Player.send_to_heal_at_hub()).
 signal heal_at_hub_requested(unit: Unit)
@@ -97,8 +100,8 @@ const TOP_CLEARANCE := 64.0
 ## Width of the section panel's scroll bar, added when the panel scrolls.
 const SCROLL_BAR_ROOM := 14.0
 const PANEL_WIDTH := 380.0
-## Biomass below zero, and the starvation popup.
-const STARVING_COLOR := Color(1.0, 0.4, 0.35)
+## Biomass below zero, and bad news in banners.
+const SHORT_COLOR := Color(1.0, 0.4, 0.35)
 
 var _log_label: Label
 var _log_lines: PackedStringArray = []
@@ -293,11 +296,6 @@ func set_next_turn_hint(show_next: bool, why: String, skipping := false) -> void
 ## A network game, with our turn ended: see HudTopBar.set_waiting().
 func set_waiting(names: PackedStringArray) -> void:
 	top_bar.set_waiting(names)
-
-
-## Popups and banners: see HudPopups.
-func show_starvation(report: Dictionary) -> void:
-	popups.show_starvation(report)
 
 
 func show_game_over(title: String, message: String, color: Color, won := false) -> void:

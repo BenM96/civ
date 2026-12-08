@@ -5,7 +5,7 @@ extends Unit
 ## start without one; how many it may have is Player.get_builder_limit(),
 ## raised by the Workforce techs. Fights back weakly if caught: 1 damage a
 ## shot against civilians and infantry (see Combat). Waits in the
-## Break Room, and starves last (see Player.starve()).
+## Break Room.
 
 const NAME := "Builder"
 

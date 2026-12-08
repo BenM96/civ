@@ -41,6 +41,8 @@ extends RefCounted
 ##   {"order": "repair_hub"}   1 health back for Player.HUB_REPAIR_COST, once a turn
 ##   {"order": "recruit_guard", "at": [x, y]}   a Guard at the hub, an FOB or a
 ##       Supply Depot (see Fobs.recruit_guard())
+##   {"order": "sally_out", "at": [x, y], "on": bool}   everyone in our besieged
+##       hub, FOB or depot comes out to fight next turn - or not (see Sallies)
 ##   {"order": "heal_at_hub", "unit": id}   a hurt unit inside an FOB or depot goes
 ##       to the hub to be healed or repaired, then back; for a battle group's
 ##       star, its hurt units inside (see Player.send_to_heal_at_hub())
@@ -163,6 +165,12 @@ static func repair_hub() -> Dictionary:
 ## Recruits a Guard at `at`: the hub, or one of our FOBs or depots.
 static func recruit_guard(at: Vector2i) -> Dictionary:
 	return {"order": "recruit_guard", "at": [at.x, at.y]}
+
+
+## Everyone inside our besieged hub, FOB or depot at `at` sallies out at the
+## start of next turn (`on`), or that's called off.
+static func sally_out(at: Vector2i, on: bool) -> Dictionary:
+	return {"order": "sally_out", "at": [at.x, at.y], "on": on}
 
 
 ## Takes hurt `unit` out of its Med Bay or Garage before it's healed.
@@ -315,6 +323,8 @@ func _carry_out(faction: int, order: Dictionary) -> String:
 			return player.repair_hub()
 		"recruit_guard":
 			return player.fobs.recruit_guard(_to_hex(order.get("at")))
+		"sally_out":
+			return player.fobs.set_sally(_to_hex(order.get("at")), bool(order.get("on")))
 		"skip_healing":
 			var unit := _own_unit(player, order)
 			if unit == null:
@@ -379,7 +389,7 @@ static func get_invalid_reason(player: Player, unit: Unit, m: Mission) -> String
 	if unit.room_id != MissionBriefingRoom.ID and not guarding and not in_hangar:
 		return "%s must be in Mission Briefing to get orders" % unit.display_name
 	if player.fobs.is_locked_in(unit) and not m is QrfMission:
-		return "enemy Infantry are about to storm its base - nobody can leave"
+		return "its base is under siege - nobody can leave (Sally out to fight)"
 	if not unit.can_take(m.get_kind()):
 		return "%s can't %s" % [unit.display_name, m.get_kind().get_slice(":", 0)]
 	if post != null:

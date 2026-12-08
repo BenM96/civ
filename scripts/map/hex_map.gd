@@ -237,14 +237,16 @@ func is_enemy_territory(h: Vector2i, faction: int) -> bool:
 	if tile != null and tile.structure != Structure.Type.NONE and tile.structure_owner != Faction.NONE 			and not are_allied(tile.structure_owner, faction):
 		return true
 	for f in players:
-		if not are_allied(f, faction) and Hex.distance(players[f].hex, h) <= 1:
+		if not are_allied(f, faction) and not players[f].collapsed and Hex.distance(players[f].hex, h) <= 1:
 			return true
 	return false
 
 
+## The colony whose hub is on `h`, or null - not one whose hub was stormed
+## (Player.hub_taken: it's an FOB now).
 func get_player_at(h: Vector2i) -> Player:
 	for faction in players:
-		if players[faction].hex == h:
+		if players[faction].hex == h and not players[faction].hub_taken:
 			return players[faction]
 	return null
 
@@ -350,7 +352,7 @@ func find_path(from: Vector2i, to: Vector2i, faction := Faction.NONE) -> Array[V
 			if _blocking_structures[h] != faction:
 				closed[h] = true
 		for other: int in players:
-			if other != faction:
+			if other != faction and not players[other].hub_taken:
 				closed[players[other].hex] = true
 		for h: Vector2i in closed:
 			if h == from or not _point_ids.has(h):

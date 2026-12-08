@@ -75,12 +75,13 @@ func _make_ready_row(unit: Unit) -> HBoxContainer:
 	var name_label := Label.new()
 	name_label.text = unit.display_name
 	name_label.custom_minimum_size.x = 84
+	row.add_child(name_label)
 	if not unit.is_in_hub():
 		# Waiting inside the FOB it's based at: its orders set out from there.
-		name_label.text += " (FOB)"
-		name_label.tooltip_text = "Waiting at the FOB at (%d, %d), where it's based - its orders set out from there." % [unit.hex.x, unit.hex.y]
-		name_label.mouse_filter = Control.MOUSE_FILTER_STOP
-	row.add_child(name_label)
+		var at := unit.hex
+		var fob := UiStyle.make_button("FOB", func() -> void: hud.location_requested.emit(at))
+		fob.tooltip_text = "Waiting at the FOB at (%d, %d), where it's based - its orders set out from there. Click to show it on the map." % [at.x, at.y]
+		row.add_child(fob)
 	var u := unit
 	var picker := _make_mission_picker(unit)
 	row.add_child(picker)

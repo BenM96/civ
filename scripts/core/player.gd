@@ -88,9 +88,14 @@ var hex: Vector2i
 
 var map: HexMap
 
-## Eliminated (lost every unit with none in training): no units, no turns,
-## left standing as a ruin.
+## Eliminated (lost every unit with none in training, or its hub was
+## stormed - see hub_taken): no turns, its hub left standing as a ruin (or
+## gone), only the Guards in its FOBs and depots left (see collapse()).
 var collapsed := false
+## Its hub was stormed by besiegers (see Assaults): it's knocked out, and the
+## hub is now their FOB - no longer a hub on the map (see
+## HexMap.get_player_at()).
+var hub_taken := false
 
 ## The hub as a base with health (see Hub). The constants and fields below
 ## pass on to it.
@@ -724,7 +729,7 @@ func get_room_move_refusal(unit: Unit, room_id: String) -> String:
 ## turns it goes back to Mission Briefing by itself; 0 keeps it there until
 ## it's moved.
 func move_unit_to_room(unit: Unit, room_id: String, wait_turns := 0) -> String:
-	if unit.skips_healing and (room_id == MedBayRoom.ID or (get_room(room_id) and get_room(room_id).heals_unit(unit))):
+	if unit.skips_healing and (room_id == MedBayRoom.ID or room_id == Fobs.WORKSHOP or (get_room(room_id) and get_room(room_id).heals_unit(unit))):
 		unit.skips_healing = false  # Dragged back in: heals again.
 	if unit.is_inside_fob():
 		return fobs.move_unit_to_room(unit, room_id)
@@ -910,7 +915,7 @@ func get_skip_healing_refusal(unit: Unit) -> String:
 	if unit.state != Unit.State.IN_HUB or unit.mission != null:
 		return "%s isn't waiting to be healed" % unit.display_name
 	if unit.is_inside_fob():
-		return "" if unit.room_id == MedBayRoom.ID else "%s isn't in the Med Bay" % unit.display_name
+		return "" if unit.room_id == Fobs.treatment_room(unit) else "%s isn't in the %s" % [unit.display_name, Fobs.get_room_name(Fobs.treatment_room(unit))]
 	var room := get_room(unit.room_id)
 	if room == null or not unit in room.get_healing_queue(self):
 		return "%s isn't being healed" % unit.display_name
@@ -1278,24 +1283,19 @@ func repeat_orders() -> void:
 	duties.repeat_orders()
 
 
-## See PlayerEconomy.starve().
-func starve(rng: RandomNumberGenerator) -> Dictionary:
-	return economy.starve(rng)
-
-
 ## Out of the game (see TurnManager): the hub knocked out (no health left),
 ## or no units left and none in training.
 func is_wiped_out() -> bool:
-	return hub_health <= 0 or (units.is_empty() and training_queue.is_empty())
+	return hub_taken or (units.is_empty() and training_queue.is_empty())
 
 
 # --- Hub health --------------------------------------------------------------
 
 ## See Hub.damage().
-func damage_hub(attacker: Player) -> void:
-	if attacker and attacker != self and hub_health > 0:
+func damage_hub(attacker: Player, floor_health := 0) -> void:
+	if attacker and attacker != self and hub_health > floor_health:
 		attacker.structure_damage += 1
-	hub.damage(attacker)
+	hub.damage(attacker, floor_health)
 
 
 ## See Hub.get_repair_refusal().
@@ -1348,6 +1348,7 @@ func to_dict() -> Dictionary:
 		"healing_order": healing,
 		"hex": SaveGame.hex_to_data(hex),
 		"collapsed": collapsed,
+		"hub_taken": hub_taken,
 		"military_trained": military_trained,
 		"buildings_built": buildings_built,
 		"fobs_built": fobs_built,
@@ -1425,6 +1426,7 @@ func load_dict(data: Dictionary) -> void:
 	structure_damage = int(data["structure_damage"])
 	ai_version = str(data["ai_version"])
 	regroup_active = bool(data["regroup_active"])
+	hub_taken = bool(data["hub_taken"])
 	fobs.load_dict(data)
 	hub.load_dict(data)
 	buildings_changed.emit()
@@ -1432,12 +1434,26 @@ func load_dict(data: Dictionary) -> void:
 		collapse()
 
 
-## Eliminated (wiped out): every unit dies and the hub stops working. The
-## TurnManager stops running its turns separately.
+## Eliminated (wiped out, or its hub stormed): the hub stops working and
+## every unit goes - except the Guards inside its FOBs and depots, which stay
+## on Guard there, so those still have to be besieged (see SiegeMission).
+## Its belts, extractors and other structures are left to nobody (no longer
+## anyone's territory). The TurnManager stops running its turns separately.
 func collapse() -> void:
 	collapsed = true
+	var bases := fobs.get_bases()
 	for unit in units.duplicate():
+		if unit is GuardUnit and unit.base != null and unit.base in bases and unit.is_inside_fob():
+			if unit.mission and not unit.mission is GuardMission:
+				cancel_mission(unit)
+			fobs.put_on_guard(unit)
+			continue
 		remove_unit(unit)
+	for h: Vector2i in map.tiles:
+		var tile: HexTile = map.tiles[h]
+		if tile.structure != Structure.Type.NONE and tile.structure_owner == id and not Fobs.is_base_type(tile.structure):
+			map.set_structure(h, tile.structure, Faction.NONE, id)
+	visible = not hub_taken  # A stormed hub is somebody's FOB now.
 	training_queue.clear()
 	training_changed.emit()
 	modulate = Color(0.55, 0.5, 0.5, 0.7)  # Faded out, as a ruin.

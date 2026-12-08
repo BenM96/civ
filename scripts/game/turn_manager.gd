@@ -29,9 +29,8 @@ extends Node
 ##                    (the Med Bay and Garage heal, the Hangar refits), and
 ##                    units back in Mission Briefing with a repeating order
 ##                    are given it again.
-##   9. Starvation  - a colony whose biomass production is below zero (it
-##                    makes less than its units eat) loses one unit: the
-##                    most injured first, Builders and the Miner last (see Player.starve()).
+##   9. (No step: no starvation - biomass below zero only stops
+##                    training, see PlayerTraining.)
 ##  10. Victory     - the first colony with a command point on every
 ##                    control point on the map, each linked to its hub by
 ##                    belts, wins (once per game; play can carry on
@@ -58,9 +57,6 @@ signal event_logged(message: String)
 ## Battles were fought this turn: one report each (see Combat), for the game
 ## to replay. Emitted after the turn has fully resolved.
 signal battles_fought(reports: Array[Dictionary])
-## A unit starved this turn (see Player.starve() for `report`). Emitted
-## after the turn has fully resolved, after battles_fought.
-signal unit_starved(player: Player, report: Dictionary)
 ## Colonies with no units left and none in training. The game decides what
 ## happens (see remove_colony() and stop()).
 signal colonies_eliminated(eliminated: Array[Player])
@@ -171,11 +167,14 @@ func resolve() -> void:
 	for player in players:
 		player.start_units_turn()
 
+	# 2b. Sallies: besieged garrisons ordered out fight the besiegers first.
+	var sallies := Sallies.resolve(map, turn)
+
 	# 3. Movement (and the combat it leads to)
 	# Each battle's message (report["message"]) is logged by the game, after
 	# its replay (see battles_fought).
 	var battles := Movement.run(map, turn)
-
+	battles = sallies + battles
 	# 4. Air return - lay out the aircraft over their targets first, for
 	# their flight there.
 	UnitStackLayout.arrange(map)
@@ -202,15 +201,6 @@ func resolve() -> void:
 	for player in players:
 		player.run_hub()
 
-	# 9. Starvation
-	var starvations: Array = []  # [player, report] pairs.
-	for player in players:
-		var rng := RandomNumberGenerator.new()
-		rng.seed = hash([map.last_seed, turn, player.id, "starve"])  # Repeatable.
-		var report := player.starve(rng)
-		if not report.is_empty():
-			starvations.append([player, report])
-
 	# 10. Victory
 	var winners := _winners()
 	var eliminated: Array[Player] = []
@@ -227,8 +217,6 @@ func resolve() -> void:
 	turn_started.emit(turn)
 	if not battles.is_empty():
 		battles_fought.emit(battles)
-	for entry: Array in starvations:
-		unit_starved.emit(entry[0], entry[1])
 	if not winners.is_empty():
 		win_goal_reached_already = true  # Game state: set on every computer, game over here or not.
 	if not eliminated.is_empty():
@@ -339,9 +327,39 @@ func _process(delta: float) -> void:
 
 
 ## Whether our units and the enemy's are in each other's territory (see
-## get_contacts()). Turns aren't skipped then, so the player can react.
+## get_contacts()), or a siege involving us is on (see get_sieges()).
+## Turns aren't skipped then, so the player can react.
 func _in_contact() -> bool:
-	return not get_contacts().is_empty()
+	return not get_contacts().is_empty() or not get_sieges().is_empty()
+
+
+## Every siege going on (see SiegeMission) that involves the local player:
+## ours on an enemy's hub, FOB or depot, or theirs on ours. Each is
+## {"at": hex, "owner": faction under siege, "by": besieging faction,
+## "count": besiegers in place, "health": the target's health left}, in a
+## fixed order.
+func get_sieges() -> Array[Dictionary]:
+	var by_key := {}
+	for colony in players:
+		for u in colony.units:
+			if not u.mission is SiegeMission or not (u.mission as SiegeMission).is_besieging():
+				continue
+			var at: Vector2i = (u.mission as SiegeMission).target
+			var hub := map.get_player_at(at)
+			var owner := hub.id if hub else map.get_tile(at).structure_owner
+			if colony != local_player and owner != local_player.id:
+				continue
+			var key := "%d %s" % [colony.id, at]
+			if not by_key.has(key):
+				by_key[key] = {"at": at, "owner": owner, "by": colony.id, "count": 0,
+					"health": SiegeMission.get_target_health(map, at)}
+			by_key[key]["count"] += 1
+	var keys := by_key.keys()
+	keys.sort()
+	var result: Array[Dictionary] = []
+	for key in keys:
+		result.append(by_key[key])
+	return result
 
 
 ## Every unit in enemy territory (a tile with a structure the colony owns,
@@ -358,7 +376,7 @@ func get_contacts() -> Array[Dictionary]:
 			var tile := map.get_tile(u.hex)
 			var owner := tile.structure_owner if tile and tile.structure != Structure.Type.NONE else Faction.NONE
 			var hub := map.get_player_at(u.hex)
-			if hub:
+			if hub and not hub.collapsed:
 				owner = hub.id
 			if owner == Faction.NONE or map.are_allied(owner, colony.id):
 				continue

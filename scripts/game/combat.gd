@@ -205,16 +205,19 @@ static func describe_units(list: Array[Unit]) -> Dictionary:
 
 
 ## An assault (see the top of this file): `attackers` storm the structure
-## at `target` (described by `what`, e.g. "Pink colony's FOB"), whose
+## at `target` (a hub, FOB or depot, described by `what`, e.g. "Pink
+## colony's FOB"), whose
 ## `defenders` are inside it (unbreakable). Fights rounds until one side is
 ## out of the fight, removes the dead and sends the broken off, and returns
 ## the report: a battle report plus "kind": "assault", "structure":
-## Structure.Type, "owner": defending faction, "attacker": attacking
-## faction, "unbreakable": [defender ids], "won": true if the attackers
+## Structure.Type (NONE for a hub), "hub": true for a hub, "owner":
+## defending faction, "attacker": attacking faction, "unbreakable": [defender ids], "won": true if the attackers
 ## took it (every defender dead, an attacker still fighting).
 static func resolve_assault(map: HexMap, target: Vector2i, attackers: Array[Unit], defenders: Array[Unit],
 		what: String, turn: int) -> Dictionary:
 	var tile := map.get_tile(target)
+	var hub := map.get_player_at(target)
+	var owner_faction := hub.id if hub else tile.structure_owner
 	var attacker_faction := attackers[0].player.id
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash([map.last_seed, turn, "assault", target])
@@ -223,7 +226,7 @@ static func resolve_assault(map: HexMap, target: Vector2i, attackers: Array[Unit
 	defenders.sort_custom(by_id)
 	var sides := {attacker_faction: attackers.duplicate()}
 	if not defenders.is_empty():
-		sides[tile.structure_owner] = defenders.duplicate()
+		sides[owner_faction] = defenders.duplicate()
 	var core: Array[Vector2i] = [target]
 	var hexes: Array[Vector2i] = [target]
 	for u in attackers:
@@ -231,7 +234,7 @@ static func resolve_assault(map: HexMap, target: Vector2i, attackers: Array[Unit
 			hexes.append(u.hex)
 	var report := {"kind": "assault", "core": core, "hexes": hexes,
 		"units": _describe_units(sides), "events": [], "structure": tile.structure,
-		"owner": tile.structure_owner, "attacker": attacker_faction,
+		"owner": owner_faction, "attacker": attacker_faction, "hub": hub != null,
 		"unbreakable": defenders.map(func(u: Unit) -> int: return u.id)}
 	report["initiative"] = _describe_initiative(sides)
 	report["opening"] = opening_turns(report["initiative"])
@@ -264,6 +267,55 @@ static func resolve_assault(map: HexMap, target: Vector2i, attackers: Array[Unit
 		u.player.remove_unit(u)
 	for u in fled:
 		u.break_off()
+	return report
+
+
+## A sally (see Sallies): `sallying` (`owner`'s units from inside its
+## besieged hub or base at `h`) come out and fight everyone out on the
+## tiles around it - one round, as a normal battle (anyone can break). The
+## dead are removed; survivors of the garrison (broken or not) are back
+## inside, and anyone else who broke runs home - a besieger that does drops
+## its siege. Returns the report: a battle report plus "kind": "sally",
+## "owner", "hub": true for a hub, "structure", and "sallying": [their ids].
+static func resolve_sally(map: HexMap, h: Vector2i, owner: Player, sallying: Array[Unit], turn: int) -> Dictionary:
+	var hexes: Array[Vector2i] = [h]
+	for n in Hex.neighbors(h):
+		if map.has_tile(n):
+			hexes.append(n)
+	var core: Array[Vector2i] = [h]
+	var sides := _sides_on(map, hexes, core)
+	sides.erase(owner.id)  # Ours out there join the garrison's side.
+	var ours: Array = sallying.duplicate()
+	for u in map.get_units_in_world():
+		if u.player == owner and u.fights and u.hex in hexes and not u.is_inside_fob() and not u in ours \
+				and (u.hex == h or map.get_player_at(u.hex) == null):
+			ours.append(u)
+	ours.sort_custom(func(a: Unit, b: Unit) -> bool: return a.id < b.id)
+	sides[owner.id] = ours
+	var tile := map.get_tile(h)
+	var report := {"kind": "sally", "core": core, "hexes": hexes, "units": _describe_units(sides), "events": [],
+		"owner": owner.id, "hub": map.get_player_at(h) == owner, "structure": tile.structure,
+		"sallying": sallying.map(func(u: Unit) -> int: return u.id)}
+	report["initiative"] = _describe_initiative(sides)
+	report["opening"] = opening_turns(report["initiative"])
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash([map.last_seed, turn, "sally", h])
+	var fled: Array[Unit] = []
+	if sides.size() > 1:
+		fled = _fight(sides, rng, report["events"])
+	var dead: Array[Unit] = []
+	for side in sides:
+		for u: Unit in sides[side]:
+			if u.health <= 0:
+				dead.append(u)
+	var what := Player.HUB_NAME if report["hub"] else Structure.get_display_name(tile.structure)
+	report["message"] = "Sally out from %s's %s at (%d, %d): %s" % [Faction.get_colony_name(owner.id), what, h.x, h.y,
+		_describe_outcome(report["events"], dead, fled) if not report["events"].is_empty() else "nobody to fight"]
+	for u in dead:
+		u.player.remove_unit(u)
+	for u in fled:
+		if not u in sallying:
+			u.break_off()
 	return report
 
 

@@ -5,7 +5,7 @@ extends Tutorial
 
 func _init() -> void:
 	super("hub_damaged", "Your Hub Is Under Attack", Tutorials.HUB_DAMAGED,
-		"Enemy Infantry next to your hub can demolish it, 1 of its 10 health at a time. At 0 your " +
-		"colony collapses and you lose.\n\n" +
-		"Drive them off with units on QRF, and repair the hub in the Central Hub panel (H): 10 " +
-		"Titanium and 10 Sediment per health, once a turn.")
+		"Enemy besiegers (or Bombers) are knocking your hub's health down, 1 of its 10 at a time. " +
+		"At 0 the besiegers storm it: if they beat everyone inside, it becomes their FOB and your colony is lost.\n\n" +
+		"Sally out from the Central Hub panel (H) to break the siege, or drive them off with units from outside, " +
+		"and repair the hub there: 10 Titanium and 10 Sediment per health, once a turn.")

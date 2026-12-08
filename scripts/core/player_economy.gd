@@ -2,7 +2,7 @@ class_name PlayerEconomy
 extends RefCounted
 ## A colony's economy (Player.economy): its stockpile, paying for things,
 ## what it makes and eats each turn (extractors, buildings, Research,
-## Biomass upkeep), and starvation.
+## Biomass upkeep).
 
 var player: Player
 ## Stockpiled resources: ResourceDeposit.Type -> int.
@@ -94,7 +94,9 @@ func change_resources(cost: Dictionary, direction: int) -> void:
 
 
 ## Biomass made per turn (Greenhouses and Biomass extractors) less what every
-## unit eats. Below zero, a unit starves each turn (see starve()).
+## unit eats. It can go below zero (a lost extractor, say): nobody starves,
+## but no more units can be trained until it's back to 0 or above (see
+## PlayerTraining).
 func get_biomass_production() -> float:
 	return get_net_income()[ResourceDeposit.Type.BIOMASS]
 
@@ -173,45 +175,3 @@ func process_extractors() -> void:
 			add_resource(deposit.type, whole)
 
 
-## "Starvation" step: if biomass production is below zero, one unit starves
-## to death - the most injured military unit first (ties at random, so healthy
-## ones go at random), and the Miner and Builders only once nobody else is left. Returns
-## what happened (for the event log and the starvation popup):
-## {"unit": its name, "production": before it died, "after": production now,
-## "eaten": what the units ate, "units": how many there were}, or {} if
-## nobody starved.
-func starve(rng: RandomNumberGenerator) -> Dictionary:
-	var production := get_biomass_production()
-	if production >= 0 or player.units.is_empty():  # (Units in training count, but never starve.)
-		return {}
-	var others: Array[Unit] = []
-	var civilians: Array[Unit] = []
-	for u in player.units:
-		if u is BattleGroupUnit or u is GuardUnit:
-			continue  # Eats nothing.
-		if UnitTypeInfo.of(u.unit_type).starves_last:
-			civilians.append(u)
-		else:
-			others.append(u)
-	var victim := _most_injured(others if not others.is_empty() else civilians, rng)
-	var report := {"unit": victim.display_name, "production": production,
-		"eaten": get_upkeep(), "units": player.units.size()}
-	player.remove_unit(victim)
-	report["after"] = get_biomass_production()
-	player.unit_event.emit("%s has starved to death - biomass production is %s a turn" % [
-		victim.display_name, ResourceDeposit.format_change(production)])
-	return report
-
-
-## The unit with the lowest share of its HP left; a random one of those tied.
-static func _most_injured(candidates: Array[Unit], rng: RandomNumberGenerator) -> Unit:
-	var lowest := INF
-	var tied: Array[Unit] = []
-	for u in candidates:
-		var share := float(u.health) / u.max_health
-		if share < lowest - 0.0001:
-			lowest = share
-			tied.clear()
-		if share < lowest + 0.0001:
-			tied.append(u)
-	return tied[rng.randi_range(0, tied.size() - 1)]

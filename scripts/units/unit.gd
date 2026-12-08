@@ -364,23 +364,14 @@ func home_hex() -> Vector2i:
 ##
 ## A broken unit (see is_broken()) runs home to its own base, FOB or depot
 ## included, rather than to the hub - unless it was sent to the hub to heal.
-## So does a hurt unit in a battle group based at an FOB (stays_at_base_hurt()).
 func return_hex() -> Vector2i:
 	if heading_to_heal:
 		return player.hex
-	if base == null or not is_injured() or player.get_healing_room_for(self) == null or stays_at_base_hurt():
+	if base == null or not is_injured() or player.get_healing_room_for(self) == null:
 		return home_hex()
 	if is_broken() or player.fobs.heals(self):
 		return base
 	return player.hex
-
-
-## A hurt unit in a battle group based at an FOB stays there, like the
-## units on Guard: healed in its Med Bay while a Medic is there, otherwise
-## waiting (send it with Heal at hub - see HealAtHubMission). It never goes
-## off to the hub to heal by itself.
-func stays_at_base_hurt() -> bool:
-	return base != null and battle_group_id != 0
 
 
 ## At home (not out on the map, nor walking back): in its hub, or inside the
@@ -697,11 +688,11 @@ func start_turn() -> void:
 		set_destination(return_hex())  # Home may have changed (healed, base lost); if cut off, try again next turn.
 
 
-## Ordered out from inside its FOB or depot while enemies wait outside to
-## storm it: it stays in (see Fobs.is_locked_in()). QRF units stay too (see
-## QrfMission.react()).
+## Ordered out from its hub, FOB or depot while it's besieged: it stays in
+## (see Fobs.is_locked_in()). QRF units stay too (see QrfMission.react()).
 func _held_in_by_siege() -> bool:
-	return base != null and hex == base and not (mission is QrfMission or mission is GuardMission) and player.fobs.is_besieged(base)
+	return not flies and hex == home_hex() and not (mission is QrfMission or mission is GuardMission) \
+		and player.fobs.is_besieged(home_hex())
 
 
 ## "Work" step, after movement and combat: a unit that spent the whole turn

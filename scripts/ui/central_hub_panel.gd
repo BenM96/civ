@@ -82,6 +82,7 @@ func get_count_text(count: int) -> String:
 func fill() -> void:
 	add(_make_health_row())
 	add(make_recruit_row(player.hex))
+	add_siege_rows(player.hex)
 	add_note("Drag units between rooms. Hover over a room to see what it's for.")
 	_room_boxes.clear()
 	var grid := GridContainer.new()
@@ -93,6 +94,30 @@ func fill() -> void:
 		_room_boxes[room.id] = box
 		grid.add_child(box)
 	add(grid)
+
+
+## While our hub (or FOB or depot) at `h` is besieged: a warning, and the
+## Sally out button (see Sallies) - or, once ordered, a note and Call off.
+func add_siege_rows(h: Vector2i) -> void:
+	if not player.fobs.is_besieged(h):
+		return
+	var count := player.fobs.get_besiegers(h).size()
+	var note := UiStyle.note("Under siege by %d enemy Infantry! Nobody inside can leave, not even QRF. At 0 health they storm it - units can still come in to help." % count)
+	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	note.add_theme_color_override("font_color", Color(1.0, 0.45, 0.4))
+	add(note)
+	var ordered := player.fobs.is_sallying(h)
+	var refusal := "" if ordered else player.fobs.get_sally_refusal(h)
+	var button := UiStyle.make_button("Call off sally" if ordered else "Sally out",
+		func() -> void: hud.sally_requested.emit(h, not ordered))
+	button.disabled = refusal != ""
+	button.tooltip_text = ("Can't: %s.\n\n" % refusal if refusal != "" else "") + \
+		"At the start of next turn everyone inside comes out and fights everyone on the tiles around it, as a normal battle (anyone can break). Survivors go back inside; besiegers that break drop the siege."
+	var row := HBoxContainer.new()
+	row.add_child(button)
+	if ordered:
+		row.add_child(UiStyle.note("Sallying out at the start of next turn"))
+	add(row)
 
 
 ## How many Guards are based at `h` (the hub, or one of our FOBs or depots)

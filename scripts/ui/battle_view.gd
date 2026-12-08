@@ -18,6 +18,10 @@ extends Control
 ## along the far wall, each with a shield for Unbreakable; the attackers burst
 ## in through the door, then the fight plays out as usual, and it ends with
 ## the structure Captured (a flag in the attacker's colour) or Held.
+##
+## A sally (report "kind": "sally" - see Sallies) plays as a normal battle
+## round the besieged hub or base, drawn on its tile: the garrison starts
+## inside it and bursts out one at a time, each as it's first in the fight.
 
 ## Emitted when the replay ends. `skip_rest` is true if the player asked to
 ## skip every remaining battle this turn.
@@ -102,6 +106,9 @@ var _exterior := false
 ## unit id -> the tween running it in (see _run_in()). Ids of those still
 ## outside aren't here.
 var _running_in := {}
+## A sally (see the top of this file): the garrison coming out of the base
+## one at a time, as for _running_in.
+var _sally := false
 
 
 func setup(report: Dictionary, map: HexMap) -> void:
@@ -114,6 +121,7 @@ func setup(report: Dictionary, map: HexMap) -> void:
 			"air": int(u["unit_type"]) == Unit.UnitType.AIR, "ground": Vector2.ZERO,
 			"heading": 0.0, "burning": false}
 	_assault = report.get("kind", "battle") == "assault"
+	_sally = report.get("kind", "battle") == "sally"
 	var shots: int = report["events"].size()
 	_speed = clampf(float(MAX_SHOTS_AT_FULL_TIME) / maxf(shots, 1.0), 0.35, 1.0)
 
@@ -126,6 +134,8 @@ func _ready() -> void:
 	title.text = "Battle at %s" % _hexes_text()
 	if _assault:
 		title.text = "Assault on %s at %s" % [_structure_name(), _hexes_text()]
+	elif _sally:
+		title.text = "Sally out from %s at %s" % [_structure_name(), _hexes_text()]
 	title.add_theme_font_size_override("font_size", 28)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.set_anchors_preset(Control.PRESET_TOP_WIDE)
@@ -184,13 +194,23 @@ func play() -> void:
 	await _wait(0.2 if _assault else 0.5)
 	# In an assault the attackers come in one at a time: each as it first
 	# fires or is shot at (still running in while it does).
-	var entries := _entry_order() if _assault else {}
+	if _sally:
+		_hide_garrison()
+	var entries := _entry_order(int(_report["attacker"])) if _assault \
+		else _entry_order(int(_report["owner"]), _report["sallying"]) if _sally else {}
 	for k in _report["events"].size():
 		if _skip:
 			break
 		for id in entries.get(k, []):
-			_run_in(id)
+			if _sally:
+				_burst_out(id)
+			else:
+				_run_in(id)
 		await _shoot(_report["events"][k])
+	if _sally:  # Anyone who never fired or was shot at comes out last.
+		for id in entries.get(-1, []):
+			_burst_out(id)
+		await _wait(RUN_IN_TIME if not _skip else 0.0)
 	if _assault:
 		# Anyone who never fired or was shot at comes in last.
 		for id in entries.get(-1, []):
@@ -286,10 +306,10 @@ func _storm_in() -> void:
 		_sound("battle_start")
 
 
-## When each attacker comes in through the door, by the shot it first takes
-## part in: shot index -> [unit ids], and -1 -> those never in a shot.
-func _entry_order() -> Dictionary:
-	var attacker := int(_report["attacker"])
+## When each of `side`'s units (only those in `only`, if given) comes in
+## through the door (or out of the base, in a sally), by the shot it first
+## takes part in: shot index -> [unit ids], and -1 -> those never in a shot.
+func _entry_order(attacker: int, only: Array = []) -> Dictionary:
 	var first := {}
 	var events: Array = _report["events"]
 	for k in events.size():
@@ -298,6 +318,8 @@ func _entry_order() -> Dictionary:
 				first[id] = k
 	var order := {}
 	for id in _side_ids(attacker):
+		if not only.is_empty() and not id in only:
+			continue
 		var k: int = first.get(id, -1)
 		if not order.has(k):
 			order[k] = []
@@ -318,6 +340,35 @@ func _run_in(id: int) -> void:
 	tween.tween_method(func(t: float) -> void:
 		var e := 1.0 - (1.0 - t) * (1.0 - t)
 		v["offset"] = start.lerp(via, minf(e * 3.0, 1.0)).lerp(Vector2.ZERO, clampf((e - 0.33) / 0.67, 0.0, 1.0))
+		queue_redraw(), 0.0, 1.0, RUN_IN_TIME * _speed)
+	_running_in[id] = tween
+
+
+## A sally starts: the garrison is inside the base, out of sight, at the
+## middle of its tile (see _burst_out()).
+func _hide_garrison() -> void:
+	var c := _hex_center(_report["core"][0])
+	for id in _report["sallying"]:
+		var v: Dictionary = _units[id]
+		v["offset"] = c - v["base"]
+		v["alpha"] = 0.0
+	queue_redraw()
+
+
+## Sends one of the garrison bursting out of the base to its place, without
+## waiting for it: the fight goes on while it runs.
+func _burst_out(id: int) -> void:
+	if _running_in.has(id):
+		return
+	var v: Dictionary = _units[id]
+	var start: Vector2 = v["offset"]
+	_sound("flee")
+	var tween := create_tween()
+	tween.tween_method(func(t: float) -> void:
+		var e := 1.0 - (1.0 - t) * (1.0 - t)
+		v["offset"] = start.lerp(Vector2.ZERO, e)
+		if not v["dead"]:
+			v["alpha"] = minf(t * 4.0, 1.0)
 		queue_redraw(), 0.0, 1.0, RUN_IN_TIME * _speed)
 	_running_in[id] = tween
 
@@ -636,7 +687,8 @@ func _side_ids(faction: int) -> Array:
 
 ## e.g. "Pink colony's FOB", for an assault.
 func _structure_name() -> String:
-	return "%s's %s" % [Faction.get_display_name(int(_report["owner"])), Structure.get_display_name(int(_report["structure"]))]
+	var what := Player.HUB_NAME if _report.get("hub", false) else Structure.get_display_name(int(_report["structure"]))
+	return "%s's %s" % [Faction.get_display_name(int(_report["owner"])), what]
 
 
 ## Points each aircraft, to start with, at the middle of the enemy units.
@@ -684,13 +736,8 @@ func _draw() -> void:
 			else:
 				draw_polyline(outline, color.darkened(0.45), 3.0, true)
 
-	if _exterior:  # The structure being stormed, on its tile.
-		var c := _hex_center(_report["core"][0])
-		var colour := Faction.get_color(int(_report["owner"]))
-		if int(_report["structure"]) == Structure.Type.FOB:
-			FobBuildable.draw_shape(self, c, _hex_size, colour, true)
-		else:
-			SupplyDepotBuildable.draw_shape(self, c, _hex_size, colour, true)
+	if _exterior or _sally:  # The structure being stormed (or sallied out of), on its tile.
+		_draw_structure(_hex_center(_report["core"][0]), _hex_size, Faction.get_color(int(_report["owner"])))
 	# Aircraft shadows on the ground.
 	for id in _units:
 		var v: Dictionary = _units[id]
@@ -715,10 +762,21 @@ func _draw() -> void:
 		_draw_banner()
 
 
+## The hub, FOB or depot the battle is about (the report's "hub" and
+## "structure"), centred on `c`, `s` across, in `colour`.
+func _draw_structure(c: Vector2, s: float, colour: Color) -> void:
+	if _report.get("hub", false):
+		HubView.draw_shape(self, c, s, colour)
+	elif int(_report["structure"]) == Structure.Type.FOB:
+		FobBuildable.draw_shape(self, c, s, colour, true)
+	else:
+		SupplyDepotBuildable.draw_shape(self, c, s, colour, true)
+
+
 ## Inside the FOB or depot being stormed: floor, walls, the doorway on the
 ## right, and the owner's emblem on the far wall.
 func _draw_room() -> void:
-	var fob := int(_report["structure"]) == Structure.Type.FOB
+	var fob: bool = int(_report["structure"]) == Structure.Type.FOB or _report.get("hub", false)
 	var floor_colour := Color(0.36, 0.38, 0.42) if fob else Color(0.45, 0.34, 0.22)
 	draw_rect(_room, floor_colour)
 	if fob:  # Deck plates.
@@ -759,10 +817,7 @@ func _draw_room() -> void:
 	var owner := int(_report["attacker"]) if won else int(_report["owner"])
 	var s := _room.size.y * 0.1
 	var emblem := Vector2(_room.get_center().x, _room.position.y + s * 0.7)
-	if fob:
-		FobBuildable.draw_shape(self, emblem, s, Faction.get_color(owner), true)
-	else:
-		SupplyDepotBuildable.draw_shape(self, emblem, s, Faction.get_color(owner), true)
+	_draw_structure(emblem, s, Faction.get_color(owner))
 	if won:
 		var t: float = _banner["t"]
 		var pole := emblem + Vector2(s * 0.8, s * 0.3)

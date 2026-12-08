@@ -5,8 +5,7 @@ extends Unit
 ## starts with it. A new one costs no resources - only its biomass upkeep -
 ## so a colony can never be left with no way to gather anything. Fights back
 ## weakly if caught: 1 damage a shot against civilians and infantry
-## (see Combat). Waits in the Break Room, and starves last (see
-## Player.starve()).
+## (see Combat). Waits in the Break Room.
 
 const NAME := "Miner"
 
