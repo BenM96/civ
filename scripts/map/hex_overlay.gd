@@ -2,7 +2,8 @@ class_name HexOverlay
 extends Node2D
 ## Draws transient highlights on top of the map: hovered tile, mission path
 ## previews, markers for where units in the field are heading, and range
-## outlines while placing an FOB or Supply Depot (see set_ranges()).
+## outlines while placing an FOB or Supply Depot (see set_ranges()), and
+## the price bands of things priced by distance (see set_price_bands()).
 
 var map: HexMap
 
@@ -18,6 +19,13 @@ var _carers: Dictionary = {}
 ## "edges": PackedVector2Array (pairs of points, map-local), "top": Vector2}].
 var _ranges: Array[Dictionary] = []
 var _ranges_center := Vector2i.ZERO
+## Price band outlines (see set_price_bands()), drawn like _ranges.
+var _bands: Array[Dictionary] = []
+## What _bands were made for, so they're only remade when that changes.
+var _bands_key := ""
+## Each tile's price while the bands show: hex -> [price, colour] (see
+## set_price_bands()), drawn small at the bottom of the tile.
+var _prices: Dictionary = {}
 
 
 func set_hover(h: Vector2i, has_hover: bool) -> void:
@@ -87,6 +95,77 @@ func _make_range(center: Vector2i, radius: int, label: String, color: Color) -> 
 		"top": Vector2(Hex.to_pixel(center, size).x, top.y)}
 
 
+## Outlines the price bands of things priced by distance (see
+## FoundationBuildable.SEDIMENT_BY_DISTANCE): for each band [distance,
+## label, colour], every tile within `distance` of the nearest of
+## `sources` (the hub and its linked Supply Depots) - one merged outline,
+## not a ring round each source, labelled above each separate area - and
+## each tile's own price, small at the bottom of it, in its band's colour
+## (beyond the last band, FoundationBuildable.FAR_SEDIMENT in white). `key`
+## names what they're for; they're only remade when it changes. Pass "" and
+## [] to clear.
+func set_price_bands(key: String, sources: Array[Vector2i], bands: Array) -> void:
+	if key == _bands_key:
+		return
+	_bands_key = key
+	_bands.clear()
+	_prices.clear()
+	if not bands.is_empty() and not sources.is_empty():
+		var distance := {}
+		for h: Vector2i in map.tiles:
+			var best := Hex.distance(h, sources[0])
+			for s in sources:
+				best = mini(best, Hex.distance(h, s))
+			distance[h] = best
+		for band: Array in bands:
+			_bands.append_array(_make_regions(distance, band[0], band[1], band[2]))
+		for h: Vector2i in distance:
+			var color := Color.WHITE
+			for band: Array in bands:
+				if distance[h] <= band[0]:
+					color = band[2]
+					break
+			_prices[h] = [FoundationBuildable.sediment_at(distance[h]), color]
+	queue_redraw()
+
+
+## The outlines of the areas of tiles whose `distance` is at most `radius`:
+## for each separate area, the edges between a tile in it and one outside
+## (not the map's edge), labelled above its top.
+func _make_regions(distance: Dictionary, radius: int, label: String, color: Color) -> Array[Dictionary]:
+	var size := map.hex_size
+	var result: Array[Dictionary] = []
+	var seen := {}
+	for start: Vector2i in distance:
+		if seen.has(start) or distance[start] > radius:
+			continue
+		var edges := PackedVector2Array()
+		var top := Vector2(0, INF)
+		seen[start] = true
+		var todo: Array[Vector2i] = [start]
+		while not todo.is_empty():
+			var h: Vector2i = todo.pop_back()
+			var c := Hex.to_pixel(h, size)
+			for n in Hex.neighbors(h):
+				if not distance.has(n):
+					continue  # The map's edge.
+				if distance[n] <= radius:
+					if not seen.has(n):
+						seen[n] = true
+						todo.append(n)
+					continue
+				# The two corners of h nearest the middle of the edge it shares with n.
+				var mid := (c + Hex.to_pixel(n, size)) / 2.0
+				var sorted := Array(Hex.corners(c, size))
+				sorted.sort_custom(func(a: Vector2, b: Vector2) -> bool: return a.distance_to(mid) < b.distance_to(mid))
+				edges.append(sorted[0])
+				edges.append(sorted[1])
+				if sorted[0].y < top.y:
+					top = sorted[0]
+		if not edges.is_empty():
+			result.append({"radius": radius, "label": label, "color": color, "edges": edges, "top": top})
+	return result
+
 func set_markers(markers: Array[Vector2i]) -> void:
 	_markers = markers
 	queue_redraw()
@@ -137,7 +216,7 @@ func _draw() -> void:
 		return
 	var size := map.hex_size
 
-	for r in _ranges:
+	for r in _ranges + _bands:
 		var color: Color = r["color"]
 		var edges: PackedVector2Array = r["edges"]
 		var points := PackedVector2Array()
@@ -147,6 +226,9 @@ func _draw() -> void:
 			draw_multiline(points, Color(0, 0, 0, 0.5), 5.0, true)
 			draw_multiline(points, color, 2.5, true)
 		_draw_label(to_local(map.to_global(r["top"])) + Vector2(0, -6), r["label"], color)
+
+	if not _prices.is_empty():
+		_draw_prices()
 
 	for m in _markers:
 		_draw_hex_outline(m, size * 0.85, Color(1.0, 0.9, 0.3, 0.8), 2.0)
@@ -177,6 +259,19 @@ func _draw_hex_outline(h: Vector2i, radius: float, color: Color, line_width: flo
 	var points := Hex.corners(to_local(map.hex_to_world(h)), radius)
 	points.append(points[0])
 	draw_polyline(points, color, line_width, true)
+
+
+## Each tile's price (see _prices): a small number at the bottom middle.
+func _draw_prices() -> void:
+	var font := ThemeDB.fallback_font
+	var size := map.hex_size
+	var font_size := maxi(8, roundi(size * 0.3))
+	for h: Vector2i in _prices:
+		var text := str(_prices[h][0])
+		var text_size := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size)
+		var bottom := to_local(map.hex_to_world(h)) + Vector2(-text_size.x / 2.0, size * 0.78)
+		draw_string_outline(font, bottom, text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, 3, Color(0, 0, 0, 0.85))
+		draw_string(font, bottom, text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, _prices[h][1])
 
 
 func _draw_label(pos: Vector2, text: String, color := Color.WHITE) -> void:

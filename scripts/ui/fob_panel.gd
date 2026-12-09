@@ -5,16 +5,17 @@ extends CentralHubPanel
 ## greyed out unless it's besieged), and its rooms (see Fobs.get_rooms())
 ## holding the units inside, as cards like the Central Hub's - an FOB's
 ## QRF, Mission Briefing, Guard Room, Billet and Workshop; a depot's Guard
-## Room, Billet and Workshop. Both have an Airlock, where units given a
+## Room and Billet. Both have an Airlock, where units given a
 ## mission wait to set out at the end of the turn (drag one out to call it
 ## off). Guards (Guard Room, QRF) can't be moved and have no buttons; the
 ## Medics and Mechanics at work show in the Billet and Workshop, with a
-## Recall button. A depot's units have a Rebase button, and every hurt unit
-## a Heal at hub button - a battle
+## Recall button. Units here on Garrison from elsewhere have a Recall button
+## (home), and every hurt unit a Heal at hub button - a battle
 ## group's block too, for its hurt units here (to the hub and back - see
 ## HealAtHubMission, Player.send_to_heal_at_hub()). Drag a unit between
 ## rooms to take it off QRF or send it to be healed (a "move_room" order, via hud.room_move_requested). Units based here but
-## out on a mission or away healing at the hub are listed underneath.
+## out on a mission or away healing at the hub are listed underneath, and
+## units on their way here on Garrison.
 ##
 ## The Billet (and Workshop) heal like a hub room while a Medic (Mechanic)
 ## is there: a green box at the top holds the units being healed now (one
@@ -51,9 +52,9 @@ func fill() -> void:
 	add(make_guard_row(fob))
 	add_siege_rows(fob)
 	if depot:
-		_add_wrapped_note("Ground units can be based here (give them Rebase): they wait in the Billet (armour in the Workshop) and defend it if it's stormed. Their only orders are Rebase, and Recall (off to the nearest FOB or the hub for orders).")
+		_add_wrapped_note("Nobody is based at a Supply Depot but its Guards. Send ground units here on Garrison (Mission Briefing): they wait in the Billet for %d turns, defending it if it's stormed, then go home. Recall one to send it home sooner." % GuardMission.TURNS)
 	else:
-		_add_wrapped_note("Ground units can be based here (give them Rebase). Drag units between rooms.")
+		_add_wrapped_note("Ground units can be based here (give them Rebase), or come for %d turns on Garrison. Drag units between rooms." % GuardMission.TURNS)
 
 	_room_boxes.clear()
 	var grid := GridContainer.new()
@@ -80,8 +81,21 @@ func fill() -> void:
 			var card := _make_fob_card(u, status)
 			card.modulate = Color(1, 1, 1, 0.6)
 			add(card)
-	if player.fobs.get_units(fob).is_empty():
-		_add_wrapped_note("No units based here. Give a ground unit Rebase (Mission Briefing) and pick this %s." % ("depot" if depot else "FOB"))
+	# On their way here on Garrison.
+	var coming: Array[Unit] = []
+	for u in player.fobs.get_present(fob):
+		if u.base != fob and not u.is_inside_fob():
+			coming.append(u)
+	if not coming.is_empty():
+		add(UiStyle.heading("Coming to garrison it (%d)" % coming.size()))
+		for u in coming:
+			var card := _make_fob_card(u, _fob_status(u))
+			card.modulate = Color(1, 1, 1, 0.6)
+			add(card)
+	if depot and player.fobs.get_present(fob).all(func(u: Unit) -> bool: return u is GuardUnit):
+		_add_wrapped_note("Nobody on Garrison here. Give ground units Garrison (Mission Briefing) and pick this depot.")
+	elif not depot and player.fobs.get_units(fob).is_empty():
+		_add_wrapped_note("No units based here. Give a ground unit Rebase (Mission Briefing) and pick this FOB.")
 
 
 ## One of the FOB's rooms (see Fobs.ROOMS), as a box the unit cards can be
@@ -112,7 +126,7 @@ func _make_fob_room(room_id: String) -> PanelContainer:
 		if not queue.is_empty():
 			healing_now.append(queue[0])
 		column.add_child(_make_fob_healing_box(healing_now, room_id))
-	elif treats:
+	elif treats and not player.fobs.is_depot(fob):
 		var slots := player.fobs.get_repair_slots(fob) if workshop else player.fobs.get_heal_slots(fob)
 		if slots > 0:
 			column.add_child(_small_text("%d %s%s: %s %d %s at a time, +%d HP a turn" % [
@@ -232,10 +246,8 @@ func _fob_status(u: Unit) -> String:
 		if healing != "":
 			return healing
 		if u.mission is GuardMission:
-			return "On Garrison" + (" - hurt, not healing" if u.is_injured() else "")
+			return u.mission.get_progress_text().trim_suffix(": defends it if it's stormed")
 		if u.state == Unit.State.IN_HUB:
-			if player.fobs.is_depot(u.base) and u.battle_group_id == 0:
-				return "Waiting" + (" - hurt, not healing" if u.is_injured() else "")
 			return "Waiting for orders" if u.needs_orders() else ("Waiting to be healed" if u.room_id == MedBayRoom.ID \
 				else "Waiting to be repaired" if u.room_id == Fobs.WORKSHOP else "Waiting for its group's orders")
 		if u.state == Unit.State.DEPLOYING:
@@ -286,8 +298,8 @@ func _make_fob_card(u: Unit, status: String, room_id := "") -> PanelContainer:
 	return card
 
 
-## The buttons on the card of a unit inside: Rebase for one in the Guard
-## Room, Skip healing (or repair) for one in the Med Bay (or Workshop), Heal at hub for a hurt one (not
+## The buttons on the card of a unit inside: Recall for one here on
+## Garrison from elsewhere, Skip healing (or repair) for one in the Med Bay (or Workshop), Heal at hub for a hurt one (not
 ## one already setting out).
 func _add_card_buttons(lines: VBoxContainer, u: Unit, room_id: String) -> void:
 	var row := HBoxContainer.new()
@@ -301,14 +313,8 @@ func _add_card_buttons(lines: VBoxContainer, u: Unit, room_id: String) -> void:
 		row.add_child(recall)
 		lines.add_child(row)
 		return
-	if player.fobs.is_depot(fob) and room_id != AirlockRoom.ID and u.battle_group_id == 0 and u.can_take(RebaseMission.kind_name()):
-		var rebase := UiStyle.make_button("Rebase", func() -> void: hud.mission_requested.emit(u, RebaseMission.kind_name(), 1))
-		rebase.tooltip_text = "Pick a new base for %s: the hub, or another FOB or Supply Depot." % u.display_name
-		if player.fobs.is_locked_in(u):
-			rebase.disabled = true
-			rebase.tooltip_text = "Can't: enemy Infantry are about to storm it - nobody can leave."
-		row.add_child(rebase)
-		row.add_child(_depot_recall_button(u))
+	if _is_visiting(u):
+		row.add_child(_garrison_recall_button(u))
 	if u.is_injured() and (room_id == MedBayRoom.ID or room_id == Fobs.WORKSHOP) and player.get_skip_healing_refusal(u) == "":
 		row.add_child(_skip_healing_button(u))
 	if u.is_injured() and room_id != AirlockRoom.ID:
@@ -320,13 +326,19 @@ func _add_card_buttons(lines: VBoxContainer, u: Unit, room_id: String) -> void:
 
 
 
-## Recall for a unit (or group's star) waiting at this Supply Depot: it
-## comes off Garrison and goes to the nearest FOB or the hub for orders.
-func _depot_recall_button(u: Unit) -> Button:
-	var to := player.fobs.place_name(player.fobs.nearest_order_base(u.hex))
+## Whether `u` is here on Garrison from another base (or the hub) - not
+## based here: Recall sends it home.
+func _is_visiting(u: Unit) -> bool:
+	return u.mission is GuardMission and u.base != fob and u.is_inside_fob() and u.battle_group_id == 0
+
+
+## Recall for a unit (or group's star) here on Garrison from elsewhere: it
+## comes off Garrison and goes home.
+func _garrison_recall_button(u: Unit) -> Button:
+	var home := player.fobs.place_name(u.home_hex())
 	var recall := UiStyle.make_button("Recall", func() -> void: hud.recall_requested.emit(u))
-	recall.tooltip_text = "Take %s off Garrison and send %s to the nearest place it can get orders: %s." % [
-		u.display_name, "the whole group" if u is BattleGroupUnit else "it", to]
+	recall.tooltip_text = "End %s's Garrison now: %s goes home to %s." % [
+		u.display_name, "the whole group" if u is BattleGroupUnit else "it", home]
 	if player.fobs.is_locked_in(u):
 		recall.disabled = true
 		recall.tooltip_text = "Can't: the depot is under siege - nobody can leave (Sally out to fight)."
@@ -360,8 +372,8 @@ func _make_fob_group_block(group: BattleGroupUnit, room_id: String, in_room: Arr
 	top.add_child(count)
 	if star_here:
 		lines.add_child(_small_text(_fob_status(group)))
-		if player.fobs.is_waiting_at_depot(group):
-			lines.add_child(_depot_recall_button(group))
+		if _is_visiting(group):
+			lines.add_child(_garrison_recall_button(group))
 	for u in here:
 		lines.add_child(_make_member_row(u))
 	if here.any(func(u: Unit) -> bool: return u.is_injured()):

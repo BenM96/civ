@@ -225,26 +225,11 @@ func _carry_out(faction: int, order: Dictionary) -> String:
 				return reason
 			var post: Variant = Postings.get_post(m)
 			if post != null and Postings.needs_move(unit, post):
-				# Guard or QRF at another base: rebase there first.
-				var was_guarding := unit.mission is GuardMission
-				if was_guarding:
-					player.cancel_mission(unit)
-				reason = Postings.send(player, unit, m.get_kind(), post)
-				if reason != "" and was_guarding and not unit is BattleGroupUnit:
-					player.fobs.put_on_guard(unit)
-				return reason
+				# QRF at another base: rebase there first.
+				return Postings.send(player, unit, m.get_kind(), post)
 			if unit.mission is InterceptMission and m.get_kind() != InterceptMission.kind_name():
 				player.cancel_mission(unit)  # Off intercept standby for a sortie; back on it after.
 				unit.stood_down = false
-			if unit.mission is GuardMission and unit is BattleGroupUnit:
-				player.cancel_mission(unit)  # The group's off Guard for its new order.
-			if unit.mission is GuardMission:
-				player.cancel_mission(unit)  # Off Guard for its new order.
-				if not player.assign_mission(unit, m):
-					player.fobs.put_on_guard(unit)
-					return "can't do that"
-				unit.set_repeats(_to_hex(order.get("target")), 0)
-				return ""
 			if unit is BattleGroupUnit:
 				return player.battle_groups.give_mission(unit as BattleGroupUnit, m.get_kind(),
 					_to_hex(order.get("target")), int(order.get("repeats", 1)))
@@ -371,31 +356,28 @@ func get_player(faction: int) -> Player:
 static func get_invalid_reason(player: Player, unit: Unit, m: Mission) -> String:
 	if unit is GuardUnit:
 		return GUARD_REFUSAL
-	var on_guard := unit.mission is GuardMission and unit.is_inside_fob()
 	var intercepting := unit.mission is InterceptMission and unit.can_cancel_mission()
 	if intercepting and m.get_kind() == InterceptMission.kind_name():
 		return "%s is already on Intercept" % unit.display_name
-	if unit.state != Unit.State.IN_HUB and not on_guard and not intercepting:
+	if unit.mission is GuardMission:
+		return "%s is on Garrison - drag it to Mission Briefing (at its own FOB) or Recall it first" % unit.display_name
+	if unit.state != Unit.State.IN_HUB and not intercepting:
 		return "%s is already out" % unit.display_name
 	if unit.refit_turns_left > 0:
 		return "%s is refitting (%d turn(s) left)" % [unit.display_name, unit.refit_turns_left]
-	var guarding := on_guard or (unit.is_inside_fob() and player.fobs.is_depot(unit.base))
-	var post: Variant = Postings.get_post(m)
-	var moving := post != null and Postings.needs_move(unit, post)
-	if guarding and not moving and not m.get_kind() in [RebaseMission.kind_name(), HealAtHubMission.kind_name()]:
-		return "%s is on Garrison - its only orders are Rebase, Heal at hub, and Garrison or QRF somewhere else" % unit.display_name
 	var in_hangar := unit.flies and player.get_quarters_for(unit) != null and unit.room_id == player.get_quarters_for(unit).id
-	if unit.room_id != MissionBriefingRoom.ID and not guarding and not in_hangar:
+	if unit.room_id != MissionBriefingRoom.ID and not in_hangar:
 		return "%s must be in Mission Briefing to get orders" % unit.display_name
 	if player.fobs.is_locked_in(unit) and not m is QrfMission:
 		return "its base is under siege - nobody can leave (Sally out to fight)"
 	if not unit.can_take(m.get_kind()):
 		return "%s can't %s" % [unit.display_name, m.get_kind().get_slice(":", 0)]
+	var post: Variant = Postings.get_post(m)
 	if post != null:
 		var place := Postings.get_place_refusal(player, m.get_kind(), post)
 		if place != "":
 			return place
-		if moving:
+		if Postings.needs_move(unit, post):
 			return Postings.get_refusal(player, unit, m.get_kind(), post)
 	if unit is BattleGroupUnit:
 		# Checked for each of its units that would do it.

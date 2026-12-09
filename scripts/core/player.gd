@@ -771,16 +771,12 @@ func _room_for_returning(unit: Unit) -> String:
 ## Where `unit` waits for its next orders at home: Mission Briefing - or, for
 ## a unit in a battle group (whose group gives its orders), its quarters
 ## (the Barracks or Garage). A group's star goes to Mission Briefing (while
-## its group regroups it waits in its quarters - see BattleGroups). Inside a
-## Supply Depot it's based at, the depot's Billet or Workshop (it gets no
-## orders there, only Rebase - see Fobs.waiting_room()). Aircraft wait in the
+## its group regroups it waits in its quarters - see BattleGroups). Aircraft wait in the
 ## Hangar, where Air Command gives their orders. Guards: their Guard Room
 ## (they look after themselves - see Fobs.settle_guard()).
 func get_ready_room(unit: Unit) -> String:
 	if unit is GuardUnit:
 		return Fobs.GUARD_ROOM
-	if unit.base != null and unit.hex == unit.base and fobs.is_depot(unit.base):
-		return Fobs.waiting_room(unit)
 	if unit.flies and get_quarters_for(unit):
 		return get_quarters_for(unit).id  # Aircraft wait in the Hangar (Air Command).
 	if unit.battle_group_id != 0:
@@ -1510,8 +1506,6 @@ func _on_unit_returned(unit: Unit) -> void:
 	var at_fob := unit.hex != hex
 	if at_fob:
 		unit.set_room(fobs.room_for_arriving(unit))
-		if not unit is GuardUnit and fobs.is_depot(unit.base) and unit.battle_group_id == 0 and unit.then_duty == "":
-			fobs.put_on_guard(unit)  # A depot's units are on Garrison (a group's go with the group).
 	elif unit.refit_turns > 0 and quarters:
 		# Refits in its quarters (repaired at the end), e.g. an aircraft in the Hangar.
 		unit.refit_turns_left = get_refit_turns(unit)
@@ -1538,6 +1532,6 @@ func _on_unit_returned(unit: Unit) -> void:
 	else:
 		unit_event.emit("%s returned to %s and %s" % [unit.display_name, where, " and ".join(parts)])
 	if unit.then_duty != "" and not unit is BattleGroupUnit:
-		Postings.take_up_duty(self, unit)  # Posted here for Guard or QRF.
+		Postings.take_up_duty(self, unit)  # Posted here for QRF.
 	if unit is GuardUnit:
 		fobs.settle_guard(unit)  # Back on duty, or to the Guard Room to heal.

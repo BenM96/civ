@@ -67,7 +67,8 @@ extends RefCounted
 ##               start - see opening_turns()),
 ##    "events": [{"type": "shot", "from": id, "to": id, "damage": int,
 ##                 "hp": int (target's HP after), "result": "hit",
-##                 "broken" or "dead"}]}
+##                 "broken" or "dead"}],
+##    "fled_to": {unit id: Vector2i} (where each unit that broke ran to)}
 ##
 ## The dice are seeded from the map seed, the turn and the battle, so the
 ## same game always plays out the same way.
@@ -113,9 +114,18 @@ static func resolve(map: HexMap, battles: Array, turn: int) -> Array[Dictionary]
 		reports.append(report)
 		for u in dead:
 			u.player.remove_unit(u)
-		for u in fled:
-			u.break_off()
+		break_off_all(report, fled)
 	return reports
+
+
+## Sends every unit in `fled` off (Unit.break_off()) and notes in `report`
+## where each actually ran to - "fled_to": {unit id: Vector2i} - so the
+## replay can show it running that way (see BattleView._flee()).
+static func break_off_all(report: Dictionary, fled: Array[Unit]) -> void:
+	var fled_to: Dictionary = report.get_or_add("fled_to", {})
+	for u in fled:
+		u.break_off()
+		fled_to[u.id] = u.hex
 
 
 ## Each battle's area: [core, hexes] - the core hexes where enemies met, and
@@ -313,8 +323,7 @@ static func resolve_assault(map: HexMap, target: Vector2i, attackers: Array[Unit
 		"" if report["events"].is_empty() else " - " + _describe_outcome(report["events"], dead, fled)]
 	for u in dead:
 		u.player.remove_unit(u)
-	for u in fled:
-		u.break_off()
+	break_off_all(report, fled)
 	return report
 
 
@@ -373,9 +382,9 @@ static func resolve_sally(map: HexMap, h: Vector2i, owner: Player, sallying: Arr
 		report["message"] += ". The garrison is back inside"
 	for u in dead:
 		u.player.remove_unit(u)
-	for u in fled:
-		if not u in sallying:
-			u.break_off()
+	var ran: Array[Unit] = []
+	ran.assign(fled.filter(func(u: Unit) -> bool: return not u in sallying))
+	break_off_all(report, ran)
 	return report
 
 

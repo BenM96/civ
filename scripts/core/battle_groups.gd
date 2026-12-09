@@ -355,8 +355,10 @@ func _free_for_order(u: Unit, kind: String, target: Vector2i) -> bool:
 ## the rest escort the star. `repeats` as in the "mission" order (QRF has
 ## no time limit and doesn't repeat). Check get_mission_refusal() first. Returns "" or why
 ## not.
-## Guard works like QRF: the star goes on Guard too, waiting with them in
-## the Guard Room. `then_duty` is the duty a Rebase is for (see Postings).
+## Garrison: the star goes on Garrison at `target` too, waiting with its
+## units in the Billet there; each comes home when its turns are up (see
+## GuardMission), and the group regroups at home. `then_duty` is the duty a
+## Rebase is for (see Postings).
 func give_mission(group: BattleGroupUnit, kind: String, target: Vector2i, repeats: int, then_duty := "") -> String:
 	var is_qrf := kind == QrfMission.kind_name()
 	var standing := is_qrf or kind == GuardMission.kind_name()  # Standing duties: no repeats.
@@ -542,20 +544,13 @@ func update_group(group: BattleGroupUnit) -> void:
 		_send_to_heal(u)
 	if group.mission is QrfMission and group.state == Unit.State.ON_MISSION:
 		_join_qrf(group)
-	if group.mission is GuardMission:
-		_join_guard(group)
 	if group.state != Unit.State.IN_HUB or group.mission != null:
 		return
-	var at_depot := player.fobs.is_waiting_at_depot(group)
 	if not group.regrouping:
 		if group.room_id == MissionBriefingRoom.ID and not is_everyone_home(group):
 			start_regroup(group)
-		elif not at_depot:
+		else:
 			return
-		# At a Supply Depot with no duty (e.g. just rebased there): it
-		# regroups, then goes on Garrison - a depot's only duty.
-		elif not is_everyone_home(group):
-			start_regroup(group)
 	var quarters := player.get_quarters_for(group)
 	if quarters and group.room_id != quarters.id:
 		group.set_room(quarters.id)  # e.g. just home from an order.
@@ -569,8 +564,6 @@ func update_group(group: BattleGroupUnit) -> void:
 		player.finish_regroup(group)
 		group.regrouping = false
 		group.set_room(MissionBriefingRoom.ID)
-		if at_depot and group.then_duty == "":
-			group.then_duty = GuardMission.kind_name()  # A depot's groups are on Garrison.
 		if not Postings.take_up_duty(player, group):  # Posted here for Guard or QRF.
 			player.unit_event.emit("%s is home, healed and ready for orders in Mission Briefing" % group.display_name)
 
@@ -593,19 +586,6 @@ func _send_to_heal(unit: Unit) -> void:
 	if healer and unit.room_id != healer.id:
 		unit.set_room(healer.id)
 		player.unit_event.emit("%s is hurt and went to the %s" % [unit.display_name, healer.display_name])
-
-
-## On Garrison: units home (inside the base), healed and with nothing to do
-## go back on Garrison with the group (hurt ones heal first - see
-## _send_to_heal()).
-func _join_guard(group: BattleGroupUnit) -> void:
-	for u in get_members(group):
-		if u.state != Unit.State.IN_HUB or u.mission != null or u.joining_group or not u.is_inside_fob():
-			continue
-		if u.is_injured() or not u.can_take(GuardMission.kind_name()):
-			continue
-		if player.assign_mission(u, GuardMission.new(group.home_hex())):
-			player.unit_event.emit("%s is back on Garrison with %s" % [u.display_name, group.display_name])
 
 
 ## On QRF duty: units home, healed and with nothing to do go back on the

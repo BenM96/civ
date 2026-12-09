@@ -44,65 +44,8 @@ func get_fob_bases() -> Array[Vector2i]:
 	return _bases_of(func(type: Structure.Type) -> bool: return type == Structure.Type.FOB)
 
 
-## The nearest place to `from` where units can be given orders - the hub or
-## one of our FOBs (not a Supply Depot) - by walking distance, or straight
-## distance where there's no way there on foot. Where a recalled depot
-## unit (or group) goes (see recall_from_depot()).
-func nearest_order_base(from: Vector2i) -> Vector2i:
-	var best := player.hex
-	var best_steps := -1
-	var places: Array[Vector2i] = [player.hex]
-	places.append_array(get_fob_bases())
-	for h in places:
-		var path := player.map.find_path(from, h)
-		var steps := path.size() if not path.is_empty() else 1000 + Hex.distance(from, h)
-		if best_steps < 0 or steps < best_steps:
-			best = h
-			best_steps = steps
-	return best
-
-
-## Whether `u` (a unit or a battle group's star) is at home inside its Supply
-## Depot - where Recall sends it to the nearest FOB or the hub for orders.
-func is_waiting_at_depot(u: Unit) -> bool:
-	return is_depot(u.base) and u.hex == u.base and u.is_inside_fob() and not u is GuardUnit \
-		and u.battle_group_id == 0 and not u.mission is MedicMission
-
-
-## Recall for `u` waiting at its Supply Depot (see is_waiting_at_depot()):
-## it comes off Garrison and rebases to the nearest FOB or the hub (see
-## nearest_order_base()), where it waits for orders - a group as a whole
-## (members still healing follow once they're done). Returns "" or why not.
-func recall_from_depot(u: Unit) -> String:
-	if is_locked_in(u):
-		return "its depot is under siege - nobody can leave (Sally out to fight)"
-	var to := nearest_order_base(u.hex)
-	var units: Array[Unit] = [u]
-	if u is BattleGroupUnit:
-		units.append_array(player.battle_groups.get_members(u as BattleGroupUnit))
-	for m in units:
-		m.then_duty = ""
-		if m.mission is GuardMission and m.can_cancel_mission():
-			if m is BattleGroupUnit:
-				m.cancel_mission()  # Not Player.cancel_mission(): that would put the group straight back on Garrison.
-			else:
-				player.cancel_mission(m)
-	var reason := ""
-	if u is BattleGroupUnit:
-		var group := u as BattleGroupUnit
-		group.regrouping = false
-		reason = player.battle_groups.rebase_group(group, to)
-	else:
-		var m := RebaseMission.new(to)
-		if not u.can_accept_mission(m) or not player.assign_mission(u, m):
-			reason = "%s can't set off" % u.display_name
-	if reason == "":
-		player.unit_event.emit("%s was recalled from the depot and is heading for %s for orders" % [u.display_name, place_name(to)])
-	return reason
-
-
-## Whether our base at `h` is a Supply Depot (whose units can only wait in
-## its Guard Room and rebase).
+## Whether our base at `h` is a Supply Depot (where nobody is based but its
+## Guards - others only come on Garrison).
 func is_depot(h: Variant) -> bool:
 	if h == null:
 		return false
@@ -132,8 +75,20 @@ func get_units(h: Vector2i) -> Array[Unit]:
 	return result
 
 
+## Our units based at our FOB or depot at `h` (see get_units()), and those
+## on Garrison there (on their way, or inside - see GuardMission), in unit
+## id order: everyone whose rooms, healing and treatment are its business.
+func get_present(h: Vector2i) -> Array[Unit]:
+	var result: Array[Unit] = []
+	for u in player.units:
+		if u.base == h or (u.mission is GuardMission and (u.mission as GuardMission).target == h):
+			result.append(u)
+	return result
+
+
 ## Everyone inside our FOB at `h` right now - on QRF standby, in Mission
-## Briefing, in the Med Bay, and Medics on duty there - in unit id order.
+## Briefing, in the Billet, on Garrison, and Medics on duty there - in unit
+## id order.
 ## They're who defend it when it's stormed (see Assaults); units based here
 ## but out on a mission aren't inside.
 func get_units_inside(h: Vector2i) -> Array[Unit]:
@@ -143,7 +98,9 @@ func get_units_inside(h: Vector2i) -> Array[Unit]:
 			continue
 		var medic := u.mission is MedicMission and (u.mission as MedicMission).target == h \
 			and (u.mission as MedicMission).is_on_duty()
-		if medic or (u.base == h and u.is_inside_fob()):
+		var garrison := u.mission is GuardMission and (u.mission as GuardMission).target == h \
+			and (u.mission as GuardMission).is_inside_base()
+		if medic or garrison or (u.base == h and u.is_inside_fob()):
 			result.append(u)
 	return result
 
@@ -261,7 +218,7 @@ const WORKSHOP := "workshop"
 ## An FOB's rooms, in order (see get_rooms()).
 const ROOMS := [QrfRoom.ID, MissionBriefingRoom.ID, AirlockRoom.ID, GUARD_ROOM, MedBayRoom.ID, WORKSHOP]
 ## A Supply Depot's.
-const DEPOT_ROOMS := [GUARD_ROOM, AirlockRoom.ID, MedBayRoom.ID, WORKSHOP]
+const DEPOT_ROOMS := [GUARD_ROOM, AirlockRoom.ID, MedBayRoom.ID]
 
 
 ## The rooms of our base at `h`: an FOB's (ROOMS) or a depot's (DEPOT_ROOMS).
@@ -293,13 +250,13 @@ static func get_room_description(room_id: String) -> String:
 		MissionBriefingRoom.ID:
 			return "Units based here wait for orders here. Give them orders in the Mission Briefing panel."
 		MedBayRoom.ID:
-			return "Builders on Medic duty here (Field Medicine) work in the Billet: each Medic heals one injured infantry unit at a time, %d HP a turn. With no Medic, nobody heals here. Units on Garrison (and at a Supply Depot, everyone but armour, and a battle group's units) wait here too." % MedicMission.HEAL_RATE
+			return "Units on Garrison here wait in the Billet (at an FOB, everyone but armour; at a Supply Depot, everyone). At an FOB, Builders on Medic duty (Field Medicine) work here too: each Medic heals one injured infantry unit at a time, %d HP a turn. With no Medic, nobody heals here." % MedicMission.HEAL_RATE
 		AirlockRoom.ID:
 			return "Units with a mission wait here to set out at the end of the turn. Drag one out to call its mission off."
 		GUARD_ROOM:
 			return "Only Guards come in here, by themselves: a hurt Guard comes off duty to heal, %s, one at a time, then goes back on duty. While nobody is healing here and there are fewer than %d Guards, a new one arrives here at 1 HP (not while it's under siege). Guards heal nowhere else, and can't be given orders." % [GUARD_HEAL_TEXT, MAX_GUARDS]
 		WORKSHOP:
-			return "Builders on Mechanic duty here (Field Medicine) work in the Workshop: each Mechanic repairs one damaged armour unit at a time, %d HP a turn. With no Mechanic, nothing is repaired here. Armour on Garrison (or based at a Supply Depot) waits here too." % MedicMission.HEAL_RATE
+			return "Builders on Mechanic duty here (Field Medicine) work in the Workshop: each Mechanic repairs one damaged armour unit at a time, %d HP a turn. With no Mechanic, nothing is repaired here. Armour on Garrison here waits here too." % MedicMission.HEAL_RATE
 	return ""
 
 
@@ -326,7 +283,7 @@ static func treatment_room(unit: Unit) -> String:
 ## they're based.
 func get_units_in_room(h: Vector2i, room_id: String) -> Array[Unit]:
 	var result: Array[Unit] = []
-	for u in get_units(h):
+	for u in get_present(h):
 		if u.is_inside_fob() and get_room_of(u) == room_id:
 			result.append(u)
 	if room_id == MedBayRoom.ID or room_id == WORKSHOP:
@@ -344,21 +301,23 @@ func get_room_of(unit: Unit) -> String:
 		return WORKSHOP if unit.mission is MechanicMission else MedBayRoom.ID  # At work.
 	if unit.mission is QrfMission:
 		return QrfRoom.ID
+	if unit.mission is GuardMission and unit.hex == (unit.mission as GuardMission).target:
+		return waiting_room(unit)  # On Garrison here.
 	if unit.state == Unit.State.DEPLOYING and unit.mission:
 		return AirlockRoom.ID  # Given a mission, setting out at the end of the turn.
 	if unit.room_id == MedBayRoom.ID:
 		return MedBayRoom.ID
 	if unit.room_id == WORKSHOP:
 		return WORKSHOP
-	if unit.mission is GuardMission or is_depot(unit.base):
-		return waiting_room(unit)
 	return MissionBriefingRoom.ID
 
 
-## Where `unit` waits on Garrison, or based at a Supply Depot: the Workshop
-## for armour, the Billet for everyone else - and for every unit of a
-## battle group, its star included.
+## Where `unit` waits on Garrison: at a Supply Depot (which has no
+## Workshop) the Billet; at an FOB the Workshop for armour, the Billet for
+## everyone else - and for every unit of a battle group, its star included.
 static func waiting_room(unit: Unit) -> String:
+	if unit.player and unit.player.fobs.is_depot(unit.hex):
+		return MedBayRoom.ID
 	if unit is BattleGroupUnit or unit.battle_group_id != 0:
 		return MedBayRoom.ID
 	return WORKSHOP if is_repaired(unit) else MedBayRoom.ID
@@ -372,6 +331,8 @@ func get_room_move_refusal(unit: Unit, room_id: String) -> String:
 		return "Guards follow their own standing orders - they can't be moved"
 	if unit.mission is MedicMission:
 		return "%s is at work here - Recall it to end its duty" % unit.display_name
+	if unit.mission is GuardMission and unit.base != unit.hex:
+		return "%s is on Garrison here - Recall it to send it home" % unit.display_name
 	if room_id == GUARD_ROOM:
 		return "only Guards go in the Guard Room"
 	if not unit.is_inside_fob():
@@ -391,6 +352,8 @@ func get_room_move_refusal(unit: Unit, room_id: String) -> String:
 			if not unit.can_take("qrf"):
 				return "%s can't do QRF duty" % unit.display_name
 		MedBayRoom.ID:
+			if is_depot(unit.hex):
+				return "nobody heals at a Supply Depot"
 			if not is_med_bay_open(unit.hex):
 				return "no Medic here - send a Builder on Medic duty to this FOB (Field Medicine)"
 			if is_repaired(unit) or not heals(unit):
@@ -603,28 +566,23 @@ func settle_guard(guard: Unit) -> void:
 			guard.set_room(GUARD_ROOM)
 
 
-## Puts `unit` (inside the FOB or depot it's based at, with nothing to do)
-## on Guard - for one of its Guards - or Garrison (see GuardMission): in the
-## Guard Room for a Guard, the Billet or Workshop for anyone else (see
-## waiting_room()). Returns whether it is.
+## Puts Guard `unit` (inside the depot it's based at, with nothing to do)
+## on Guard there (see GuardMission), in the Guard Room, with no time limit.
+## Returns whether it is.
 func put_on_guard(unit: Unit) -> bool:
 	if unit.mission is GuardMission:
 		return true
-	unit.set_room(GUARD_ROOM if unit is GuardUnit else waiting_room(unit))
-	return unit.can_take(GuardMission.kind_name()) and player.assign_mission(unit, GuardMission.new())
+	unit.set_room(GUARD_ROOM)
+	return unit.can_take(GuardMission.kind_name()) \
+		and player.assign_mission(unit, GuardMission.new(unit.base, Unit.REPEAT_FOREVER))
 
 
 ## Every Guard at home with nothing to do goes where it belongs (see
-## settle_guard()), and units waiting in a depot with nothing to do (just
-## arrived, or taken off another duty there) go on Garrison. Once a turn
-## (see UnitDuties.repeat_orders()).
+## settle_guard()). Once a turn (see UnitDuties.repeat_orders()).
 func guard_idle_units() -> void:
 	for u in player.units.duplicate():
 		if u is GuardUnit:
 			settle_guard(u)
-		elif u.state == Unit.State.IN_HUB and u.mission == null and u.battle_group_id == 0 \
-				and u.then_duty == "" and u.is_inside_fob() and is_depot(u.base):
-			put_on_guard(u)
 
 
 ## "Hub" step: in every Guard Room (the hub's and each base's) the first
@@ -712,10 +670,12 @@ func _slots_for(unit: Unit, h: Vector2i) -> int:
 	return 0
 
 
-## Whether the base `unit` is based at would heal it while it's inside:
-## infantry while a Medic is there, armour while a Mechanic is.
+## Whether the base `unit` is in (on Garrison) or based at would heal it
+## while it's inside: infantry while a Medic is there, armour while a
+## Mechanic is.
 func heals(unit: Unit) -> bool:
-	return not unit is GuardUnit and not unit.skips_healing and unit.base != null and _slots_for(unit, unit.base) > 0
+	var place: Variant = (unit.mission as GuardMission).target if unit.mission is GuardMission else unit.base
+	return not unit is GuardUnit and not unit.skips_healing and place != null and _slots_for(unit, place) > 0
 
 
 ## The injured units inside the base at `h` it treats, in treating order:
@@ -727,7 +687,7 @@ func heals(unit: Unit) -> bool:
 func get_healing_queue(h: Vector2i, armour := false) -> Array[Unit]:
 	var orders := repair_order if armour else healing_order
 	var waiting: Array[Unit] = []
-	for u in get_units(h):
+	for u in get_present(h):
 		if not u.is_inside_fob() or not u.is_injured() or not heals(u) or is_repaired(u) != armour:
 			continue
 		if u.room_id == treatment_room(u) or u.mission is QrfMission or u.mission is GuardMission:
@@ -793,7 +753,7 @@ func heal_all() -> void:
 			var carer := "Mechanic" if armour else "Medic"
 			if (get_repair_slots(h) if armour else get_heal_slots(h)) <= 0:
 				for u in get_units_in_room(h, room):
-					if (is_depot(h) or u.mission is GuardMission) and not u.is_injured():
+					if u.mission is GuardMission and not u.is_injured():
 						continue  # Waiting here (see waiting_room()), not to be treated.
 					u.set_room(player.get_ready_room(u))
 					if u.mission == null and u.return_hex() != h:
@@ -803,7 +763,7 @@ func heal_all() -> void:
 				continue
 			# Hurt units waiting inside with nothing to do (e.g. there before
 			# the Medic or Mechanic came) go in to be treated.
-			for u in get_units(h):
+			for u in get_present(h):
 				if u.is_inside_fob() and u.is_injured() and heals(u) and is_repaired(u) == armour and u.mission == null \
 						and u.state == Unit.State.IN_HUB and u.room_id != room:
 					u.set_room(room)
@@ -822,15 +782,16 @@ func heal_all() -> void:
 
 ## Hurt units inside our base at `h` that it can't treat (no Medic or
 ## Mechanic for them) and that have nothing else to do - waiting, or on QRF
-## or Guard standby there - go to the hub to heal on a Heal at hub mission,
-## and walk back once healed. Not ones skipping healing, nor ones that can't
+## standby there - go to the hub to heal on a Heal at hub mission, and walk
+## back once healed. (Units on Garrison see to themselves - see
+## GuardMission.prepare().) Not ones skipping healing, nor ones that can't
 ## get out or the hub can't treat (see Player.get_heal_at_hub_refusal()).
 func _send_untreated_to_hub(h: Vector2i) -> void:
 	for u in get_units(h):
 		if u is GuardUnit or not u.is_inside_fob() or not u.is_injured() or u.skips_healing or heals(u) \
-				or (u.state != Unit.State.IN_HUB and not u.mission is GuardMission):
+				or u.state != Unit.State.IN_HUB:
 			continue
-		if u.mission != null and not (u.mission is QrfMission or u.mission is GuardMission):
+		if u.mission != null and not u.mission is QrfMission:
 			continue
 		if player.get_heal_at_hub_refusal(u) != "":
 			continue

@@ -24,6 +24,10 @@ extends CanvasLayer
 signal end_turn_requested
 ## kind is a mission id understood by the game, e.g. "move" or "harvest".
 signal mission_requested(unit: Unit, kind: String, repeats: int)
+## The mission (and repeats) picked for `unit` in Mission Briefing changed:
+## if its target is being picked on the map, that now picks for the new one
+## (see TargetingController.change_order()).
+signal mission_choice_changed(unit: Unit, kind: String, repeats: int)
 signal cancel_mission_requested(unit: Unit)
 ## Asks the game to centre the camera on a unit.
 signal focus_requested(unit: Unit)

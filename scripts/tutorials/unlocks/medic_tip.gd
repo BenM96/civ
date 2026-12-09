@@ -7,7 +7,7 @@ extends Tutorial
 func _init() -> void:
 	super("medic", "Medics and Mechanics", Tutorials.TECH_RESEARCHED,
 		"Your Builders can now go on Medic or Mechanic duty (Mission Briefing).\n\n" +
-		"  - A Medic goes inside an FOB or Supply Depot and heals one injured infantry unit " +
+		"  - A Medic goes inside an FOB (not a Supply Depot) and heals one injured infantry unit " +
 		"there at a time, 1 HP a turn. Without a Medic a base doesn't heal infantry.\n" +
 		"  - A Mechanic does the same for armour, repairing it wherever it waits inside.\n\n" +
 		"Each extra Medic or Mechanic at the same base looks after one more unit at once, and " +

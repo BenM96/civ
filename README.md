@@ -133,10 +133,11 @@ there with no time limit (like the hub's own - see Guards below), and
 every Supply Depot with 3 in its Guard Room. A captured one doesn't.
 Every FOB also comes with a **free foundation** under it.
 
-**Rebasing.** Once you have an FOB or a Supply Depot, you can give a
-ground military unit (infantry or armour, not Guards) **Rebase** in
-Mission Briefing and pick the FOB or depot (or, later, your hub) on the
-map. It walks there and is based there from then on:
+**Rebasing.** Once you have an FOB, you can give a ground military unit
+(infantry or armour, not Guards) **Rebase** in Mission Briefing and pick
+the FOB (or, later, your hub) on the map. It walks there and is based
+there from then on. Nobody can be based at a **Supply Depot** but its
+Guards - send units there on **Garrison** instead (below):
 
 - It waits **inside**: off the map, like a unit in the hub, so it's
   hidden and isn't drawn into battles next to it. At an FOB it still
@@ -144,50 +145,51 @@ map. It walks there and is based there from then on:
   from the FOB (the route preview on the map starts there) and come back
   there. Only units based there go inside - anyone else stopping on it
   stays out on the tile.
-- **At a Supply Depot** it's on **Garrison**, waiting in the depot's
-  **Billet** (armour in its **Workshop**; a battle group's units all in the
-  Billet), and can't be given other orders: only **Rebase** (the button on
-  its card in the depot's panel), **Heal at hub**, and **Recall**, which
-  takes it (or a whole battle group) off Garrison and sends it to the
-  nearest FOB or the hub - by walking distance - to wait for orders. A
-  battle group rebased to a depot regroups there and goes on Garrison.
+- **Garrison** (Mission Briefing) sends a unit to one of your FOBs or
+  Supply Depots for **40 turns**: it walks there, waits inside (in the
+  **Billet**), hidden and defending the base if it's stormed, then walks
+  home. Its home doesn't change. It can't be given other orders while it's
+  there: **Recall** (the button on its card in that base's panel, or the
+  Recall order) ends it early and sends it home, and at its own FOB you can
+  drag it to Mission Briefing. Hurt, with no Medic there to heal it, it
+  ends its Garrison and goes home to heal. A battle group goes as a whole,
+  its star and units all in the Billet.
 - **QRF** stands by at the unit's base: in the QRF room for a unit based at
   the hub, inside the FOB for one based there (it sets off after enemies
   on your structures, or next to your hub or any FOB, within 5 tiles of
   the FOB).
   Depots have no QRF.
-- **Garrison and QRF pick a base too.** Giving either in Mission Briefing,
-  you pick where on the map: for Garrison one of your FOBs or depots, for QRF
-  your hub or one of your FOBs (the QRF's 5-tile range is outlined round
-  the tile under the mouse). The base it's already in starts the duty
-  there and then; anywhere else, it rebases there first (its order reads
-  e.g. "Garrison at the FOB at (3, 4)") and takes the duty up once it's home
-  there - after healing, if it went to the hub to heal. A battle group
-  goes as a whole: it's based there from then on, and once everyone's home
-  its star gives the group the duty (on Garrison the star waits in the
-  Billet with them; drag it to Mission Briefing to take the group off).
+- **QRF picks a base too.** Giving it in Mission Briefing, you pick your
+  hub or one of your FOBs on the map (the QRF's 5-tile range is outlined
+  round the tile under the mouse). The base it's already in starts the
+  duty there and then; anywhere else, it rebases there first (its order
+  reads e.g. "QRF at the FOB at (3, 4)") and takes the duty up once it's
+  home there - after healing, if it went to the hub to heal. A battle
+  group goes as a whole: it's based there from then on, and once
+  everyone's home its star gives the group the duty.
   Guards take no orders at all (see Guards below).
 - **Hurt**, it goes to the hub to be healed (if the hub has a Med Bay or
   Garage for it), then walks back to its base by itself. While a Builder
-  is on **Medic** duty at the FOB or depot (see Medics and Mechanics, below), hurt
+  is on **Medic** duty at the FOB (see Medics and Mechanics, below), hurt
   infantry go back there and heal in its **Billet** instead (armour too,
   in its **Workshop**, with a **Mechanic** there). A hurt unit waiting
   inside a base that can't treat it heads to the hub to heal by itself.
-- **Broken** (in battle), it runs back to its own base - its FOB or depot,
-  not the hub.
+- **Broken** (in battle), it runs back to its own base - its FOB, not the
+  hub - never stepping onto a tile the enemy holds.
 - **Regroup**: units based at an FOB regroup there, standing by inside it.
 - **Battle groups** have one base: give the group's star Rebase and the
   whole group moves, and a unit that joins a group walks to its base.
   Units at home in the hub or an FOB can be moved between groups.
 - If the FOB or depot is **destroyed or taken**, everyone based there
   is based at the hub again: anyone inside comes out (unhurt) at once and
-  walks home, and the rest come home to the hub after their mission. Its
-  Guards are lost with it.
+  walks home, and the rest come home to the hub after their mission.
+  Units there on Garrison go home. Its Guards are lost with it.
 
 **Click your FOB or depot** to open its panel: its health, its Guards
 (with the **Sally out** button, greyed out unless it's under siege - see
 Sieges), and its rooms, holding the
-units inside - drag a unit between them like the hub's rooms:
+units inside - drag a unit between them like the hub's rooms. An FOB has
+all of these; a depot only the Guard Room, Airlock and Billet:
 
 - **QRF** (FOB only): on QRF duty, standing by inside the FOB.
 - **Mission Briefing** (FOB only): waiting for orders (dragging a unit here
@@ -200,23 +202,22 @@ units inside - drag a unit between them like the hub's rooms:
   from Mission Briefing) wait in it to set out at the end of the turn;
   drag one out to call the mission off.
 - **Billet**: where Builders on **Medic** duty here work (each with a
-  **Recall** button), and where units on **Garrison** wait (at a depot,
-  everyone but armour, and a battle group's units). While a Medic is here
+  **Recall** button), and where units on **Garrison** wait. While a Medic is here
   it heals one injured infantry unit at a time for each Medic, like a hub
   room (the units being healed in a green box, the rest waiting in line -
   drag one onto another to change the order), and healed units move on to
-  Mission Briefing (or back to waiting, at a depot). Infantry coming back
+  Mission Briefing (or back to waiting, on Garrison). Infantry coming back
   hurt go straight in. With no Medic nobody heals here: if the last Medic
-  leaves, anyone hurt goes back to the hub to heal.
-- **Workshop**: the same for armour - Builders on **Mechanic** duty work
-  here, each repairing one armour unit at a time; armour on Garrison (or
-  based at a depot) waits here.
+  leaves, anyone hurt goes back to the hub to heal. A depot's Billet never
+  heals - Medics and Mechanics work only at FOBs.
+- **Workshop** (FOB only): the same for armour - Builders on **Mechanic**
+  duty work here, each repairing one armour unit at a time.
 
 Each base shows a **red cross** for each Medic and a **wrench** for each
 Mechanic along the bottom left of its tile.
 
-To send a unit back to the hub, give it **Rebase** (the button on its card
-at a depot, or from Mission Briefing) and pick the hub.
+To send a unit back to the hub, give it **Rebase** (Mission Briefing) and
+pick the hub.
 
 Every hurt unit inside has a **Heal at hub** button (the Heal at hub
 mission): it goes to the Airlock, sets out at the end of the turn, heals
@@ -587,15 +588,15 @@ its own while your Builders build.
 
 **Medics and Mechanics.** Once you've researched **Field Medicine** (tier 3),
 a Builder can go on **Medic** duty (for infantry) or **Mechanic** duty (for
-armour) from Mission Briefing: pick one of your FOBs or Supply Depots, or
+armour) from Mission Briefing: pick one of your FOBs (not a Supply Depot), or
 your hub. It goes there and stays until you recall it (or, at the hub,
 drag it out of the Med Bay or Garage):
 
-- **At an FOB or depot** it goes inside, and the base shows a **red cross**
+- **At an FOB** it goes inside, and the FOB shows a **red cross**
   for each Medic and a **wrench** for each Mechanic. Each Medic opens the
   Billet and heals one injured infantry unit inside 1 HP a turn, so two
   Medics heal two at once. Each Mechanic repairs one damaged armour unit
-  inside 1 HP a turn, wherever it's waiting in the base. A base with no
+  inside 1 HP a turn, wherever it's waiting in the FOB. An FOB with no
   Medic doesn't heal infantry, and one with no Mechanic doesn't repair
   armour. Hurt infantry already inside with nothing to do when a Medic
   arrives go to the Billet by themselves. They show in the base's panel -
@@ -833,17 +834,17 @@ them. A bridge order goes to just the Builder you picked.
 |---|---|---|
 | Move | Infantry, armour | Walk to a tile, then come home |
 | Patrol | Infantry, armour | Walk to a tile and patrol it for 20 turns: it holds the tile, fighting any enemy that comes onto it or tries to slip past, and goes after any enemy unit it can see (not in the fog) within 3 tiles of it (after everyone else has moved, like QRF), then walks back to the tile. When the 20 turns are up it finishes any chase it's on, then comes home |
-| Garrison | Infantry, armour | Pick one of your FOBs or Supply Depots: go there (based there from then on, see FOBs), then stay inside (in its Billet, or Workshop for armour) and defend it if it's stormed, never going out. No time limit - drag it to Mission Briefing to take it off |
+| Garrison | Infantry, armour | Pick one of your FOBs or Supply Depots: go there and stay inside for 40 turns (in its Billet), defending it if it's stormed, then go home. Its home doesn't change. Recall sends it home sooner |
 | Harvest | Miner | Bring back 1 resource from a deposit. Not Gold while your Gold is full (a Miner already out on one comes home) |
 | Research | Miner (needs Labwork) | Stay in the hub (Break Room) working in the lab: +0.1 Electrum a turn, with no time limit, until you drag it out. It can't harvest meanwhile |
 | Build | Builder | Foundation, bridge, conveyor belt, extractor, command point, FOB or Supply Depot. Lines (foundations, belts, extractors, command points) pay as they go; anything else can be ordered before you can afford it - the Builder waits in the Airlock ("Waiting for 5 Titanium to set out (1st in line)"), then pays and sets out once you can. Builders waiting like this are paid for in the order you gave them; one you can't afford yet holds up the ones after it (cancel it to let them go) |
-| Medic | Builder (needs Field Medicine) | Go inside one of your FOBs or Supply Depots, or the hub's Med Bay, and heal injured infantry there until recalled (see Medics and Mechanics) |
-| Mechanic | Builder (needs Field Medicine) | The same for armour: repair damaged armour inside a base, or one more at a time in the hub's Garage |
+| Medic | Builder (needs Field Medicine) | Go inside one of your FOBs (not a Supply Depot), or the hub's Med Bay, and heal injured infantry there until recalled (see Medics and Mechanics) |
+| Mechanic | Builder (needs Field Medicine) | The same for armour: repair damaged armour inside an FOB, or one more at a time in the hub's Garage |
 | Repair | Builder | Take 5 Titanium + 5 Sediment to one of your damaged FOBs or Supply Depots and restore 1 of its 5 health (1 turn on the spot). Only offered while one is damaged |
 | Escort | Infantry, armour | Follow a unit from the hub wherever it goes, fighting beside it; done as soon as that unit's mission is over (it heads home too, and stops repeating once that unit has no repeats left). Not aircraft |
 | Capture | Infantry | Take over an enemy extractor, conveyor belt or command point (3 turns on the spot). Not hubs, FOBs or depots (use Siege) |
 | Demolish | Infantry | Tear down foundations, bridges, belts, extractors or command points (3 turns on the spot), or your own FOB or depot in one go. Not enemy hubs, FOBs or depots (use Siege) |
-| Siege | Infantry | Besiege an enemy hub, FOB or Supply Depot from the tiles round it (spreading out evenly): 1 health off every 3 turns each, staggered; at 0 storm it, and if it falls rebase into it (see Sieges) |
+| Siege | Infantry | Besiege an enemy hub, FOB or Supply Depot from the tiles round it (spreading out evenly): 1 health off every 3 turns each, staggered; at 0 storm it, and if it falls rebase into it - or go home, from a depot (see Sieges) |
 | QRF | Infantry, armour | Pick your hub or one of your FOBs (its 5-tile range is outlined): go there (based there from then on), then stand by - the Quick Reaction Force room, or inside the FOB - and defend your extractors, belts and hub (see below) |
 | Regroup | Infantry, armour | Gather the whole ground army at home (units out finish their mission first; QRF units keep their job) and stand by like the QRF until every unit is home and healed, then the whole army goes to Mission Briefing (see The central hub's rooms) |
 | Rebase | Infantry, armour | Move the unit's base to one of your FOBs linked to the hub, or back to the hub (see FOBs) |
@@ -914,8 +915,8 @@ extractors get that). For a steady income:
    Titanium and Sediment, as much of each as a foundation or belt on its
    tile (1 + 1 near your hub, up to 20 + 20 far out). A Biomass
    extractor adds 2 to your biomass production while its deposit lasts;
-   Titanium, Sediment and Gold extractors deliver 0.2 per turn (1 every 5
-   turns) and Electrum ones 0.1 (1 every 10).
+   Titanium, Sediment, Gold and Electrum extractors deliver 0.2 per turn (1
+   every 5 turns).
 
 Each resource's numbers (deposit sizes, where it appears, what the Miner
 harvests per trip, what an extractor delivers) and its map icon live in its
@@ -931,14 +932,22 @@ Once you've researched **Supply Depots** (tier 2), a Builder can build a
 point or hub, nor in another colony's territory; ordering one lays the belt line out to it, like an FOB). While
 it's linked to your hub by belts it's a **new start point for prices**: each
 foundation and belt costs by its distance to the nearest of your hub and your
-linked depots, in the same bands (1 within 5 tiles, 3 within 10, ...). So a
+linked depots, in the same bands (1 within 5 tiles, 5 within 10, ...). So a
 depot 10 tiles out makes the next 5 tiles cost 1 each instead of 10. Belts
 already built keep their price. When a depot is nearer a job than your hub,
 the line runs from the hub to the depot and on from there, and Builders
 walk out that way (the preview says "Via the Supply Depot at ...").
-While you pick where to put one, rings round the tile under the mouse show
-the bands: green within 5 tiles (1 each), yellow within 10 (3 each) and
-orange within 20 (10 each; 20 beyond).
+Builders on a line also **restock** at the nearest of your hub and linked
+depots (by walking distance) between steps, rather than walking back to
+the hub every time.
+
+While you pick where to build anything priced by distance (a foundation,
+belt, extractor, bridge or command point) the price bands show on the map:
+one outline per band round your hub and linked depots together (merged,
+not a ring each), green within 5 tiles (1 each), yellow within 10 (5 each)
+and orange within 20 (10 each; 20 beyond), with each tile's own price in
+small numbers at its bottom. Placing a depot shows them with the depot
+under the mouse counted in.
 
 - The first costs 5 Titanium + 5 Sediment, and every depot you build adds
   5 of each (10 + 10 for the second, 15 + 15 for the third...). FOBs are

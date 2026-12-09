@@ -5,7 +5,8 @@ extends RefCounted
 ## tile for a mission (with a preview of the route and cost) once the
 ## player has chosen one in Mission Briefing. Placing an FOB or a Supply
 ## Depot also outlines its range round the tile under the mouse (see
-## get_range_rings()).
+## get_range_rings()), and anything priced by distance its price bands (see
+## _update_price_bands()).
 
 var game: Game
 var hover_hex := Vector2i.ZERO
@@ -104,12 +105,30 @@ func begin(p_unit: Unit, p_kind: String, p_repeats := 1) -> void:
 	update_hover_info()
 
 
+## The order picked for `p_unit` in Mission Briefing changed to `p_kind`
+## (`p_repeats` times): if we're picking its target, we now pick it for the
+## new order (so the click gives that one, not the old). An order with no
+## tile to pick (or Wait or Heal) stops the picking - the briefing's button
+## gives it.
+func change_order(p_unit: Unit, p_kind: String, p_repeats := 1) -> void:
+	if unit == null or unit != p_unit or kind == GROUP_REBASE:
+		return
+	if p_kind in [MissionBriefingPanel.WAIT, MissionBriefingPanel.HEAL] \
+			or not MissionRegistry.needs_target(game.local_player, p_kind):
+		cancel()
+		return
+	begin(p_unit, p_kind, p_repeats)
+	game.overlay.clear_preview()
+	update_hover_info()
+
+
 func cancel() -> void:
 	if unit == null:
 		return
 	unit = null
 	game.overlay.clear_preview()
 	game.overlay.set_ranges(Vector2i.ZERO, [])
+	game.overlay.set_price_bands("", [], [])
 	game.hud.set_hint("")
 	update_hover_info()
 
@@ -123,6 +142,7 @@ func update_hover_info() -> void:
 		if unit:
 			game.overlay.clear_preview()
 			game.overlay.set_ranges(Vector2i.ZERO, [])
+			_update_price_bands()
 		return
 
 	var tile := game.map.get_tile(hover_hex)
@@ -226,30 +246,58 @@ func update_hover_info() -> void:
 		game.overlay.set_preview(preview, valid, label)
 		# QRF: what it would cover from there - only somewhere it can stand by.
 		game.overlay.set_ranges(hover_hex, get_range_rings(kind) if valid or kind != QrfMission.kind_name() else [])
+		_update_price_bands()
 
 	game.hud.set_tile_info(info)
 
 
 ## The range outlines to show round the tile being picked for order kind
 ## `kind` (see HexOverlay.set_ranges()): the QRF range (placing an FOB, or
-## picking where a unit stands by on QRF), or the bands
-## of what foundations and belts cost round a Supply Depot. [] for others.
+## picking where a unit stands by on QRF). [] for others. (Price bands are
+## outlined separately - see _update_price_bands().)
 static func get_range_rings(order_kind: String) -> Array:
 	if order_kind == "build:" + FobBuildable.ID or order_kind == QrfMission.kind_name():
 		return [[QrfMission.RANGE, "QRF range (%d tiles)" % QrfMission.RANGE, Color(1.0, 0.75, 0.3)]]
-	if order_kind == "build:" + SupplyDepotBuildable.ID:
-		var colors := [Color(0.45, 1.0, 0.5), Color(1.0, 0.9, 0.35), Color(1.0, 0.55, 0.3)]
-		var bands: Array = FoundationBuildable.SEDIMENT_BY_DISTANCE
-		var rings := []
-		for i in bands.size():
-			var band: Array = bands[i]
-			var label := "Foundations and belts: %d each" % band[1]
-			if i == bands.size() - 1:
-				label += " (%d beyond)" % FoundationBuildable.FAR_SEDIMENT
-			rings.append([band[0], label, colors[i % colors.size()]])
-		return rings
 	return []
 
+
+## Build orders for things priced by distance from the hub or a linked
+## Supply Depot (or whose line of foundations and belts is): while picking
+## where one goes, the price bands are outlined (see _update_price_bands()).
+const PRICED_BY_DISTANCE := ["foundation", "conveyor", "extractor", "bridge", CommandPointBuildable.ID]
+
+
+## The price bands to outline (see HexOverlay.set_price_bands()): [distance,
+## label, colour] for each of FoundationBuildable.SEDIMENT_BY_DISTANCE.
+static func get_price_bands() -> Array:
+	var colors := [Color(0.45, 1.0, 0.5), Color(1.0, 0.9, 0.35), Color(1.0, 0.55, 0.3)]
+	var bands: Array = FoundationBuildable.SEDIMENT_BY_DISTANCE
+	var result := []
+	for i in bands.size():
+		var band: Array = bands[i]
+		var label := "Foundations and belts: %d each" % band[1]
+		if i == bands.size() - 1:
+			label += " (%d beyond)" % FoundationBuildable.FAR_SEDIMENT
+		result.append([band[0], label, colors[i % colors.size()]])
+	return result
+
+
+## Outlines the price bands round the hub and our linked Supply Depots -
+## merged into one outline a band - while picking where something priced
+## by distance goes; placing a Supply Depot, round the tile under the mouse
+## too (what it would cost with the depot there). Cleared otherwise.
+func _update_price_bands() -> void:
+	var player := game.local_player
+	var is_depot := kind == "build:" + SupplyDepotBuildable.ID
+	if unit == null or player == null or not (is_depot or kind.trim_prefix("build:") in PRICED_BY_DISTANCE) \
+			or not kind.begins_with("build:") or (is_depot and not has_hover):
+		game.overlay.set_price_bands("", [], [])
+		return
+	var sources: Array[Vector2i] = [player.hex]
+	sources.append_array(player.network.get_linked_depots())
+	if is_depot and not hover_hex in sources:
+		sources.append(hover_hex)
+	game.overlay.set_price_bands(kind + str(sources), sources, get_price_bands())
 
 func _structure_info(tile: HexTile) -> String:
 	var text := Structure.get_display_name(tile.structure)

@@ -17,17 +17,19 @@ extends Mission
 ##   2. but only jobs the colony can pay for right now - so with no Sediment
 ##      for a foundation but Titanium to spare, it lays a belt on a tile that
 ##      already has a foundation instead of waiting.
-## After each job the Builder walks back to the hub before setting out for the
-## next, exactly as if it had been given one order at a time - a line order
-## saves the player clicks, not time.
+## After each job the Builder walks back to restock before setting out for
+## the next - to the hub, or one of our Supply Depots linked to it, whichever
+## is nearest on foot (see _nearest_stop()): the stockpile can be reached at
+## any of them. Otherwise it's as if it had been given one order at a time -
+## a line order saves the player clicks, not time.
 ##
-## Each job's materials leave the hub when the Builder picks it - when the
-## order is given, then at the hub before each trip - and the Builder carries
+## Each job's materials leave the stockpile when the Builder picks it - when
+## the order is given, then where it restocks before each trip - and it carries
 ## them (Unit.materials), so two Builders can never count on the same
-## resources. If it can't afford any job on the line, it waits at the hub
-## ("waiting for resources") until it can, then carries on. Materials it
-## doesn't use (someone finished that tile first, the job became impossible)
-## go back in the stockpile when it's next at the hub. If a job becomes
+## resources. If it can't afford any job on the line, it waits where it
+## restocks ("waiting for resources") until it can, then carries on.
+## Materials it doesn't use (someone finished that tile first, the job
+## became impossible) go back in the stockpile when it next restocks. If a job becomes
 ## impossible (e.g. another colony builds in the way) the mission fails and
 ## the Builder heads home; whatever was built stays.
 ##
@@ -52,10 +54,14 @@ var _job_tile: Variant = null
 var _turns_worked := 0
 ## Display name -> how many we've built, for the completion message.
 var _built: Dictionary = {}
-## Can't afford any job on the line: back at (or heading to) the hub until we can.
+## Can't afford any job on the line: back at (or heading to) where it
+## restocks until we can.
 var _waiting_for_resources := false
-## Just finished a job: walking back to the hub before the next one.
+## Just finished a job: walking back to restock before the next one.
 var _going_home := false
+## Where it restocks between jobs (see _nearest_stop()): one of our linked
+## Supply Depots, or null for the hub.
+var _stop: Variant = null
 
 
 func _init(p_target: Vector2i, p_buildable: Buildable) -> void:
@@ -122,10 +128,12 @@ func get_progress_text() -> String:
 	if _waiting_for_resources:
 		var job := _cheapest_blocked_job()
 		var needs := Cost.format(Cost.shortfall(_job_cost(job), unit.player.inventory)) if not job.is_empty() else "resources"
-		var where := "Waiting at the hub" if unit.hex == unit.player.hex else "Heading back to the hub to wait"
+		var place := unit.player.fobs.place_name(_stop_hex())
+		var where := ("Waiting at %s" if unit.hex == _stop_hex() else "Heading back to %s to wait") % place
 		return "%s for resources (needs %s) to build %s" % [where, needs, _what()]
 	if _going_home:
-		return "Heading back to the hub before the next job on %s (%d job(s) left)" % [_what(), left]
+		return "Heading back to %s to restock before the next job on %s (%d job(s) left)" % [
+			unit.player.fobs.place_name(_stop_hex()), _what(), left]
 	if is_working():
 		return "Building %s (%d job(s) left)" % [_what(), left]
 	return "Heading to build %s (%d job(s) left)" % [_what(), left]
@@ -150,7 +158,7 @@ func get_target_hex() -> Variant:
 ## resources, else the tile of its current job; before setting off, the target.
 func get_travel_hex() -> Variant:
 	if (_waiting_for_resources or _going_home) and unit:
-		return unit.player.hex
+		return _stop_hex()
 	if _job_tile != null:
 		return _job_tile
 	return target
@@ -225,16 +233,16 @@ func begin() -> void:
 		_choose_next_job()
 
 
-## Each turn before moving: a worker back at the hub after a job sets off for
-## the next; one waiting for resources sets off as soon as the colony can
-## afford a job on the line.
+## Each turn before moving: a worker back where it restocks after a job
+## sets off for the next; one waiting for resources sets off as soon as the
+## colony can afford a job on the line.
 func prepare() -> void:
 	if _going_home:
-		if unit.hex == unit.player.hex:
+		if unit.hex == _stop_hex():
 			_going_home = false
 			_choose_next_job()
 		elif not unit.has_destination():
-			unit.set_destination(unit.player.hex)
+			unit.set_destination(_stop_hex())
 		return
 	if not _waiting_for_resources:
 		super()
@@ -244,11 +252,11 @@ func prepare() -> void:
 		return
 	if not _pick_job(unit.player.inventory).is_empty() or plan.count_jobs(unit.player, unit.map, _route) == 0:
 		_choose_next_job()
-	elif unit.hex != unit.player.hex and not unit.has_destination():
-		unit.set_destination(unit.player.hex)
+	elif unit.hex != _stop_hex() and not unit.has_destination():
+		unit.set_destination(_stop_hex())
 
 
-## One job on the current tile, then back to the hub before the next.
+## One job on the current tile, then back to restock before the next.
 func work() -> void:
 	if _waiting_for_resources or _going_home or _job_tile == null:
 		return
@@ -265,7 +273,7 @@ func work() -> void:
 		return
 	if _turns_worked == 0 and not unit.use_materials(layer.get_cost_at(unit.player, h)):
 		# What we brought doesn't fit what this tile needs now (someone built
-		# part of it meanwhile): back to the hub to swap it and choose again.
+		# part of it meanwhile): back to restock to swap it and choose again.
 		_go_home()
 		return
 	_turns_worked += 1
@@ -274,7 +282,7 @@ func work() -> void:
 	layer.apply(map, h, unit.player.id)
 	_built[layer.display_name] = _built.get(layer.display_name, 0) + 1
 	_turns_worked = 0
-	# A free job (clearing rubble) needs no trip home first: carry straight on
+	# A free job (clearing rubble) needs no trip back first: carry straight on
 	# with this tile's next job if what we brought pays for it (see _job_cost()).
 	var next := plan.pending_layers(unit.player, map, h)
 	if layer.get_cost_at(unit.player, h).is_empty() and not next.is_empty() \
@@ -286,23 +294,55 @@ func work() -> void:
 		_choose_next_job()  # Nothing left for us: finish (the unit heads home).
 
 
-## Walks back to the hub after a job; the next job is chosen from there.
+## Walks back to restock after a job (see _nearest_stop()); the next job is
+## chosen from there.
 func _go_home() -> void:
 	_job_tile = null
 	_going_home = true
 	phase = Phase.TRAVELLING
-	unit.set_destination(unit.player.hex)
+	_stop = _nearest_stop()
+	unit.set_destination(_stop_hex())
 
 
-## Picks the next job and sets off for it - or waits at the hub if none can
-## be paid for, or finishes if there's nothing left. At the hub, unused
-## materials go back in the stockpile and the job's materials are taken out;
-## out in the field, only a job the materials we carry cover will do (else we
-## head home to swap them).
+## Where the Builder restocks between jobs, nearest to it on foot: the hub,
+## or one of our Supply Depots linked to it - null for the hub.
+func _nearest_stop() -> Variant:
+	if unit.hex == unit.player.hex:
+		return null
+	var faction := unit.player.id
+	var best: Variant = null
+	var best_steps := unit.map.find_path(unit.hex, unit.player.hex, faction).size()
+	if best_steps == 0:
+		best_steps = 1 << 30
+	for depot in unit.player.network.get_linked_depots():
+		var steps := 0 if depot == unit.hex else unit.map.find_path(unit.hex, depot, faction).size()
+		if (steps > 0 or depot == unit.hex) and steps < best_steps:
+			best = depot
+			best_steps = steps
+	return best
+
+
+## The tile of the place it restocks at (see _stop): the hub's, unless that's
+## a depot that's still ours and linked.
+func _stop_hex() -> Vector2i:
+	if _stop != null and _stop in unit.player.network.get_linked_depots():
+		return _stop
+	return unit.player.hex
+
+
+## Picks the next job and sets off for it - or waits where it restocks if
+## none can be paid for, or finishes if there's nothing left. Where it
+## restocks (the hub or a linked Supply Depot), unused materials go back in
+## the stockpile and the job's materials are taken out; out in the field,
+## only a job the materials we carry cover will do (else we head back to
+## swap them).
 func _choose_next_job() -> void:
-	var at_hub := unit.hex == unit.player.hex
+	var at_hub := unit.hex == unit.player.hex or unit.hex in unit.player.network.get_linked_depots()
 	if at_hub:
 		unit.player.take_back_materials(unit)
+	if unit.hex == unit.player.hex:
+		# Re-planned from the hub only (from a depot it'd leave out the line
+		# behind it).
 		var route := plan.plan_route(unit.player, unit.map, unit.hex, target)
 		if not route.is_empty():
 			_route = route  # Picks up foundations etc. built since we last planned.
@@ -413,15 +453,18 @@ func _leave_to_others() -> void:
 	complete()
 
 
-## Goes back to the hub (or stays there) until a job can be paid for.
+## Goes back to where it restocks (or stays there) until a job can be paid
+## for.
 func _wait_for_resources() -> void:
+	if unit.hex != _stop_hex():
+		_stop = _nearest_stop()
 	if not _waiting_for_resources:
 		var job := _cheapest_blocked_job()
-		unit.player.unit_event.emit("%s is waiting at the hub for resources (needs %s)" % [
-			unit.display_name, Cost.format(Cost.shortfall(_job_cost(job), unit.player.inventory)) if not job.is_empty() else "resources"])
+		unit.player.unit_event.emit("%s is waiting at %s for resources (needs %s)" % [
+			unit.display_name, unit.player.fobs.place_name(_stop_hex()), Cost.format(Cost.shortfall(_job_cost(job), unit.player.inventory)) if not job.is_empty() else "resources"])
 	_waiting_for_resources = true
-	unit.set_destination(unit.player.hex)  # Just clears the path if already there.
-	phase = Phase.WORKING if unit.hex == unit.player.hex else Phase.TRAVELLING
+	unit.set_destination(_stop_hex())  # Just clears the path if already there.
+	phase = Phase.WORKING if unit.hex == _stop_hex() else Phase.TRAVELLING
 
 
 ## How far down the stack a buildable sits: 0 for one that needs nothing
@@ -476,6 +519,7 @@ func to_dict() -> Dictionary:
 	data["built"] = _built.duplicate()
 	data["waiting_for_resources"] = _waiting_for_resources
 	data["going_home"] = _going_home
+	data["stop"] = SaveGame.hex_to_data(_stop) if _stop != null else null
 	return data
 
 
@@ -490,6 +534,7 @@ func load_dict(data: Dictionary) -> void:
 	_turns_worked = int(data["turns_worked"])
 	_waiting_for_resources = bool(data["waiting_for_resources"])
 	_going_home = bool(data["going_home"])
+	_stop = SaveGame.hex_from_data(data["stop"]) if data["stop"] != null else null
 	_built = {}
 	var built: Dictionary = data["built"]
 	for name in built:

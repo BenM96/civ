@@ -182,6 +182,8 @@ func _draw_features(hexes: Array[Vector2i]) -> void:
 		var tile: HexTile = map.tiles[h]
 		if tile.has_deposit():
 			_draw_deposit(tile.deposit, Hex.to_pixel(h, map.hex_size))
+			if tile.terrain == Terrain.Type.RUBBLE:
+				_draw_rubble_on_deposit(Hex.to_pixel(h, map.hex_size))
 	# Belt links, then extractor rigs on top of their deposits.
 	for h in hexes:
 		var owner_faction := map.belt_owner(h)
@@ -242,18 +244,8 @@ func _draw_decoration(terrain: Terrain.Type, c: Vector2, h: Vector2i) -> void:
 				]), rock)
 		Terrain.Type.RUBBLE:
 			# Broken concrete slabs and twisted metal.
-			var slab := Color(0.62, 0.58, 0.55)
-			var slab_dark := Color(0.35, 0.3, 0.28)
-			for chunk: Vector3 in [Vector3(-0.25, 0.12, 0.13), Vector3(0.2, 0.18, 0.11),
-					Vector3(0.05, -0.2, 0.15), Vector3(-0.1, -0.02, 0.08), Vector3(0.3, -0.1, 0.07)]:
-				var b := c + jitter * 0.5 + Vector2(chunk.x, chunk.y) * s
-				var r := chunk.z * s
-				var poly := PackedVector2Array([
-					b + Vector2(-r, r * 0.4), b + Vector2(-r * 0.6, -r * 0.7),
-					b + Vector2(r * 0.7, -r * 0.5), b + Vector2(r, r * 0.5),
-				])
-				_canvas.draw_colored_polygon(poly, slab_dark)
-				_canvas.draw_colored_polygon(PackedVector2Array([poly[0], poly[1], poly[2]]), slab)
+			_draw_rubble(c + jitter * 0.5, [Vector3(-0.25, 0.12, 0.13), Vector3(0.2, 0.18, 0.11),
+					Vector3(0.05, -0.2, 0.15), Vector3(-0.1, -0.02, 0.08), Vector3(0.3, -0.1, 0.07)])
 			var rebar := Color(0.25, 0.2, 0.2)
 			_canvas.draw_line(c + Vector2(-0.35, -0.15) * s, c + Vector2(-0.15, -0.32) * s, rebar, 1.5)
 			_canvas.draw_line(c + Vector2(0.1, 0.32) * s, c + Vector2(0.32, 0.28) * s, rebar, 1.5)
@@ -291,6 +283,34 @@ func _draw_chasm_walls(c: Vector2, h: Vector2i) -> void:
 				a.lerp(c, t0), b.lerp(c, t0), b.lerp(c, t1), a.lerp(c, t1)]), colour)
 		_canvas.draw_line(a, b, Color(0.75, 0.42, 0.22), 1.5)  # The sunlit edge.
 
+
+## Concrete slabs round `c`, one for each Vector3 (x, y: where, z: how big -
+## in hex sizes).
+func _draw_rubble(c: Vector2, chunks: Array) -> void:
+	var s := map.hex_size
+	var slab := Color(0.62, 0.58, 0.55)
+	var slab_dark := Color(0.35, 0.3, 0.28)
+	for chunk: Vector3 in chunks:
+		var b := c + Vector2(chunk.x, chunk.y) * s
+		var r := chunk.z * s
+		var poly := PackedVector2Array([
+			b + Vector2(-r, r * 0.4), b + Vector2(-r * 0.6, -r * 0.7),
+			b + Vector2(r * 0.7, -r * 0.5), b + Vector2(r, r * 0.5),
+		])
+		_canvas.draw_colored_polygon(poly, slab_dark)
+		_canvas.draw_colored_polygon(PackedVector2Array([poly[0], poly[1], poly[2]]), slab)
+
+
+## Rubble on a deposit (a demolished extractor's): the deposit's disc would
+## hide the ground's rubble, so slabs and twisted metal are strewn over its
+## rim too, leaving the icon readable.
+func _draw_rubble_on_deposit(c: Vector2) -> void:
+	var s := map.hex_size
+	_draw_rubble(c, [Vector3(-0.46, 0.18, 0.17), Vector3(0.44, 0.26, 0.14), Vector3(0.1, -0.5, 0.15),
+			Vector3(0.48, -0.22, 0.12), Vector3(-0.34, -0.38, 0.13), Vector3(-0.06, 0.5, 0.14)])
+	var rebar := Color(0.25, 0.2, 0.2)
+	_canvas.draw_line(c + Vector2(-0.52, -0.05) * s, c + Vector2(-0.3, 0.38) * s, rebar, 1.5)
+	_canvas.draw_line(c + Vector2(0.24, 0.42) * s, c + Vector2(0.5, 0.12) * s, rebar, 1.5)
 
 func _draw_deposit(deposit: ResourceDeposit, c: Vector2) -> void:
 	var s := map.hex_size

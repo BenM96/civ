@@ -118,16 +118,19 @@ static func _take_hub(map: HexMap, hub: Player, player: Player) -> void:
 
 ## The siege is won: every besieger's mission is done, and it's based at
 ## `target` from now on (it walks in from next door). Battle groups that
-## besieged it move their base there too.
+## besieged it move their base there too. Nobody is based at a Supply Depot
+## (see RebaseMission), so after taking one they go home.
 static func _move_in(player: Player, target: Vector2i, missions: Array) -> void:
+	var depot := player.map.get_tile(target).structure == Structure.Type.SUPPLY_DEPOT
 	for m: SiegeMission in missions:
 		var u := m.unit
 		if u == null or u.mission != m:
 			continue
-		u.base = target
-		var group := player.battle_groups.get_group_of(u)
-		if group:
-			group.base = target
+		if not depot:
+			u.base = target
+			var group := player.battle_groups.get_group_of(u)
+			if group:
+				group.base = target
 		m.complete()
 		u.check_mission_end()
 

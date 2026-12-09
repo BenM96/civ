@@ -111,6 +111,14 @@ func _make_ready_row(unit: Unit) -> HBoxContainer:
 			else "Then click a tile on the map to send this unit there."
 	label_for.call(picker.selected)
 	picker.item_selected.connect(label_for)
+	# Picking this unit's target on the map already? Then it picks for the
+	# new order (see TargetingController.change_order()).
+	var changed := func(_i: int) -> void:
+		if picker.selected >= 0:
+			hud.mission_choice_changed.emit(u, str(picker.get_item_metadata(picker.selected)),
+				repeat.get_item_metadata(repeat.selected) if repeat.visible else 1)
+	picker.item_selected.connect(changed)
+	repeat.item_selected.connect(changed)
 	row.add_child(target)
 	return row
 

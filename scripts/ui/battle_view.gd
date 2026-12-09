@@ -3,8 +3,9 @@ extends Control
 ## Replays one battle on a screen of its own (see Hud.play_battle()): the
 ## battle's hexes - where enemies met (outlined) and every tile around them -
 ## blown up to fill the screen with every unit standing on them, then each shot in the order Combat fired it - the shooter pulses, a
-## bullet flies, the target flashes and loses HP. Units that break run off
-## the screen by the nearest edge; units that die burst and fade away.
+## bullet flies, the target flashes and loses HP. Units that break run
+## to the tile they actually ran to (off the screen by the nearest edge if
+## they stayed put); units that die burst and fade away.
 ## Aircraft fly in a row above their hex (their shadows on the ground
 ## below), turning to face whoever they shoot at; shot down, they spin down
 ## into the ground and burn there for the rest of the replay.
@@ -446,7 +447,23 @@ func _flee(id: int) -> void:
 	if _assault and not id in _report.get("sheltering", []):
 		await _flee_through_door(v)  # Parked armour outside just drives off.
 		return
-	# Straight out through the nearest edge of the screen.
+	# To the tile it actually ran to (see Combat.break_off_all()), keeping
+	# its place in the formation, and fading as it gets there.
+	var fled_to: Dictionary = _report.get("fled_to", {})
+	var from_hex: Vector2i = _report["units"][id]["hex"]
+	if fled_to.has(id) and fled_to[id] != from_hex:
+		var run: Vector2 = _hex_center(fled_to[id]) - _hex_center(from_hex)
+		if v["air"]:
+			v["heading"] = run.angle() + PI / 2.0
+		var start: Vector2 = v["offset"]
+		_sound("flee")
+		await _animate(FLEE_TIME, func(t: float) -> void:
+			v["offset"] = start + run * t * t  # Speeds up as it goes.
+			v["alpha"] = 1.0 - t * 0.7)
+		v["alpha"] = 0.0
+		return
+	# Nowhere to run to (cut off, or stayed put): straight out through the
+	# nearest edge of the screen.
 	var pos := _unit_pos(v)
 	var exits := [
 		[pos.x, Vector2.LEFT],

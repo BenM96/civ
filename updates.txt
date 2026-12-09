@@ -1,23 +1,13 @@
 Below are things I want to change. Read all of the items and lets make a plan to implement. When you are done and happy commit, merge and push.
 
-remove mountains, replace them with chasms so the ration of impassable terain stays the same. I want to be able to cross all of it with bridges
-Maybe actultl, lets have chasms only be one hex thick. can we spin up some maps liek this so I can have a look
+bug where is a player clicks a build target and then changes the mission it still does the old mission. if they change the mission change what the target is doing to it
 
-lets set all build and training turns to 1. I think the limmit should be resources not an arbitary timer
+during  the combat animation have units break towards the tile they actually move to. When breaking don't let units break into tiles where the enermy is
 
-lets overhall how guards heal and how they trained and used.
-Guards can not be commanded by the player at all, all of their behaviour is pre scripted. So keep the out of mission breifing rooms and all drag and drop actions
-Gurads are on qrf duty (not in depots)
-If a gurad is injured they are taken off qrf and go to the gurad room.
-Guards in the guard room heal 1 hp per turn, one at a time.
-When they are healed they return to qrf
-If there are no units healing a guard is dead then a new one spawns in the guard room with HP 1.
-Guards can not be healed in any other way
-Add a green box to the guard room to show this, liek we do for a med bay
-Keep non guard units out of the guard room. I think we need to add a guard room to the hub. For fobs rename med bay to billet, have medics heal in the billet. Show builders working in a fob show in billets or workshop. For depots rename the med bay to billet also and have units based there go in their respective rooms. If part of a battle group and not healing stick everything under battle group unit in the billet
+whe building a structure dependant on distance froma  hub or depot show those outlines on the map, be sure to merge structures together rathe than overlap.
 
-The onyl way the player can influence the guard units is by ordering a sally out when a structure is under seige, but this is a general command to everything in the structure
+a demolish on a deposit didn't create rubble
 
-Can you think of any instances where the player would need to order a guard
+increase electrum extractor speed to 0.2
 
-Where the current guard recuitment button is now put the sally out button. Have it grayed out if not under seige.
+Make it so units can not 'rebase' to depots. They can only do the garison mission there but their home doesn't change. Set the garision mission duration to 40 turns.

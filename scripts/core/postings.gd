@@ -1,34 +1,32 @@
 class_name Postings
 extends RefCounted
-## Guard and QRF given with a target (picked in Mission Briefing): a base to
-## do the duty at - for Guard one of the colony's FOBs or Supply Depots, for
-## QRF the hub or one of its FOBs.
+## QRF given with a target (picked in Mission Briefing): a base to do the
+## duty at - the hub or one of the colony's FOBs. (Garrison isn't posted:
+## the unit goes there on the mission itself, its home unchanged - see
+## GuardMission.)
 ##
 ## If it's the base the unit (or battle group) is at, it takes the duty up
 ## there and then, as before. Otherwise it's "posted" there: it's given
 ## Rebase to it (see RebaseMission), with the duty saved as Unit.then_duty,
 ## and takes the duty up once it's home there (take_up_duty(), called when
 ## it gets back - Player._on_unit_returned() - and each turn from
-## UnitDuties.repeat_orders()). A battle group rebases as a whole (a group
-## can be based at a depot only to guard it) and its star gives the group
-## the duty once everyone is home there.
+## UnitDuties.repeat_orders()). A battle group rebases as a whole and its
+## star gives the group the duty once everyone is home there.
 ##
 ## Orders.get_invalid_reason() checks a posting with get_refusal(); Orders
 ## sends it with send().
 
 ## The duties that can be posted.
-const KINDS := ["guard", "qrf"]
+const KINDS := ["qrf"]
 
 
 static func is_duty(kind: String) -> bool:
 	return kind in KINDS
 
 
-## The base mission `m` (a Guard or QRF given with a target) is to be done
-## at, or null if it isn't one.
+## The base mission `m` (a QRF given with a target) is to be done at, or
+## null if it isn't one.
 static func get_post(m: Mission) -> Variant:
-	if m is GuardMission:
-		return (m as GuardMission).post
 	if m is QrfMission and m.get_script() == QrfMission:  # Not Regroup or Intercept.
 		return (m as QrfMission).post
 	return null
@@ -39,15 +37,10 @@ static func needs_move(unit: Unit, post: Vector2i) -> bool:
 	return post != unit.home_hex() or unit.hex != post
 
 
-## Whether `h` is somewhere `kind` can be done: Guard at one of our FOBs or
-## depots; QRF at our hub or one of our FOBs.
-static func get_place_refusal(player: Player, kind: String, h: Vector2i) -> String:
-	if kind == "guard":
-		if h == player.hex or not player.fobs.is_valid_base(h):
-			return "pick one of your FOBs or Supply Depots (the hub has no Garrison)"
-		return ""
+## Whether `h` is somewhere QRF can be done: our hub or one of our FOBs.
+static func get_place_refusal(player: Player, _kind: String, h: Vector2i) -> String:
 	if h != player.hex and (not player.fobs.is_valid_base(h) or player.fobs.is_depot(h)):
-		return "pick your hub or one of your FOBs (a depot's units are on Garrison)"
+		return "pick your hub or one of your FOBs (depots have no QRF)"
 	return ""
 
 
@@ -109,15 +102,10 @@ static func take_up_duty(player: Player, unit: Unit) -> bool:
 	if unit.battle_group_id != 0:
 		unit.then_duty = ""  # Its group gives its orders now.
 		return false
-	if not unit.room_id in [MissionBriefingRoom.ID, Fobs.GUARD_ROOM]:
+	if unit.room_id != MissionBriefingRoom.ID:
 		return false  # e.g. healing in the Med Bay first.
 	unit.then_duty = ""
-	var ok := false
-	if kind == "guard":
-		ok = player.fobs.put_on_guard(unit)
-	else:
-		unit.set_room(MissionBriefingRoom.ID)
-		ok = player.assign_mission(unit, QrfMission.new(Unit.REPEAT_FOREVER))
+	var ok := player.assign_mission(unit, QrfMission.new(Unit.REPEAT_FOREVER))
 	if ok:
 		player.unit_event.emit("%s is on %s at %s" % [unit.display_name, _duty_name(kind), player.fobs.place_name(unit.hex)])
 	else:
@@ -133,5 +121,5 @@ static func take_up_duties(player: Player) -> void:
 			take_up_duty(player, u)
 
 
-static func _duty_name(kind: String) -> String:
-	return "Garrison" if kind == "guard" else "QRF duty"
+static func _duty_name(_kind: String) -> String:
+	return "QRF duty"

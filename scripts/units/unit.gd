@@ -384,12 +384,15 @@ func is_garrisoned() -> bool:
 ## orders or about to set out, in its Guard Room, or on QRF standby there.
 ## Off the map like a unit in its hub - not drawn, and out of reach of
 ## battles next to it (though, like a hub's, it fights an enemy that comes
-## onto it). Only units based there go inside; anyone else stopping on it
-## stays outside. If it's destroyed or captured, they're out on its tile
-## again (and head home - see Fobs.check_bases()).
+## onto it). Only units based there go inside - and Medics, Mechanics and
+## units on Garrison there, on duty; anyone else stopping on it stays
+## outside. If it's destroyed or captured, they're out on its tile again
+## (and head home - see Fobs.check_bases()).
 func is_inside_fob() -> bool:
 	if mission is MedicMission and (mission as MedicMission).is_inside_base():
 		return true  # A Medic or Mechanic on duty there works inside.
+	if mission is GuardMission and (mission as GuardMission).is_inside_base():
+		return true  # On Garrison there, wherever it's based.
 	if map == null or base == null or hex != base:
 		return false
 	if state == State.RETURNING or (state == State.ON_MISSION and not (mission is QrfMission or mission is GuardMission)):
@@ -932,7 +935,9 @@ func _reached_destination() -> void:
 
 ## Broke in battle (see Combat): drops its mission and retreats one tile
 ## towards its hub (where it heals - see return_hex()), then carries on home like any returning unit. Anything
-## it carries comes home with it.
+## it carries comes home with it. It never steps onto a tile with an enemy
+## unit: with its way home blocked it takes the free tile next door nearest
+## home, or stays put if there is none.
 func break_off() -> void:
 	if state == State.ON_MISSION:
 		var abandoned := mission
@@ -950,10 +955,54 @@ func break_off() -> void:
 		return  # Flies home in the air return phase (see return_from_air()).
 	if not set_destination(return_hex()) or _path.is_empty():
 		return  # Cut off from home: tries again next turn.
+	var step: Vector2i = _path[0]
+	if _has_enemy_at(step):
+		# Never runs into the enemy: the free tile next door nearest home
+		# instead, or nowhere - it stays put this turn.
+		var dodge := _break_step_avoiding_enemies()
+		if dodge == hex:
+			return
+		hex = dodge
+		if hex == return_hex():
+			_path.clear()
+			_arrive_home()
+		else:
+			set_destination(return_hex())
+		_animate_retreat(map.hex_to_world(hex))
+		return
 	hex = _path.pop_front()
 	if _path.is_empty():
 		_arrive_home()
 	_animate_retreat(map.hex_to_world(hex))
+
+
+## Whether an enemy unit is out on the map at `h`.
+func _has_enemy_at(h: Vector2i) -> bool:
+	for u in map.get_units_at(h):
+		if u.player and player and player.is_enemy(u.player) and u.health > 0:
+			return true
+	return false
+
+
+## Where a broken unit whose way home runs into the enemy steps instead: the
+## neighbouring tile it can walk onto, free of enemies, nearest home (by
+## walking distance) - or its own tile if there's none.
+func _break_step_avoiding_enemies() -> Vector2i:
+	var home := return_hex()
+	var faction := player.id if player else Faction.NONE
+	var best := hex
+	var best_steps := -1
+	for n in Hex.neighbors(hex):
+		if not map.has_tile(n) or _has_enemy_at(n) or map.find_path(hex, n, faction).size() != 1:
+			continue
+		var to_home := map.find_path(n, home, faction)
+		var steps := to_home.size() if n != home else 0
+		if n != home and to_home.is_empty():
+			continue
+		if best_steps < 0 or steps < best_steps:
+			best = n
+			best_steps = steps
+	return best
 
 
 ## Holds the retreat step until the battle replays are over (see

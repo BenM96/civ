@@ -131,6 +131,7 @@ func _ready() -> void:
 	hud.end_turn_requested.connect(_on_end_turn_pressed)
 	hud.section_closed.connect(attention.dismiss_section)
 	hud.mission_requested.connect(targeting.begin)
+	hud.mission_choice_changed.connect(targeting.change_order)
 	hud.cancel_mission_requested.connect(func(unit: Unit) -> void:
 		if submit(Orders.cancel_mission(unit)) == "":
 			hud.log_event("%s's mission was cancelled" % unit.display_name))

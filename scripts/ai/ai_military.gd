@@ -221,7 +221,7 @@ func plan_medics() -> void:
 		var medic: Unit = posted[h]
 		if h != ai.player.hex and not _has_infantry_based(h) and medic.state == Unit.State.ON_MISSION:
 			ai._order(Orders.recall(medic))
-	for h in ai.player.fobs.get_bases():
+	for h in ai.player.fobs.get_fob_bases():
 		if posted.has(h) or not _has_infantry_based(h) or builders - posted.size() < 2:
 			continue
 		for u in ai.player.get_units_needing_orders():
