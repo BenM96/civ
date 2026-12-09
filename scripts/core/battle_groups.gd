@@ -546,11 +546,16 @@ func update_group(group: BattleGroupUnit) -> void:
 		_join_guard(group)
 	if group.state != Unit.State.IN_HUB or group.mission != null:
 		return
+	var at_depot := player.fobs.is_waiting_at_depot(group)
 	if not group.regrouping:
 		if group.room_id == MissionBriefingRoom.ID and not is_everyone_home(group):
 			start_regroup(group)
-		else:
+		elif not at_depot:
 			return
+		# At a Supply Depot with no duty (e.g. just rebased there): it
+		# regroups, then goes on Garrison - a depot's only duty.
+		elif not is_everyone_home(group):
+			start_regroup(group)
 	var quarters := player.get_quarters_for(group)
 	if quarters and group.room_id != quarters.id:
 		group.set_room(quarters.id)  # e.g. just home from an order.
@@ -564,6 +569,8 @@ func update_group(group: BattleGroupUnit) -> void:
 		player.finish_regroup(group)
 		group.regrouping = false
 		group.set_room(MissionBriefingRoom.ID)
+		if at_depot and group.then_duty == "":
+			group.then_duty = GuardMission.kind_name()  # A depot's groups are on Garrison.
 		if not Postings.take_up_duty(player, group):  # Posted here for Guard or QRF.
 			player.unit_event.emit("%s is home, healed and ready for orders in Mission Briefing" % group.display_name)
 
@@ -588,13 +595,14 @@ func _send_to_heal(unit: Unit) -> void:
 		player.unit_event.emit("%s is hurt and went to the %s" % [unit.display_name, healer.display_name])
 
 
-## On Guard: units home (inside the base), healed and with nothing to do go
-## back on Guard with the group.
+## On Garrison: units home (inside the base), healed and with nothing to do
+## go back on Garrison with the group (hurt ones heal first - see
+## _send_to_heal()).
 func _join_guard(group: BattleGroupUnit) -> void:
 	for u in get_members(group):
 		if u.state != Unit.State.IN_HUB or u.mission != null or u.joining_group or not u.is_inside_fob():
 			continue
-		if u.room_id == MedBayRoom.ID or u.room_id == Fobs.WORKSHOP or not u.can_take(GuardMission.kind_name()):
+		if u.is_injured() or not u.can_take(GuardMission.kind_name()):
 			continue
 		if player.assign_mission(u, GuardMission.new(group.home_hex())):
 			player.unit_event.emit("%s is back on Garrison with %s" % [u.display_name, group.display_name])

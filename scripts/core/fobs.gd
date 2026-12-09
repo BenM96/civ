@@ -44,6 +44,63 @@ func get_fob_bases() -> Array[Vector2i]:
 	return _bases_of(func(type: Structure.Type) -> bool: return type == Structure.Type.FOB)
 
 
+## The nearest place to `from` where units can be given orders - the hub or
+## one of our FOBs (not a Supply Depot) - by walking distance, or straight
+## distance where there's no way there on foot. Where a recalled depot
+## unit (or group) goes (see recall_from_depot()).
+func nearest_order_base(from: Vector2i) -> Vector2i:
+	var best := player.hex
+	var best_steps := -1
+	var places: Array[Vector2i] = [player.hex]
+	places.append_array(get_fob_bases())
+	for h in places:
+		var path := player.map.find_path(from, h)
+		var steps := path.size() if not path.is_empty() else 1000 + Hex.distance(from, h)
+		if best_steps < 0 or steps < best_steps:
+			best = h
+			best_steps = steps
+	return best
+
+
+## Whether `u` (a unit or a battle group's star) is at home inside its Supply
+## Depot - where Recall sends it to the nearest FOB or the hub for orders.
+func is_waiting_at_depot(u: Unit) -> bool:
+	return is_depot(u.base) and u.hex == u.base and u.is_inside_fob() and not u is GuardUnit \
+		and u.battle_group_id == 0 and not u.mission is MedicMission
+
+
+## Recall for `u` waiting at its Supply Depot (see is_waiting_at_depot()):
+## it comes off Garrison and rebases to the nearest FOB or the hub (see
+## nearest_order_base()), where it waits for orders - a group as a whole
+## (members still healing follow once they're done). Returns "" or why not.
+func recall_from_depot(u: Unit) -> String:
+	if is_locked_in(u):
+		return "its depot is under siege - nobody can leave (Sally out to fight)"
+	var to := nearest_order_base(u.hex)
+	var units: Array[Unit] = [u]
+	if u is BattleGroupUnit:
+		units.append_array(player.battle_groups.get_members(u as BattleGroupUnit))
+	for m in units:
+		m.then_duty = ""
+		if m.mission is GuardMission and m.can_cancel_mission():
+			if m is BattleGroupUnit:
+				m.cancel_mission()  # Not Player.cancel_mission(): that would put the group straight back on Garrison.
+			else:
+				player.cancel_mission(m)
+	var reason := ""
+	if u is BattleGroupUnit:
+		var group := u as BattleGroupUnit
+		group.regrouping = false
+		reason = player.battle_groups.rebase_group(group, to)
+	else:
+		var m := RebaseMission.new(to)
+		if not u.can_accept_mission(m) or not player.assign_mission(u, m):
+			reason = "%s can't set off" % u.display_name
+	if reason == "":
+		player.unit_event.emit("%s was recalled from the depot and is heading for %s for orders" % [u.display_name, place_name(to)])
+	return reason
+
+
 ## Whether our base at `h` is a Supply Depot (whose units can only wait in
 ## its Guard Room and rebase).
 func is_depot(h: Variant) -> bool:

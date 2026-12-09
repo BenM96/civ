@@ -147,8 +147,10 @@ map. It walks there and is based there from then on:
 - **At a Supply Depot** it's on **Garrison**, waiting in the depot's
   **Billet** (armour in its **Workshop**; a battle group's units all in the
   Billet), and can't be given other orders: only **Rebase** (the button on
-  its card in the depot's panel) and **Heal at hub**. A battle group can be
-  based at a depot only by sending it there on Garrison.
+  its card in the depot's panel), **Heal at hub**, and **Recall**, which
+  takes it (or a whole battle group) off Garrison and sends it to the
+  nearest FOB or the hub - by walking distance - to wait for orders. A
+  battle group rebased to a depot regroups there and goes on Garrison.
 - **QRF** stands by at the unit's base: in the QRF room for a unit based at
   the hub, inside the FOB for one based there (it sets off after enemies
   on your structures, or next to your hub or any FOB, within 5 tiles of

@@ -51,7 +51,7 @@ func fill() -> void:
 	add(make_guard_row(fob))
 	add_siege_rows(fob)
 	if depot:
-		_add_wrapped_note("Ground units can be based here (give them Rebase): they wait in the Billet (armour in the Workshop) and defend it if it's stormed. Their only order is Rebase.")
+		_add_wrapped_note("Ground units can be based here (give them Rebase): they wait in the Billet (armour in the Workshop) and defend it if it's stormed. Their only orders are Rebase, and Recall (off to the nearest FOB or the hub for orders).")
 	else:
 		_add_wrapped_note("Ground units can be based here (give them Rebase). Drag units between rooms.")
 
@@ -234,7 +234,7 @@ func _fob_status(u: Unit) -> String:
 		if u.mission is GuardMission:
 			return "On Garrison" + (" - hurt, not healing" if u.is_injured() else "")
 		if u.state == Unit.State.IN_HUB:
-			if player.fobs.is_depot(u.base) and u.battle_group_id == 0 and not u is BattleGroupUnit:
+			if player.fobs.is_depot(u.base) and u.battle_group_id == 0:
 				return "Waiting" + (" - hurt, not healing" if u.is_injured() else "")
 			return "Waiting for orders" if u.needs_orders() else ("Waiting to be healed" if u.room_id == MedBayRoom.ID \
 				else "Waiting to be repaired" if u.room_id == Fobs.WORKSHOP else "Waiting for its group's orders")
@@ -308,6 +308,7 @@ func _add_card_buttons(lines: VBoxContainer, u: Unit, room_id: String) -> void:
 			rebase.disabled = true
 			rebase.tooltip_text = "Can't: enemy Infantry are about to storm it - nobody can leave."
 		row.add_child(rebase)
+		row.add_child(_depot_recall_button(u))
 	if u.is_injured() and (room_id == MedBayRoom.ID or room_id == Fobs.WORKSHOP) and player.get_skip_healing_refusal(u) == "":
 		row.add_child(_skip_healing_button(u))
 	if u.is_injured() and room_id != AirlockRoom.ID:
@@ -317,6 +318,19 @@ func _add_card_buttons(lines: VBoxContainer, u: Unit, room_id: String) -> void:
 	else:
 		row.free()
 
+
+
+## Recall for a unit (or group's star) waiting at this Supply Depot: it
+## comes off Garrison and goes to the nearest FOB or the hub for orders.
+func _depot_recall_button(u: Unit) -> Button:
+	var to := player.fobs.place_name(player.fobs.nearest_order_base(u.hex))
+	var recall := UiStyle.make_button("Recall", func() -> void: hud.recall_requested.emit(u))
+	recall.tooltip_text = "Take %s off Garrison and send %s to the nearest place it can get orders: %s." % [
+		u.display_name, "the whole group" if u is BattleGroupUnit else "it", to]
+	if player.fobs.is_locked_in(u):
+		recall.disabled = true
+		recall.tooltip_text = "Can't: the depot is under siege - nobody can leave (Sally out to fight)."
+	return recall
 
 ## A battle group's block in FOB room `room_id` (whose units are `in_room`):
 ## like the hub's (CentralHubPanel._make_group_block()) - a heading for the
@@ -346,6 +360,8 @@ func _make_fob_group_block(group: BattleGroupUnit, room_id: String, in_room: Arr
 	top.add_child(count)
 	if star_here:
 		lines.add_child(_small_text(_fob_status(group)))
+		if player.fobs.is_waiting_at_depot(group):
+			lines.add_child(_depot_recall_button(group))
 	for u in here:
 		lines.add_child(_make_member_row(u))
 	if here.any(func(u: Unit) -> bool: return u.is_injured()):

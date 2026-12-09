@@ -74,8 +74,12 @@ func _join_builder_group() -> void:
 ## duty it would take up again - called off, so it stays home. A unit at
 ## the hub partway through its mission (a Builder between jobs) stops there,
 ## or is stood down if it's waiting there (see Unit.can_cancel_mission()).
-## Either way it then waits for new orders (Unit.stood_down).
+## Either way it then waits for new orders (Unit.stood_down). A unit (or
+## group) waiting at its Supply Depot goes to the nearest FOB or the hub
+## for orders instead (see Fobs.recall_from_depot()).
 func recall_unit(u: Unit) -> String:
+	if player.fobs.is_waiting_at_depot(u):
+		return player.fobs.recall_from_depot(u)  # To the nearest FOB or the hub, for orders.
 	if u.battle_group_id != 0:
 		return "%s is in %s - recall the group's star to bring the whole group home" % [
 			u.display_name, player.battle_groups.get_group_of(u).display_name]
