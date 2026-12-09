@@ -11,7 +11,9 @@ extends Mission
 ## Fobs.waiting_room()).
 ##
 ## Hurt inside, it's healed there while a Medic (or Mechanic) is at that FOB;
-## otherwise it ends its Garrison and heads home to heal. Recall it (or
+## otherwise it stays on, hurt, unless it's down to half its HP or less
+## (where it would break in battle - Unit.is_broken()): then it ends its
+## Garrison and heads home to heal. Recall it (or
 ## drag it to Mission Briefing, at its own FOB) to take it off sooner. If the
 ## base is lost, it's over too.
 ##
@@ -144,16 +146,16 @@ func begin() -> void:
 	super()
 
 
-## Each turn: over if the base is gone; a hurt unit the base can't treat
-## ends its Garrison and heads home to heal.
+## Each turn: over if the base is gone; a broken unit (half its HP or less)
+## the base can't treat ends its Garrison and heads home to heal.
 func prepare() -> void:
 	super()
 	if not target in unit.player.fobs.get_bases():
 		fail("%s is gone" % _place())
 		return
-	if is_inside_base() and not unit is GuardUnit and unit.is_injured() and not unit.skips_healing \
+	if is_inside_base() and not unit is GuardUnit and unit.is_broken() and not unit.skips_healing \
 			and not unit.player.fobs.heals(unit):
-		unit.player.unit_event.emit("%s is hurt and left its Garrison at %s to heal" % [unit.display_name, _place()])
+		unit.player.unit_event.emit("%s is badly hurt and left its Garrison at %s to heal" % [unit.display_name, _place()])
 		complete()
 
 

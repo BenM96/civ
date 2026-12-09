@@ -753,8 +753,8 @@ func heal_all() -> void:
 			var carer := "Mechanic" if armour else "Medic"
 			if (get_repair_slots(h) if armour else get_heal_slots(h)) <= 0:
 				for u in get_units_in_room(h, room):
-					if u.mission is GuardMission and not u.is_injured():
-						continue  # Waiting here (see waiting_room()), not to be treated.
+					if u.mission is GuardMission:
+						continue  # Waiting here on Garrison (see waiting_room(), GuardMission.prepare()).
 					u.set_room(player.get_ready_room(u))
 					if u.mission == null and u.return_hex() != h:
 						player.unit_event.emit("%s: no %s at %s - heading to the hub to %s" % [u.display_name, carer,

@@ -151,8 +151,10 @@ Guards - send units there on **Garrison** instead (below):
   home. Its home doesn't change. It can't be given other orders while it's
   there: **Recall** (the button on its card in that base's panel, or the
   Recall order) ends it early and sends it home, and at its own FOB you can
-  drag it to Mission Briefing. Hurt, with no Medic there to heal it, it
-  ends its Garrison and goes home to heal. A battle group goes as a whole,
+  drag it to Mission Briefing. Hurt, it stays on (healing there if a
+  Medic is there); only once it's down to half its HP or less - where it
+  would break in battle - with no Medic there, does it end its Garrison
+  and go home to heal. A battle group goes as a whole,
   its star and units all in the Billet.
 - **QRF** stands by at the unit's base: in the QRF room for a unit based at
   the hub, inside the FOB for one based there (it sets off after enemies
