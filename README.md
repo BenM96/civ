@@ -191,7 +191,7 @@ units inside - drag a unit between them like the hub's rooms:
 - **Mission Briefing** (FOB only): waiting for orders (dragging a unit here
   from QRF takes it off duty).
 - **Guard Room**: Guards only, and they come and go by themselves: a hurt
-  Guard heals here (1 HP a turn, one at a time, in a green box) - see
+  Guard heals here (1 HP every 2 turns, one at a time, in a green box) - see
   Guards below. Every unit inside a base is on QRF or Garrison, or
   healing, or (FOB only) waiting for orders.
 - **Airlock**: units given a mission here (Heal at hub, Rebase, any order
@@ -430,7 +430,7 @@ the start. The others show a padlock until you build their building, and sit at 
 | Airlock | Units given a mission wait here to leave at the end of the turn. Drag one out to call its mission off. |
 | Med Bay | Heals injured infantry and civilians (see Healing) - but never Guards, who heal in the Guard Room. Only injured infantry and civilians are allowed in. |
 | Quick Reaction Force | Units on QRF duty (or Regroup) stand by here (see Missions). Drag a unit in to put it on QRF duty (no time limit); drag one out to take it off. The hub's Guards stand by here too. |
-| Guard Room | Guards only: a hurt Guard comes here by itself to heal, 1 HP a turn, one at a time, then goes back on QRF. Nobody can be dragged in or out (see Guards). |
+| Guard Room | Guards only: a hurt Guard comes here by itself to heal, 1 HP every 2 turns, one at a time, then goes back on QRF. Nobody can be dragged in or out (see Guards). |
 | Break Room | Off-duty civilian units (Miner, Builders). Civilians in training are shown here. |
 | Barracks | The same, for infantry. Infantry in a battle group wait here for their group's orders, and each group's star waits here while its group regroups (see Battle groups). |
 | Hangar | Where aircraft live: they never go to Mission Briefing, and get their orders in Air Command (C) instead. Back from any flight they refit here for 10 turns (1 less per Flight Crew Quarters), which repairs them fully, then go back on Intercept or Standby. |
@@ -605,8 +605,8 @@ drag it out of the Med Bay or Garage):
 - If its FOB or depot is lost, it comes home.
 
 Every hub also starts with 3 **Guards**, its defence against early rushes,
-and every FOB and Supply Depot you build comes with 3 more. They hit as
-hard as Infantry and are infantry, but eat no Biomass, aren't trained, and
+and every FOB and Supply Depot you build comes with 3 more. They hit 1 less
+than Infantry against everything, and are infantry, but eat no Biomass, aren't trained, and
 **look after themselves - you can't give them any order**, drag them
 between rooms or send them anywhere. The only say you have over them is
 **Sally out** from a besieged hub, FOB or depot, which takes everyone
@@ -617,7 +617,7 @@ Central Hub and each base's panel, greyed out unless the place is under siege.
   so they defend your structures from turn 1 (see QRF under Missions); at a
   Supply Depot they wait in its **Guard Room**.
 - A hurt Guard comes off QRF and goes to its base's **Guard Room** (the hub
-  has one too). The Guards there heal **1 HP a turn, one at a time** - the
+  has one too). The Guards there heal **1 HP every 2 turns (half an HP a turn), one at a time** - the
   one healing is in a green box, like a Med Bay - and go back on duty once
   healed. Nothing else heals them: not a Med Bay, a Medic or Heal at hub.
 - While nobody is healing in a Guard Room and its place has fewer than 3
@@ -726,7 +726,8 @@ target's type (hover over a unit in Training to see its numbers):
 | Attacker | vs Infantry | vs Civilian | vs Armour | vs Air |
 |---|---|---|---|---|
 | Miner, Builder | 1 (2 with Civil Defence) | 1 (3 with Civil Defence) | 0 | 0 |
-| Infantry, Guard | 3 | 6 | 2 | 2 |
+| Infantry | 3 | 6 | 2 | 2 |
+| Guard | 2 | 5 | 1 | 1 |
 | Assault Infantry | 6 | 10 | 1 | 2 |
 | AT Infantry | 3 | 6 | 1 | 2 |
 | Stinger Infantry | 3 | 6 | 1 | 10 |
@@ -902,11 +903,11 @@ extractors get that). For a steady income:
 
 1. Lay **foundations** from your hub out to a deposit, and on the deposit.
    Each costs Sediment by its distance from your hub - or from your nearest
-   **Supply Depot** linked to it (see below): 1 within 5 tiles, 3 within 10,
+   **Supply Depot** linked to it (see below): 1 within 5 tiles, 5 within 10,
    10 within 20 and 20 beyond - so far-off lines (like the ones to Electrum)
    are a big investment unless a depot is near.
 2. Build **conveyor belts** on the foundations, including on the deposit.
-   Each costs Titanium in the same distance bands (1, 3, 10 or 20).
+   Each costs Titanium in the same distance bands (1, 5, 10 or 20).
 3. Build an **extractor** on top of the belt on the deposit. It costs
    Titanium and Sediment, as much of each as a foundation or belt on its
    tile (1 + 1 near your hub, up to 20 + 20 far out). A Biomass
@@ -956,7 +957,9 @@ Units have 3 movement points. Open ground costs 3 (one tile a turn);
 foundations and bridges cost 1, so foundations triple your speed. Bridges span
 chasms: narrow, one-tile cracks winding across the map (there are no other
 impassable tiles). Every bit of open ground can be walked to without a bridge,
-so belt lines can always get round them; a bridge is a shortcut.
+so belt lines can always get round them; a bridge is a shortcut. A bridge
+costs Titanium and Sediment, as much of each as a foundation on its tile
+(1, 5, 10 or 20 of each by distance - see Building an economy).
 
 ### Fog of war
 

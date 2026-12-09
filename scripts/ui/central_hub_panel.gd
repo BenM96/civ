@@ -268,7 +268,7 @@ func _make_room(room: Room) -> PanelContainer:
 	var healing_now: Array[Unit] = []
 	if room.heals_any():
 		var slots := room.get_heal_slots(player)
-		column.add_child(_small_text("Heals %d at a time, +%d HP a turn" % [slots, room.get_heal_rate(player)]))
+		column.add_child(_small_text("Heals %d at a time, %s" % [slots, room.get_heal_rate_text(player)]))
 		var queue := room.get_healing_queue(player)
 		for i in mini(slots, queue.size()):
 			healing_now.append(queue[i])

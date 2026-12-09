@@ -121,6 +121,11 @@ func get_heal_rate(player: Player) -> int:
 	return heal_rate + (player.count_buildings(heal_rate_building) if heal_rate_building != "" else 0)
 
 
+
+## E.g. "+1 HP a turn", for the room's heading and its patients' status.
+func get_heal_rate_text(player: Player) -> String:
+	return "+%d HP a turn" % get_heal_rate(player)
+
 ## The injured units here waiting to heal, in healing order: the first
 ## get_heal_slots() of them are being healed, the rest wait their turn.
 ## Units that have arrived since last time join the end of the queue.
@@ -167,7 +172,7 @@ func get_healing_text(unit: Unit) -> String:
 		return ""
 	var slots := get_heal_slots(player)
 	if position < slots:
-		return "Healing - HP %d/%d (+%d a turn)" % [unit.health, unit.max_health, get_heal_rate(player)]
+		return "Healing - HP %d/%d (%s)" % [unit.health, unit.max_health, get_heal_rate_text(player)]
 	return "Waiting to heal - %s in line" % Words.ordinal(position - slots + 1)
 
 

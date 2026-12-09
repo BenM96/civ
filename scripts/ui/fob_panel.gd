@@ -107,7 +107,7 @@ func _make_fob_room(room_id: String) -> PanelContainer:
 	var healing_now: Array[Unit] = []
 	var queue: Array[Unit] = []
 	if room_id == Fobs.GUARD_ROOM:
-		column.add_child(_small_text("Heals 1 Guard at a time, +%d HP a turn" % Fobs.GUARD_HEAL_RATE))
+		column.add_child(_small_text("Heals 1 Guard at a time, %s" % Fobs.GUARD_HEAL_TEXT))
 		queue = player.fobs.get_guard_queue(fob)
 		if not queue.is_empty():
 			healing_now.append(queue[0])

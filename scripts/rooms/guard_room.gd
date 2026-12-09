@@ -2,7 +2,7 @@ class_name GuardRoom
 extends Room
 ## Where the hub's Guards (see GuardUnit) heal - and only Guards ever come
 ## in here. A hurt Guard is taken off QRF and comes here by itself; the
-## Guards here heal 1 HP a turn, one at a time, and go back on QRF once
+## Guards here heal 1 HP every 2 turns, one at a time, and go back on QRF once
 ## healed. With nobody healing here and fewer than Fobs.MAX_GUARDS Guards,
 ## a new one turns up here at 1 HP (not while the hub is besieged). FOBs
 ## and depots have a Guard Room of their own that works the same way (see
@@ -18,7 +18,7 @@ const ID := "guard_room"
 func _init() -> void:
 	id = ID
 	display_name = "Guard Room"
-	description = "Only Guards come in here, by themselves: a hurt Guard comes off QRF to heal, 1 HP a turn, one at a time, then goes back on QRF.\nWhile nobody is healing here and the hub has fewer than %d Guards, a new one arrives here at 1 HP (not while the hub is under siege).\nGuards heal nowhere else, and can't be given orders." % Fobs.MAX_GUARDS
+	description = "Only Guards come in here, by themselves: a hurt Guard comes off QRF to heal, 1 HP every 2 turns, one at a time, then goes back on QRF.\nWhile nobody is healing here and the hub has fewer than %d Guards, a new one arrives here at 1 HP (not while the hub is under siege).\nGuards heal nowhere else, and can't be given orders." % Fobs.MAX_GUARDS
 
 
 func get_refusal(unit: Unit) -> String:
@@ -45,8 +45,8 @@ func get_heal_slots(_player: Player) -> int:
 	return 1
 
 
-func get_heal_rate(_player: Player) -> int:
-	return Fobs.GUARD_HEAL_RATE
+func get_heal_rate_text(_player: Player) -> String:
+	return Fobs.GUARD_HEAL_TEXT
 
 
 func get_healing_queue(player: Player) -> Array[Unit]:

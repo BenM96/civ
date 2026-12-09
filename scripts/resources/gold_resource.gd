@@ -7,7 +7,7 @@ func _init() -> void:
 	type = ResourceDeposit.Type.GOLD
 	display_name = "Gold"
 	color = Color(1.0, 0.82, 0.2)
-	spawn_chance = 0.03
+	spawn_chance = 0.06
 	terrains = [Terrain.Type.HIGHLANDS, Terrain.Type.REGOLITH]
 	harvest_amount = 1
 	extractor_output = 0.2

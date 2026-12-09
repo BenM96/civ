@@ -240,7 +240,7 @@ static func get_room_description(room_id: String) -> String:
 		AirlockRoom.ID:
 			return "Units with a mission wait here to set out at the end of the turn. Drag one out to call its mission off."
 		GUARD_ROOM:
-			return "Only Guards come in here, by themselves: a hurt Guard comes off duty to heal, %d HP a turn, one at a time, then goes back on duty. While nobody is healing here and there are fewer than %d Guards, a new one arrives here at 1 HP (not while it's under siege). Guards heal nowhere else, and can't be given orders." % [GUARD_HEAL_RATE, MAX_GUARDS]
+			return "Only Guards come in here, by themselves: a hurt Guard comes off duty to heal, %s, one at a time, then goes back on duty. While nobody is healing here and there are fewer than %d Guards, a new one arrives here at 1 HP (not while it's under siege). Guards heal nowhere else, and can't be given orders." % [GUARD_HEAL_TEXT, MAX_GUARDS]
 		WORKSHOP:
 			return "Builders on Mechanic duty here (Field Medicine) work in the Workshop: each Mechanic repairs one damaged armour unit at a time, %d HP a turn. With no Mechanic, nothing is repaired here. Armour on Garrison (or based at a Supply Depot) waits here too." % MedicMission.HEAL_RATE
 	return ""
@@ -463,16 +463,18 @@ func is_locked_in(unit: Unit) -> bool:
 # Guards (see GuardUnit) look after themselves - the player can't give them
 # orders. At the hub or an FOB a Guard stands by on QRF there; at a Supply
 # Depot it waits in the Guard Room. Hurt, it comes off QRF to its base's
-# Guard Room, where the Guards heal GUARD_HEAL_RATE HP a turn, one at a
-# time, and go back on duty once healed - they're healed nowhere else.
+# Guard Room, where the Guards heal 1 HP every GUARD_HEAL_TURNS turns, one
+# at a time, and go back on duty once healed - they're healed nowhere else.
 # While nobody is healing in a Guard Room and its base has fewer than
 # MAX_GUARDS Guards, a new one arrives there at 1 HP (not while the base is
 # besieged). Guards are lost with their FOB or depot (see check_bases()).
 
 ## How many Guards the hub and each FOB and depot have, at most.
 const MAX_GUARDS := 3
-## HP a turn the Guard healing in a Guard Room gets back.
-const GUARD_HEAL_RATE := 1
+## The Guard healing in a Guard Room gets 1 HP back every this many turns
+## (half an HP a turn - see GuardUnit.heal_turns).
+const GUARD_HEAL_TURNS := 2
+const GUARD_HEAL_TEXT := "+1 HP every 2 turns"
 
 
 ## Our Guards based at `h` (the hub's hex for the hub's), alive.
@@ -495,14 +497,14 @@ func get_guard_queue(h: Vector2i) -> Array[Unit]:
 	return result
 
 
-## E.g. "Healing - HP 4/10 (+1 a turn)" or "Waiting to heal - 1st in line"
+## E.g. "Healing - HP 4/10 (+1 HP every 2 turns)" or "Waiting to heal - 1st in line"
 ## for a Guard in a Guard Room; "" if it isn't in one.
 func get_guard_healing_text(unit: Unit) -> String:
 	var position := get_guard_queue(unit.home_hex()).find(unit)
 	if position < 0:
 		return ""
 	if position == 0:
-		return "Healing - HP %d/%d (+%d a turn)" % [unit.health, unit.max_health, GUARD_HEAL_RATE]
+		return "Healing - HP %d/%d (%s)" % [unit.health, unit.max_health, GUARD_HEAL_TEXT]
 	return "Waiting to heal - %s in line" % Words.ordinal(position)
 
 
@@ -569,7 +571,7 @@ func guard_idle_units() -> void:
 
 
 ## "Hub" step: in every Guard Room (the hub's and each base's) the first
-## hurt Guard heals GUARD_HEAL_RATE HP, and goes back on duty once healed;
+## hurt Guard heals (1 HP every GUARD_HEAL_TURNS turns), and goes back on duty once healed;
 ## where nobody was healing and there are fewer than MAX_GUARDS Guards, a
 ## new one arrives at 1 HP - unless the base is besieged.
 func update_guards() -> void:
@@ -581,7 +583,10 @@ func update_guards() -> void:
 		var queue := get_guard_queue(h)
 		if not queue.is_empty():
 			var guard := queue[0]
-			guard.heal(GUARD_HEAL_RATE)
+			guard.heal_turns += 1
+			if guard.heal_turns >= GUARD_HEAL_TURNS:
+				guard.heal_turns = 0
+				guard.heal(1)
 			if not guard.is_injured():
 				settle_guard(guard)
 				player.unit_event.emit("%s has healed in the Guard Room at %s and is back on duty" % [guard.display_name, place_name(h)])

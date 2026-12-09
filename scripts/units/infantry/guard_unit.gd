@@ -2,7 +2,7 @@ class_name GuardUnit
 extends Unit
 ## A base's own defence: every colony starts with GUARDS_AT_START of them
 ## at the hub (see Game._create_player()), and every FOB or depot built
-## comes with FobBuildable.FREE_GUARDS more. They hit as hard as Infantry
+## comes with FobBuildable.FREE_GUARDS more. They hit 1 less than Infantry
 ## and are infantry (so they take hits like Infantry), but they eat no
 ## Biomass, aren't trained, and look after themselves - the player can't
 ## give them any order (see Orders.GUARD_REFUSAL), move them between rooms
@@ -23,6 +23,10 @@ const NAME := "Guard"
 ## How many Guards every colony starts with.
 const GUARDS_AT_START := 3
 
+## Turns this Guard has spent healing in a Guard Room since it last got an
+## HP back (it gets one every Fobs.GUARD_HEAL_TURNS turns).
+var heal_turns := 0
+
 
 func _init() -> void:
 	unit_name = NAME
@@ -33,7 +37,7 @@ func _init() -> void:
 	max_movement = 3
 	unit_type = UnitType.INFANTRY
 	#                    civilian, infantry, armour, air (as Infantry)
-	damage = damage_vs(6, 3, 2, 2)
+	damage = damage_vs(5, 2, 1, 1)
 	body_color = Color(0.95, 0.85, 0.45)
 	allowed_missions = ["qrf", "guard"]
 
@@ -48,3 +52,14 @@ func can_take(kind: String) -> bool:
 ## Never: Guards get no orders (see Orders.GUARD_REFUSAL).
 func needs_orders() -> bool:
 	return false
+
+
+func to_dict() -> Dictionary:
+	var data := super()
+	data["heal_turns"] = heal_turns
+	return data
+
+
+func load_dict(data: Dictionary) -> void:
+	super(data)
+	heal_turns = int(data["heal_turns"])
