@@ -262,21 +262,17 @@ static func _defenders(rival: Player, base: Variant = null) -> int:
 
 
 ## Our besieged hub or bases (see SiegeMission) sally out (see Sallies)
-## when those inside who can fight have at least as much health between
-## them as the besiegers outside.
+## when those inside who can fight outnumber the besiegers outside, or are
+## all at full health; otherwise they sit tight.
 func plan_sallies() -> void:
 	var places: Array[Vector2i] = [ai.player.hex]
 	places.append_array(ai.player.fobs.get_bases())
 	for h in places:
 		if ai.player.fobs.is_sallying(h) or ai.player.fobs.get_sally_refusal(h) != "":
 			continue
-		var ours := 0
-		for u in ai.player.fobs.get_sally_units(h):
-			ours += u.health
-		var theirs := 0
-		for u in ai.player.fobs.get_besiegers(h):
-			theirs += u.health
-		if ours >= theirs:
+		var inside := ai.player.fobs.get_sally_units(h)
+		var fresh := inside.all(func(u: Unit) -> bool: return u.health >= u.max_health)
+		if fresh or inside.size() > ai.player.fobs.get_besiegers(h).size():
 			ai._order(Orders.sally_out(h, true))
 
 
