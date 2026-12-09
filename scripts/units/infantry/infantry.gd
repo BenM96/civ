@@ -12,7 +12,7 @@ func _init() -> void:
 	unit_name = "Infantry"
 	short_name = "I"
 	cost = {ResourceDeposit.Type.GOLD: 1, ResourceDeposit.Type.TITANIUM: 2}
-	train_turns = 3
+	train_turns = 1
 	upkeep = 1
 	max_movement = 3
 	unit_type = UnitType.INFANTRY

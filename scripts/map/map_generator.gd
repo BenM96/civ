@@ -40,7 +40,8 @@ func _init(p_map: HexMap) -> void:
 
 
 ## Fills `map`'s tiles from `seed_value`: terrain from two noise layers,
-## and deposits scattered on each resource's usual terrain.
+## chasms cut through it (see _cut_chasms()), and deposits scattered on each
+## resource's usual terrain.
 static func fill_tiles(map: HexMap, seed_value: int) -> void:
 	var elevation := FastNoiseLite.new()
 	elevation.seed = seed_value
@@ -56,10 +57,120 @@ static func fill_tiles(map: HexMap, seed_value: int) -> void:
 			var e := elevation.get_noise_2d(p.x, p.y)
 			var d := dust.get_noise_2d(p.x, p.y)
 			map.tiles[h] = HexTile.new(h, _pick_terrain(e, d))
+	_cut_chasms(map, seed_value)
 
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value + 2
 	_scatter_deposits(map, rng)
+
+
+## How winding and far apart the chasms are: the frequency of the noise
+## whose zero line they follow (lower = longer, straighter, fewer).
+const CHASM_FREQUENCY := 0.035
+## Chasms are broken where a second noise layer is above this, leaving
+## ways round them on foot (higher = fewer, shorter gaps).
+const CHASM_GAP_LEVEL := 0.5
+const CHASM_GAP_FREQUENCY := 0.12
+
+
+## Cuts the map's chasms: one tile thick cracks (any of them can be crossed
+## with a single bridge) that follow the zero line of a noise layer - long
+## and winding, with gaps in places (see CHASM_GAP_LEVEL) so most of the
+## land stays joined on foot. About 16% of the map.
+static func _cut_chasms(map: HexMap, seed_value: int) -> void:
+	var crack := FastNoiseLite.new()
+	crack.seed = seed_value + 3
+	crack.frequency = CHASM_FREQUENCY
+	var gap := FastNoiseLite.new()
+	gap.seed = seed_value + 4
+	gap.frequency = CHASM_GAP_FREQUENCY
+	var level := {}
+	for h: Vector2i in map.tiles:
+		var p := Hex.to_pixel(h, 1.0)
+		level[h] = crack.get_noise_2d(p.x, p.y)
+	# The tiles just below the zero line: a line one tile thick.
+	var chasm := {}
+	for h: Vector2i in level:
+		if level[h] >= 0.0:
+			continue
+		var p := Hex.to_pixel(h, 1.0)
+		if gap.get_noise_2d(p.x, p.y) > CHASM_GAP_LEVEL:
+			continue
+		for n in Hex.neighbors(h):
+			if level.has(n) and level[n] >= 0.0:
+				chasm[h] = true
+				break
+	_thin_chasms(chasm)
+	_join_land(map, chasm)
+	for h: Vector2i in chasm:
+		map.tiles[h].terrain = Terrain.Type.CHASM
+
+
+## Makes sure every bit of open ground can be walked to from every other
+## without a bridge (belt lines need to get anywhere): while chasms wall off
+## some land, opens one chasm tile between a walled-off area and its
+## neighbour - the first, in a fixed order, that touches two areas.
+static func _join_land(map: HexMap, chasm: Dictionary) -> void:
+	while true:
+		var area := {}  # hex -> area number
+		var count := 0
+		var starts: Array = map.tiles.keys()
+		starts.sort()
+		for start: Vector2i in starts:
+			if area.has(start) or chasm.has(start):
+				continue
+			area[start] = count
+			var frontier: Array[Vector2i] = [start]
+			while not frontier.is_empty():
+				var h: Vector2i = frontier.pop_back()
+				for n in Hex.neighbors(h):
+					if map.tiles.has(n) and not area.has(n) and not chasm.has(n):
+						area[n] = count
+						frontier.append(n)
+			count += 1
+		if count <= 1:
+			return
+		var opened := false
+		var hexes: Array = chasm.keys()
+		hexes.sort()
+		for h: Vector2i in hexes:
+			var touching := {}
+			for n in Hex.neighbors(h):
+				if area.has(n):
+					touching[area[n]] = true
+			if touching.size() >= 2:
+				chasm.erase(h)
+				opened = true
+				break
+		if not opened:
+			return  # Can't happen with one-tile-thick chasms, but never loop forever.
+
+
+## Thins clumps of chasm (where the line bends, three tiles can touch each
+## other) down to one tile thick: drops a tile whose chasm neighbours are
+## all side by side (one run round it), 2 to 4 of them - they stay joined
+## without it, so no crack is broken. Repeats until nothing changes; tiles
+## are taken in a fixed order so the same seed gives the same map.
+static func _thin_chasms(chasm: Dictionary) -> void:
+	var changed := true
+	while changed:
+		changed = false
+		var hexes: Array = chasm.keys()
+		hexes.sort()
+		for h: Vector2i in hexes:
+			var ring: Array[bool] = []
+			for direction in 6:
+				ring.append(chasm.has(Hex.neighbor(h, direction)))
+			var count := ring.count(true)
+			if count < 2 or count > 4:
+				continue
+			var runs := 0
+			for i in 6:
+				if ring[i] and not ring[(i + 5) % 6]:
+					runs += 1
+			if runs == 1:
+				chasm.erase(h)
+				changed = true
 
 
 ## Makes a fresh world for `colony_count` colonies and returns where each
@@ -187,11 +298,9 @@ func _distance_from_edge(h: Vector2i) -> int:
 
 # --- Deposits and control points ---------------------------------------------
 
+## The open ground for a tile from its elevation `e` and dust `d` noise
+## (chasms are cut afterwards - see _cut_chasms()).
 static func _pick_terrain(e: float, d: float) -> Terrain.Type:
-	if e < -0.33:
-		return Terrain.Type.CHASM
-	if e > 0.38:
-		return Terrain.Type.MESA
 	if e > 0.2:
 		return Terrain.Type.HIGHLANDS
 	if d > 0.18:
@@ -369,6 +478,22 @@ func _pick_control_point(spot: Vector2i, hub_spots: Array[Vector2i], rng: Random
 	return null
 
 
+## How many steps it takes to walk from `from` to each tile within
+## `limit` steps of it, round chasms (no bridges yet): hex -> steps.
+func _walking_steps(from: Vector2i, limit: int) -> Dictionary:
+	var steps := {from: 0}
+	var frontier: Array[Vector2i] = [from]
+	for step in range(1, limit + 1):
+		var next: Array[Vector2i] = []
+		for h in frontier:
+			for n in Hex.neighbors(h):
+				if not steps.has(n) and map.is_passable(n):
+					steps[n] = step
+					next.append(n)
+		frontier = next
+	return steps
+
+
 ## Whether `h` is more than `distance` map.tiles from every one of `spots`.
 func _farther_than(h: Vector2i, spots: Array[Vector2i], distance: int) -> bool:
 	for spot in spots:
@@ -380,8 +505,10 @@ func _farther_than(h: Vector2i, spots: Array[Vector2i], distance: int) -> bool:
 ## of its hub - 2 Titanium, 2 Sediment, 1 Biomass and 1 Gold - and nothing
 ## else there: one START_RINGS distance each (one 2 tiles away, two 3 away,
 ## three 4 away; none right next to the hub, nor next to each other), which
-## resource goes where picked at random. Each goes on a free open tile at that distance the hub
-## can reach, on the resource's usual terrain if there is one. Beyond
+## resource goes where picked at random. Distances are walking distances (round
+## chasms, no bridges), so none ends up just across a chasm from the hub.
+## Each goes on a free open tile that far a walk away, on the resource's usual
+## terrain if there is one. Beyond
 ## START_RADIUS the random scatter (fill_tiles()) is left as it is. Uses the
 ## map's seed, so the same map always gets the same deposits.
 func place_start_deposits(hub_spots: Array[Vector2i]) -> void:
@@ -398,20 +525,19 @@ func place_start_deposits(hub_spots: Array[Vector2i]) -> void:
 	map.redraw_all()
 
 
-## Adds a `type` deposit on a free open tile exactly `distance` from `spot`
-## that the hub there can reach. Best is a tile with no deposit next to it
+## Adds a `type` deposit on a free open tile exactly `distance` steps' walk
+## from `spot` (round chasms - see _walking_steps()). Best is a tile with no deposit next to it
 ## (so a colony's start deposits are spread out, not clustered for short
 ## belt lines), then one on the resource's usual terrain; failing a spaced
 ## tile it takes a crowded one. Returns whether there was room.
 func _add_deposit_at(spot: Vector2i, type: ResourceDeposit.Type, distance: int,
 		hub_spots: Array[Vector2i], rng: RandomNumberGenerator) -> bool:
 	var buckets: Array = [[], [], [], []]  # Spaced+usual, spaced, crowded+usual, crowded.
+	var steps := _walking_steps(spot, distance)
 	for h in Hex.within(spot, distance):
 		var tile := map.get_tile(h)
-		if tile == null or Hex.distance(h, spot) != distance or tile.deposit != null \
+		if tile == null or steps.get(h, -1) != distance or tile.deposit != null \
 				or not tile.is_passable() or h in hub_spots:
-			continue
-		if map.find_path(spot, h).is_empty():
 			continue
 		var crowded := Hex.neighbors(h).any(func(n: Vector2i) -> bool:
 			return map.get_tile(n) != null and map.get_tile(n).deposit != null)

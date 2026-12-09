@@ -95,8 +95,11 @@ func process_turn(player: Player) -> void:
 # --- Healing -----------------------------------------------------------------
 
 ## Whether this room heals units like `unit` (when they're hurt) - see
-## UnitTypeInfo.healing_room_id.
+## UnitTypeInfo.healing_room_id. Never a Guard: they heal only in a Guard
+## Room (see GuardRoom).
 func heals_unit(unit: Unit) -> bool:
+	if unit is GuardUnit:
+		return false
 	return UnitTypeInfo.of(unit.unit_type).healing_room_id == id
 
 

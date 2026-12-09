@@ -39,8 +39,6 @@ extends RefCounted
 ##   {"order": "research", "tech": tech id}   (see Tech, TechTrees)
 ##   {"order": "cancel_research", "tech": tech id}
 ##   {"order": "repair_hub"}   1 health back for Player.HUB_REPAIR_COST, once a turn
-##   {"order": "recruit_guard", "at": [x, y]}   a Guard at the hub, an FOB or a
-##       Supply Depot (see Fobs.recruit_guard())
 ##   {"order": "sally_out", "at": [x, y], "on": bool}   everyone in our besieged
 ##       hub, FOB or depot comes out to fight next turn - or not (see Sallies)
 ##   {"order": "heal_at_hub", "unit": id}   a hurt unit inside an FOB or depot goes
@@ -162,11 +160,6 @@ static func repair_hub() -> Dictionary:
 	return {"order": "repair_hub"}
 
 
-## Recruits a Guard at `at`: the hub, or one of our FOBs or depots.
-static func recruit_guard(at: Vector2i) -> Dictionary:
-	return {"order": "recruit_guard", "at": [at.x, at.y]}
-
-
 ## Everyone inside our besieged hub, FOB or depot at `at` sallies out at the
 ## start of next turn (`on`), or that's called off.
 static func sally_out(at: Vector2i, on: bool) -> Dictionary:
@@ -197,6 +190,10 @@ static func debug_resources() -> Dictionary:
 
 const DEBUG_RESOURCE_AMOUNT := 50
 
+## Why no order can be given to a Guard (see GuardUnit): the only say the
+## player has over them is a Sally out from a besieged base.
+const GUARD_REFUSAL := "Guards follow their own standing orders - the only order that reaches them is Sally out"
+
 
 # --- Carrying them out -----------------------------------------------------
 
@@ -213,6 +210,8 @@ func _carry_out(faction: int, order: Dictionary) -> String:
 	var player := get_player(faction)
 	if player == null or player.collapsed:
 		return "no such colony"
+	if order.has("unit") and _own_unit(player, order) is GuardUnit:
+		return GUARD_REFUSAL  # Guards look after themselves (see Fobs.settle_guard()).
 	match order.get("order", ""):
 		"mission":
 			var unit := _own_unit(player, order)
@@ -321,8 +320,6 @@ func _carry_out(faction: int, order: Dictionary) -> String:
 			return "" if player.cancel_research(str(order.get("tech", ""))) else "not being researched"
 		"repair_hub":
 			return player.repair_hub()
-		"recruit_guard":
-			return player.fobs.recruit_guard(_to_hex(order.get("at")))
 		"sally_out":
 			return player.fobs.set_sally(_to_hex(order.get("at")), bool(order.get("on")))
 		"skip_healing":
@@ -372,6 +369,8 @@ func get_player(faction: int) -> Player:
 ## that kind of mission at all, is at home, and can be paid for (or, for a
 ## mission that can wait for payment - a one-off build - waited for).
 static func get_invalid_reason(player: Player, unit: Unit, m: Mission) -> String:
+	if unit is GuardUnit:
+		return GUARD_REFUSAL
 	var on_guard := unit.mission is GuardMission and unit.is_inside_fob()
 	var intercepting := unit.mission is InterceptMission and unit.can_cancel_mission()
 	if intercepting and m.get_kind() == InterceptMission.kind_name():
@@ -380,11 +379,11 @@ static func get_invalid_reason(player: Player, unit: Unit, m: Mission) -> String
 		return "%s is already out" % unit.display_name
 	if unit.refit_turns_left > 0:
 		return "%s is refitting (%d turn(s) left)" % [unit.display_name, unit.refit_turns_left]
-	var guarding := on_guard or (unit.room_id == Fobs.GUARD_ROOM and unit.is_inside_fob())
+	var guarding := on_guard or (unit.is_inside_fob() and player.fobs.is_depot(unit.base))
 	var post: Variant = Postings.get_post(m)
 	var moving := post != null and Postings.needs_move(unit, post)
 	if guarding and not moving and not m.get_kind() in [RebaseMission.kind_name(), HealAtHubMission.kind_name()]:
-		return "%s is on Guard - its only orders are Rebase, Heal at hub, and Guard or QRF somewhere else (drag it out of the Guard Room for others)" % unit.display_name
+		return "%s is on Garrison - its only orders are Rebase, Heal at hub, and Garrison or QRF somewhere else" % unit.display_name
 	var in_hangar := unit.flies and player.get_quarters_for(unit) != null and unit.room_id == player.get_quarters_for(unit).id
 	if unit.room_id != MissionBriefingRoom.ID and not guarding and not in_hangar:
 		return "%s must be in Mission Briefing to get orders" % unit.display_name

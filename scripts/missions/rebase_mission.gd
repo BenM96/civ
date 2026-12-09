@@ -71,7 +71,7 @@ func _place_name() -> String:
 func get_description() -> String:
 	var duty := _duty(unit) if unit else then_duty
 	if duty != "":
-		return "%s at %s" % ["Guard" if duty == "guard" else "QRF", _place_name()]
+		return "%s at %s" % ["Garrison" if duty == "guard" else "QRF", _place_name()]
 	return "Rebase to %s" % _place_name()
 
 
@@ -103,7 +103,7 @@ func get_invalid_reason(u: Unit) -> String:
 	if not u.player.fobs.is_valid_base(target):
 		return "pick your hub or one of your FOBs or Supply Depots"
 	if u.player.fobs.is_depot(target) and (u is BattleGroupUnit or u.battle_group_id != 0) and _duty(u) != "guard":
-		return "battle groups can only be based at a Supply Depot to guard it (give Guard)"
+		return "battle groups can only be based at a Supply Depot to garrison it (give Garrison)"
 	if u.player.fobs.is_locked_in(u):
 		return "enemy Infantry are about to storm its base - nobody can leave"
 	if target == u.home_hex() and u.hex == target:

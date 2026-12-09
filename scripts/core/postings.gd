@@ -44,10 +44,10 @@ static func needs_move(unit: Unit, post: Vector2i) -> bool:
 static func get_place_refusal(player: Player, kind: String, h: Vector2i) -> String:
 	if kind == "guard":
 		if h == player.hex or not player.fobs.is_valid_base(h):
-			return "pick one of your FOBs or Supply Depots (the hub has no Guard Room)"
+			return "pick one of your FOBs or Supply Depots (the hub has no Garrison)"
 		return ""
 	if h != player.hex and (not player.fobs.is_valid_base(h) or player.fobs.is_depot(h)):
-		return "pick your hub or one of your FOBs (a depot's units are on Guard)"
+		return "pick your hub or one of your FOBs (a depot's units are on Garrison)"
 	return ""
 
 
@@ -58,7 +58,7 @@ static func get_refusal(player: Player, unit: Unit, kind: String, post: Vector2i
 	if place != "":
 		return place
 	if unit is GuardUnit:
-		return "Guards stay at the base they were recruited at"
+		return Orders.GUARD_REFUSAL
 	if not unit.can_take(kind):
 		return "%s can't %s" % [unit.display_name, kind]
 	if not unit.can_take(RebaseMission.kind_name()):
@@ -134,4 +134,4 @@ static func take_up_duties(player: Player) -> void:
 
 
 static func _duty_name(kind: String) -> String:
-	return "Guard" if kind == "guard" else "QRF duty"
+	return "Garrison" if kind == "guard" else "QRF duty"

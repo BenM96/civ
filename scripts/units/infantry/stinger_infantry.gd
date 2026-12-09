@@ -9,7 +9,7 @@ func _init() -> void:
 	unit_name = "Stinger Infantry"
 	short_name = "ST"
 	add_specialist_cost()
-	train_turns = 3
+	train_turns = 1
 	#                    civilian, infantry, armour, air
 	damage = damage_vs(6, 3, 3, 10)
 	body_color = Color(0.85, 0.4, 0.55)

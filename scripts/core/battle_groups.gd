@@ -597,7 +597,7 @@ func _join_guard(group: BattleGroupUnit) -> void:
 		if u.room_id == MedBayRoom.ID or u.room_id == Fobs.WORKSHOP or not u.can_take(GuardMission.kind_name()):
 			continue
 		if player.assign_mission(u, GuardMission.new(group.home_hex())):
-			player.unit_event.emit("%s is back on Guard with %s" % [u.display_name, group.display_name])
+			player.unit_event.emit("%s is back on Garrison with %s" % [u.display_name, group.display_name])
 
 
 ## On QRF duty: units home, healed and with nothing to do go back on the

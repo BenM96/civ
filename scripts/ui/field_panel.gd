@@ -181,6 +181,8 @@ func _buttons(show_unit: Unit, unit: Unit) -> HBoxContainer:
 	var show := UiStyle.make_button("Show", func() -> void: hud.focus_requested.emit(shown))
 	show.tooltip_text = "Centre the camera on %s" % ("the group" if unit is BattleGroupUnit else unit.display_name)
 	row.add_child(show)
+	if unit is GuardUnit:
+		return row  # Guards take no orders: they come home by themselves.
 	var u := unit
 	if unit.can_cancel_mission() and not unit is BattleGroupUnit:
 		var cancel := UiStyle.make_button("Cancel", func() -> void: hud.cancel_mission_requested.emit(u))
@@ -226,7 +228,12 @@ static func make_unit_row(p_hud: Hud, unit: Unit, text_width := 240.0) -> HBoxCo
 	status.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(status)
 	var u := unit
-	if unit.battle_group_id != 0:
+	if unit is GuardUnit:
+		var show_guard := UiStyle.make_button("Show", func() -> void: p_hud.focus_requested.emit(u))
+		show_guard.tooltip_text = "Centre the camera on this Guard. Guards take no orders: they come home by themselves."
+		show_guard.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		row.add_child(show_guard)
+	elif unit.battle_group_id != 0:
 		# Its group's star is recalled (or called off) instead.
 		var show_member := UiStyle.make_button("Show", func() -> void: p_hud.focus_requested.emit(u))
 		show_member.tooltip_text = "Centre the camera on this unit. It's in a battle group: recall the group's star to bring the whole group home."

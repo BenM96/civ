@@ -2,7 +2,7 @@ class_name ConveyorBuildable
 extends Buildable
 ## One tile of conveyor belt. A continuous line of belts from an extractor to
 ## the hub carries the extractor's output home every turn. Must be built on a
-## foundation (or a bridge). Extractors are built on top of a belt. Costs
+## foundation (never a bridge). Extractors are built on top of a belt. Costs
 ## Titanium, more the further from the hub or nearest linked Supply Depot
 ## (see get_cost_at()).
 
@@ -48,6 +48,8 @@ func get_site_reason(map: HexMap, h: Vector2i) -> String:
 	var tile := map.get_tile(h)
 	if tile == null or not tile.is_passable():
 		return "can't build on impassable ground"
+	if tile.terrain == Terrain.Type.BRIDGE:
+		return "belts can't run over a bridge"
 	if tile.structure != Structure.Type.NONE:
 		return "already has a %s" % Structure.get_display_name(tile.structure)
 	return ""  # Deposits too: a belt there is the base for an Extractor.

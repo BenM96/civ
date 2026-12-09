@@ -12,7 +12,7 @@ func _init() -> void:
 	short_name = "B"
 	silhouette = "lancaster"
 	add_specialist_cost()
-	train_turns = 5
+	train_turns = 1
 	allowed_missions = ["carpet_bomb"]
 	air_duty = STANDBY  # Bombers can't intercept.
 	#                    civilian, infantry, armour, air

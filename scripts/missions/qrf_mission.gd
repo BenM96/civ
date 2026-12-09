@@ -133,6 +133,8 @@ func prepare() -> void:
 		return  # Out chasing (or fighting, or on the way to its base): decides once there.
 	if turns_left == 0:
 		complete()
+	elif unit is GuardUnit and unit.is_injured():
+		complete()  # Off QRF, to its Guard Room to heal (see Fobs.settle_guard()).
 	elif unit.is_injured() and ((base != null and (unit.player.fobs.heals(unit) or unit.is_broken())) \
 			or unit.player.fobs.is_besieged(base_hex())):
 		pass  # Heals inside the FOB (a Medic is there), broke and ran back to it, or can't leave: still on duty.
@@ -142,9 +144,10 @@ func prepare() -> void:
 		complete()
 
 
-## Broke in battle: back on duty once home and healed.
+## Broke in battle: back on duty once home and healed. (Guards go back on
+## duty by themselves - see Fobs.settle_guard().)
 func on_broken() -> void:
-	if turns_left != 0:
+	if turns_left != 0 and not unit is GuardUnit:
 		_leave_to_heal()
 
 

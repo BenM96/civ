@@ -129,12 +129,7 @@ func _ready() -> void:
 	local_player.unit_event.connect(hud.log_event)
 	local_player.units_changed.connect(_refresh_markers)
 	hud.end_turn_requested.connect(_on_end_turn_pressed)
-	hud.section_closed.connect(func(section: Hud.Section) -> void:
-		attention.dismiss_section(section)
-		if section == Hud.Section.FOB:
-			attention.dismiss_guards_at(hud.get_fob_shown())
-		elif section == Hud.Section.HUB:
-			attention.dismiss_guards_at(local_player.hex))
+	hud.section_closed.connect(attention.dismiss_section)
 	hud.mission_requested.connect(targeting.begin)
 	hud.cancel_mission_requested.connect(func(unit: Unit) -> void:
 		if submit(Orders.cancel_mission(unit)) == "":
@@ -203,11 +198,6 @@ func _ready() -> void:
 		var reason := submit(Orders.sally_out(h, on))
 		if reason != "":
 			hud.log_event("Can't sally out: %s" % reason)
-		hud.refresh())
-	hud.recruit_guard_requested.connect(func(h: Vector2i) -> void:
-		var reason := submit(Orders.recruit_guard(h))
-		if reason != "":
-			hud.log_event("Can't recruit a Guard: %s" % reason)
 		hud.refresh())
 	hud.heal_at_hub_requested.connect(func(unit: Unit) -> void:
 		var reason := submit(Orders.heal_at_hub(unit))
@@ -627,9 +617,6 @@ func _skip_blockers() -> Array:
 				func(u: Unit) -> bool: return u.repeats_left == 0).size()
 		# Dismissed ones stay, greyed out: they don't stop auto-skip.
 		var entry := {"text": text, "section": Attention.SECTIONS[issue], "dimmed": not active}
-		if issue == Attention.Issue.GUARDS:
-			entry["section"] = Hud.Section.HUB  # For its tooltip; it opens the base.
-			entry["open"] = _open_guards  # The same Callable each time, so the list isn't rebuilt.
 		entries.append(entry)
 	var by_hex := {}  # Hex -> [ours?, owner, unit names].
 	for contact: Dictionary in turns.get_contacts():
@@ -671,29 +658,7 @@ func _on_end_turn_pressed() -> void:
 		turns.end_turn()
 		return
 	targeting.cancel()
-	_open_issue(issue)
-
-
-func _open_guards() -> void:
-	_open_issue(Attention.Issue.GUARDS)
-
-
-## Opens the panel for `issue`: for Guards, the first base that can recruit
-## one (its FOB panel, or the Central Hub).
-func _open_issue(issue: Attention.Issue) -> void:
-	if issue != Attention.Issue.GUARDS:
-		hud.open_section(Attention.SECTIONS[issue])
-		return
-	var h: Variant = attention.get_guard_base()
-	if h == null:
-		var all := local_player.fobs.get_bases().filter(func(b: Vector2i) -> bool:
-			return local_player.fobs.get_recruit_refusal(b) == "")
-		h = all[0] if not all.is_empty() else local_player.hex
-	if h == local_player.hex:
-		hud.open_section(Hud.Section.HUB)
-	else:
-		camera.focus_on(map.hex_to_world(h))
-		hud.show_fob(local_player, h)
+	hud.open_section(Attention.SECTIONS[issue])
 
 
 ## Enter: ends the turn without stopping at Next.

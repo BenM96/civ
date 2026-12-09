@@ -1,23 +1,23 @@
 Below are things I want to change. Read all of the items and lets make a plan to implement. When you are done and happy commit, merge and push.
 
-have a fob have a foundation on it for free as soon as it is built
+remove mountains, replace them with chasms so the ration of impassable terain stays the same. I want to be able to cross all of it with bridges
+Maybe actultl, lets have chasms only be one hex thick. can we spin up some maps liek this so I can have a look
 
-in mission breinf (FOB) comes up in the unit is in a fob. Make this a button that moves the camera to teh fob
+lets set all build and training turns to 1. I think the limmit should be resources not an arbitary timer
 
-the medic and mechanic symbol clips intot he above hex. Remove the white circle and have it come up at the bottom left of the fob and write left to right
+lets overhall how guards heal and how they trained and used.
+Guards can not be commanded by the player at all, all of their behaviour is pre scripted. So keep the out of mission breifing rooms and all drag and drop actions
+Gurads are on qrf duty (not in depots)
+If a gurad is injured they are taken off qrf and go to the gurad room.
+Guards in the guard room heal 1 hp per turn, one at a time.
+When they are healed they return to qrf
+If there are no units healing a guard is dead then a new one spawns in the guard room with HP 1.
+Guards can not be healed in any other way
+Add a green box to the guard room to show this, liek we do for a med bay
+Keep non guard units out of the guard room. I think we need to add a guard room to the hub. For fobs rename med bay to billet, have medics heal in the billet. Show builders working in a fob show in billets or workshop. For depots rename the med bay to billet also and have units based there go in their respective rooms. If part of a battle group and not healing stick everything under battle group unit in the billet
 
-when trying to reabase a battle group from the battle group hub you cant see the map. when a payer clicks rebase close the hub so they can click on the map
+The onyl way the player can influence the guard units is by ordering a sally out when a structure is under seige, but this is a general command to everything in the structure
 
-lets update it so that if a unit it taken out of a battle group it retuns to base imediatly. Need to have a check to make sure if we have removed the only unit that can do amission in the battel group
+Can you think of any instances where the player would need to order a guard
 
-how much damage do guards and infantry and assult infantry do agaist armour? it should be 2
-
-we need a room at fob for armour to heal. lets call it workshop
-
-If a player is knocked out have their belts not be owned by anyone. Have to to click nexted ebcause i am in enermy teritory is annoying
-
-lets makie it so that units have to both destry and capture fobs in order to take them over. Lets have a new mission call besige. Units that do this on a fob, depo or hub move to the target, place explosices as they do now until all the health is gone. They do not return to hub inbetween. Once all the HP has gone they assault the struture. If the assut is successfull the besiging units rebase into the structure.
-Units can't leave a struture under seige, not even qrf
-If under seige lets add a button for the defender call sally out. It sends all of the units out to try and break the seige. In this fight is the garison and all units on the hexes surounding the structure. Lets have a animation for this. Have it be like the assualt animation where it is kenetic, have units leave the base in the order they are affected.
-
-the alerts that a unit is not healing is annoying. have the unit always return to hub to heal if there is no local healing
+Where the current guard recuitment button is now put the sally out button. Have it grayed out if not under seige.

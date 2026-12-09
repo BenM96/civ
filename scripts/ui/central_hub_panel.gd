@@ -81,7 +81,7 @@ func get_count_text(count: int) -> String:
 
 func fill() -> void:
 	add(_make_health_row())
-	add(make_recruit_row(player.hex))
+	add(make_guard_row(player.hex))
 	add_siege_rows(player.hex)
 	add_note("Drag units between rooms. Hover over a room to see what it's for.")
 	_room_boxes.clear()
@@ -96,8 +96,9 @@ func fill() -> void:
 	add(grid)
 
 
-## While our hub (or FOB or depot) at `h` is besieged: a warning, and the
-## Sally out button (see Sallies) - or, once ordered, a note and Call off.
+## While our hub (or FOB or depot) at `h` is besieged: a warning, and once
+## a sally is ordered, a note saying so (the Sally out button itself is in
+## the Guards row - see make_guard_row()).
 func add_siege_rows(h: Vector2i) -> void:
 	if not player.fobs.is_besieged(h):
 		return
@@ -106,36 +107,30 @@ func add_siege_rows(h: Vector2i) -> void:
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	note.add_theme_color_override("font_color", Color(1.0, 0.45, 0.4))
 	add(note)
+	if player.fobs.is_sallying(h):
+		add(UiStyle.note("Everyone inside sallies out at the start of next turn"))
+
+
+## How many Guards are based at `h` (the hub, or one of our FOBs or depots),
+## and the Sally out button (see Sallies) - greyed out unless it's under
+## siege; once ordered, Call off sally. The Guards look after themselves
+## (see Fobs.update_guards()): a sally is the only say the player has over
+## them.
+func make_guard_row(h: Vector2i) -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	var label := Label.new()
+	label.text = "Guards %d/%d" % [player.fobs.get_guards(h).size(), Fobs.MAX_GUARDS]
+	label.tooltip_text = "Guards defend where they're based and take no orders: on QRF at the hub or an FOB, in a Supply Depot's Guard Room. A hurt Guard goes to the Guard Room to heal (1 HP a turn, one at a time) and back on duty after. While nobody is healing there and there are fewer than %d, a new one arrives at 1 HP - not while it's under siege. They're lost if their FOB or depot is." % Fobs.MAX_GUARDS
+	label.mouse_filter = Control.MOUSE_FILTER_PASS
+	row.add_child(label)
 	var ordered := player.fobs.is_sallying(h)
 	var refusal := "" if ordered else player.fobs.get_sally_refusal(h)
 	var button := UiStyle.make_button("Call off sally" if ordered else "Sally out",
 		func() -> void: hud.sally_requested.emit(h, not ordered))
 	button.disabled = refusal != ""
 	button.tooltip_text = ("Can't: %s.\n\n" % refusal if refusal != "" else "") + \
-		"At the start of next turn everyone inside comes out and fights everyone on the tiles around it, as a normal battle (anyone can break). Survivors go back inside; besiegers that break drop the siege."
-	var row := HBoxContainer.new()
-	row.add_child(button)
-	if ordered:
-		row.add_child(UiStyle.note("Sallying out at the start of next turn"))
-	add(row)
-
-
-## How many Guards are based at `h` (the hub, or one of our FOBs or depots)
-## and the Recruit Guard button (see Fobs.recruit_guard()).
-func make_recruit_row(h: Vector2i) -> HBoxContainer:
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 10)
-	var label := Label.new()
-	label.text = "Guards %d/%d" % [player.fobs.get_guards(h).size(), Fobs.MAX_GUARDS]
-	label.tooltip_text = "Guards defend where they're based: on QRF at the hub or an FOB, in a Supply Depot's Guard Room. They can only do that, and never leave their base for anything else."
-	label.mouse_filter = Control.MOUSE_FILTER_PASS
-	row.add_child(label)
-	var refusal := player.fobs.get_recruit_refusal(h)
-	var button := UiStyle.make_button("Recruit Guard (%s)" % Cost.format(player.fobs.get_guard_cost()),
-		func() -> void: hud.recruit_guard_requested.emit(h))
-	button.disabled = refusal != ""
-	button.tooltip_text = ("Can't: %s.\n\n" % refusal if refusal != "" else "") + \
-		"A new Guard joins straight away, up to %d here. Costs Gold only - and, like training any military unit, makes the next one cost 1 more." % Fobs.MAX_GUARDS
+		"Only while it's under siege. At the start of next turn everyone inside - Guards included - comes out and fights everyone on the tiles around it, as a normal battle (anyone can break). Survivors go back inside; besiegers that break drop the siege."
 	row.add_child(button)
 	return row
 
@@ -344,13 +339,17 @@ func _room_style(room: Room) -> StyleBoxFlat:
 ## A draggable card for a unit: name, HP and what it's doing.
 func _make_unit_card(unit: Unit, room: Room) -> PanelContainer:
 	var card := _card(unit.body_color)
-	var tip := "%s (%s)\n%s\nDrag to another room to move it." % [
-		unit.display_name, Unit.get_type_name(unit.unit_type), unit.get_status_text()]
-	if unit in room.get_healing_queue(player):
-		tip += "\nDrag onto another injured unit here to move it to that place in the healing queue."
+	var guard := unit is GuardUnit  # Looks after itself: can't be moved.
+	var tip := "%s (%s)\n%s" % [unit.display_name, Unit.get_type_name(unit.unit_type), unit.get_status_text()]
+	if guard:
+		tip += "\nGuards take no orders: they go on QRF, and to the Guard Room to heal, by themselves."
+	else:
+		tip += "\nDrag to another room to move it."
+		if unit in room.get_healing_queue(player):
+			tip += "\nDrag onto another injured unit here to move it to that place in the healing queue."
+		card.mouse_default_cursor_shape = Control.CURSOR_DRAG
 	card.tooltip_text = tip
-	card.mouse_default_cursor_shape = Control.CURSOR_DRAG
-	card.set_drag_forwarding(_drag_unit.bind(unit, card), _can_drop.bind(room, unit), _drop.bind(room, unit))
+	card.set_drag_forwarding(Callable() if guard else _drag_unit.bind(unit, card), _can_drop.bind(room, unit), _drop.bind(room, unit))
 	var lines: VBoxContainer = card.get_child(0)
 	var top := HBoxContainer.new()
 	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -368,7 +367,7 @@ func _make_unit_card(unit: Unit, room: Room) -> PanelContainer:
 		hp.modulate = Color(1, 1, 1, 0.6)
 	top.add_child(hp)
 	lines.add_child(_small_text(_activity_text(unit)))
-	if unit in room.get_healing_queue(player):
+	if not guard and unit in room.get_healing_queue(player):
 		lines.add_child(_skip_healing_button(unit))
 	return card
 

@@ -27,7 +27,7 @@ static func buildings() -> Array[GDScript]:
 
 ## The hub's rooms, in the Central Hub panel's order.
 static func rooms() -> Array[GDScript]:
-	return [MissionBriefingRoom, AirlockRoom, MedBayRoom, QrfRoom, BreakRoom, BarracksRoom,
+	return [MissionBriefingRoom, AirlockRoom, MedBayRoom, QrfRoom, GuardRoom, BreakRoom, BarracksRoom,
 		HangarRoom, GarageRoom]
 
 

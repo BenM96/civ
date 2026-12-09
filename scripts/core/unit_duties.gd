@@ -149,6 +149,8 @@ func recall_all() -> int:
 	builder_group_order = {}
 	var count := 0
 	for u in player.units.duplicate():
+		if u is GuardUnit:
+			continue  # Guards stay on duty (they take no orders).
 		u.repeats_left = 0
 		if u.mission == null:
 			continue

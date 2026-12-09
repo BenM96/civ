@@ -11,7 +11,7 @@ func _init() -> void:
 		"linked to the hub - build one on the way to far-off deposits like Electrum and save a lot.\n\n" +
 		"The first costs 5 Titanium + 5 Sediment, and every depot you build adds 5 of each. It " +
 		"comes with 3 free Guards in its Guard Room, and you can Rebase more units there - they " +
-		"only guard it (their only order is Rebase), and a Builder on Medic duty there heals them. " +
+		"wait in its Billet (armour in its Workshop) and only defend it (their only order is Rebase), and a Builder on Medic duty there heals them. " +
 		"Enemy Infantry can storm a depot from next door to capture it (everyone inside defends " +
 		"it, Unbreakable), or knock its 5 health down by demolishing or bombing it; " +
 		"a Builder can Repair it.")

@@ -10,7 +10,7 @@ func _init() -> void:
 	short_name = "F"
 	silhouette = "spitfire"
 	add_specialist_cost()
-	train_turns = 5
+	train_turns = 1
 	#                    civilian, infantry, armour, air
 	damage = damage_vs(6, 6, 2, 10)
 	body_color = Color(0.7, 0.85, 1.0)

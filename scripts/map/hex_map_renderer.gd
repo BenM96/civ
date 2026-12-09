@@ -240,13 +240,6 @@ func _draw_decoration(terrain: Terrain.Type, c: Vector2, h: Vector2i) -> void:
 					b + Vector2(-0.14, 0.08) * s, b + Vector2(-0.05, -0.12) * s,
 					b + Vector2(0.08, -0.08) * s, b + Vector2(0.14, 0.08) * s,
 				]), rock)
-		Terrain.Type.MESA:
-			_canvas.draw_colored_polygon(PackedVector2Array([
-				c + Vector2(-0.55, 0.35) * s, c + Vector2(-0.32, -0.25) * s,
-				c + Vector2(0.32, -0.25) * s, c + Vector2(0.55, 0.35) * s,
-			]), Color(0.4, 0.18, 0.09))
-			_canvas.draw_line(c + Vector2(-0.32, -0.25) * s, c + Vector2(0.32, -0.25) * s,
-				Color(0.85, 0.5, 0.28), 3.0)
 		Terrain.Type.RUBBLE:
 			# Broken concrete slabs and twisted metal.
 			var slab := Color(0.62, 0.58, 0.55)
@@ -265,11 +258,38 @@ func _draw_decoration(terrain: Terrain.Type, c: Vector2, h: Vector2i) -> void:
 			_canvas.draw_line(c + Vector2(-0.35, -0.15) * s, c + Vector2(-0.15, -0.32) * s, rebar, 1.5)
 			_canvas.draw_line(c + Vector2(0.1, 0.32) * s, c + Vector2(0.32, 0.28) * s, rebar, 1.5)
 		Terrain.Type.CHASM, Terrain.Type.BRIDGE:
-			var crack := Color(0.12, 0.05, 0.03)
-			_canvas.draw_polyline(PackedVector2Array([
-				c + Vector2(-0.6, -0.1) * s, c + Vector2(-0.2, 0.1) * s,
-				c + Vector2(0.1, -0.12) * s, c + Vector2(0.6, 0.08) * s,
-			]), crack, 0.18 * s)
+			if chasm_walls:
+				_draw_chasm_walls(c, h)
+
+
+## Whether chasms draw their walls (rock lit at the lip, fading down into
+## the dark) on every side that meets open ground, or are just black.
+static var chasm_walls := true
+
+
+## A chasm's walls: on each side where it meets open ground, a band of rock
+## from the lip down into the black, so it reads as a bottomless pit. Sides
+## shared with more chasm stay open, so a crack runs on unbroken.
+func _draw_chasm_walls(c: Vector2, h: Vector2i) -> void:
+	var s := map.hex_size
+	var lip := Color(0.42, 0.2, 0.1)
+	var deep := Color(0.0, 0.0, 0.0)
+	for n in Hex.neighbors(h):
+		var tile := map.get_tile(n)
+		if tile == null or tile.terrain == Terrain.Type.CHASM or tile.terrain == Terrain.Type.BRIDGE:
+			continue
+		var angle := (Hex.to_pixel(n, s) - c).angle()
+		var a := c + Vector2.from_angle(angle - PI / 6.0) * s
+		var b := c + Vector2.from_angle(angle + PI / 6.0) * s
+		# Bands, each a step deeper and darker, down from the lip.
+		var bands := 4
+		for i in bands:
+			var t0 := 0.42 * i / bands
+			var t1 := 0.42 * (i + 1) / bands
+			var colour := lip.lerp(deep, float(i) / bands)
+			_canvas.draw_colored_polygon(PackedVector2Array([
+				a.lerp(c, t0), b.lerp(c, t0), b.lerp(c, t1), a.lerp(c, t1)]), colour)
+		_canvas.draw_line(a, b, Color(0.75, 0.42, 0.22), 1.5)  # The sunlit edge.
 
 
 func _draw_deposit(deposit: ResourceDeposit, c: Vector2) -> void:

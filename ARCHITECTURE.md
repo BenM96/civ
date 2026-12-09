@@ -168,7 +168,7 @@ Game._ready()
 | 5 | Layout | `UnitStackLayout.arrange()` | Icons on shared tiles are spread out |
 | 6 | Work | `Player.units_work()` → `Unit.do_work()` → `Mission.work()` | Units that didn't move this turn build, harvest, demolish or capture |
 | 7 | Production | `Player.produce()` | Extractors deliver, Research adds Electrum, buildings produce |
-| 8 | Hub | `Player.run_hub()` | Research finishes, buildings finish, training moves on, `Room.process_turn()` (heal, refit, wait timers), FOB healing, the army's regroup check, battle groups (`BattleGroups.update()`: their own regroups), `repeat_orders()` (duties are taken up again from `Unit.rejoin_mission`, regroup joins, repeats, builder group) |
+| 8 | Hub | `Player.run_hub()` | Research finishes, buildings finish, training moves on, `Room.process_turn()` (heal, refit, wait timers), FOB healing, Guard Rooms (`Fobs.update_guards()`: Guards heal, new ones arrive), the army's regroup check, battle groups (`BattleGroups.update()`: their own regroups), `repeat_orders()` (duties are taken up again from `Unit.rejoin_mission`, regroup joins, repeats, builder group) |
 | 9 | Starvation | `Player.starve()` | Biomass production below zero: one unit dies (seeded RNG) |
 | 10 | Victory | `_winners()`, `Player.is_wiped_out()` | Control-point win, eliminations |
 | 11 | Next turn | `Player.finish_turn()` | Network recalculated, `turn += 1`, `Attention.new_turn()` |

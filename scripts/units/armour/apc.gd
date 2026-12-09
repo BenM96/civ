@@ -8,7 +8,7 @@ func _init() -> void:
 	super()
 	unit_name = "APC"
 	short_name = "APC"
-	train_turns = 4
+	train_turns = 1
 	#                    civilian, infantry, armour, air
 	damage = damage_vs(6, 3, 3, 2)
 	body_color = Color(0.6, 0.68, 0.5)

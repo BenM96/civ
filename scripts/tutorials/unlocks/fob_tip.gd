@@ -10,7 +10,7 @@ func _init() -> void:
 		"comes with 3 free Guards inside, on QRF duty.\n\n" +
 		"Give infantry or armour Rebase to base them there. They wait hidden inside, set out from " +
 		"the FOB and come back to it, and on QRF they defend your structures within 5 tiles of it " +
-		"- so an FOB lets you protect far-off extractors. Units in its Guard Room don't go out at " +
+		"- so an FOB lets you protect far-off extractors. Units on Garrison there don't go out at " +
 		"all: they're there to defend it.\n\n" +
 		"Click an FOB to open its panel. It has 5 health, and a Builder can Repair it. Enemy " +
 		"Infantry can storm it: they wait 3 turns next to it - nobody inside can leave meanwhile, " +

@@ -47,8 +47,6 @@ signal location_requested(h: Vector2i)
 signal notice_shown(notice: Dictionary)
 ## Asks to move a unit to `index` in its room's healing queue (see Room).
 signal heal_order_requested(unit: Unit, index: int)
-## Recruit a Guard at the hub, or one of our FOBs or depots (see Fobs.recruit_guard()).
-signal recruit_guard_requested(h: Vector2i)
 ## Sally out from our besieged hub, FOB or depot at `h` (`on`), or call it
 ## off (see Sallies).
 signal sally_requested(h: Vector2i, on: bool)

@@ -654,6 +654,8 @@ func get_room_lock_text(room: Room) -> String:
 ## The open room that heals units like `unit`, or null if there's none - or
 ## if it skips healing (Unit.skips_healing), unless `even_if_skipping`.
 func get_healing_room_for(unit: Unit, even_if_skipping := false) -> Room:
+	if unit is GuardUnit:
+		return null  # Guards heal only in their own base's Guard Room (see Fobs.update_guards()).
 	if unit.skips_healing and not even_if_skipping:
 		return null
 	for room in rooms:
@@ -681,6 +683,8 @@ func get_refit_turns(unit: Unit) -> int:
 ## Why the player can't move `unit` into the room `room_id` right now, or ""
 ## if they can (see move_unit_to_room()).
 func get_room_move_refusal(unit: Unit, room_id: String) -> String:
+	if unit is GuardUnit:
+		return "Guards follow their own standing orders - they can't be moved"
 	if unit.is_inside_fob():
 		return fobs.get_room_move_refusal(unit, room_id)
 	var room := get_room(room_id)
@@ -768,12 +772,15 @@ func _room_for_returning(unit: Unit) -> String:
 ## a unit in a battle group (whose group gives its orders), its quarters
 ## (the Barracks or Garage). A group's star goes to Mission Briefing (while
 ## its group regroups it waits in its quarters - see BattleGroups). Inside a
-## Supply Depot it's based at, the depot's Guard Room (it gets no orders
-## there, only Rebase). Aircraft wait in the Hangar, where Air Command gives
-## their orders.
+## Supply Depot it's based at, the depot's Billet or Workshop (it gets no
+## orders there, only Rebase - see Fobs.waiting_room()). Aircraft wait in the
+## Hangar, where Air Command gives their orders. Guards: their Guard Room
+## (they look after themselves - see Fobs.settle_guard()).
 func get_ready_room(unit: Unit) -> String:
-	if unit.base != null and unit.hex == unit.base and fobs.is_depot(unit.base):
+	if unit is GuardUnit:
 		return Fobs.GUARD_ROOM
+	if unit.base != null and unit.hex == unit.base and fobs.is_depot(unit.base):
+		return Fobs.waiting_room(unit)
 	if unit.flies and get_quarters_for(unit):
 		return get_quarters_for(unit).id  # Aircraft wait in the Hangar (Air Command).
 	if unit.battle_group_id != 0:
@@ -1216,6 +1223,7 @@ func run_hub() -> void:
 	for room in rooms:
 		room.process_turn(self)
 	fobs.heal_all()
+	fobs.update_guards()
 	check_regroup()
 	battle_groups.update()
 	repeat_orders()
@@ -1502,8 +1510,8 @@ func _on_unit_returned(unit: Unit) -> void:
 	var at_fob := unit.hex != hex
 	if at_fob:
 		unit.set_room(fobs.room_for_arriving(unit))
-		if unit.room_id == Fobs.GUARD_ROOM and unit.battle_group_id == 0 and unit.then_duty == "":
-			fobs.put_on_guard(unit)  # A depot's units are on Guard (a group's go with the group).
+		if not unit is GuardUnit and fobs.is_depot(unit.base) and unit.battle_group_id == 0 and unit.then_duty == "":
+			fobs.put_on_guard(unit)  # A depot's units are on Garrison (a group's go with the group).
 	elif unit.refit_turns > 0 and quarters:
 		# Refits in its quarters (repaired at the end), e.g. an aircraft in the Hangar.
 		unit.refit_turns_left = get_refit_turns(unit)
@@ -1531,3 +1539,5 @@ func _on_unit_returned(unit: Unit) -> void:
 		unit_event.emit("%s returned to %s and %s" % [unit.display_name, where, " and ".join(parts)])
 	if unit.then_duty != "" and not unit is BattleGroupUnit:
 		Postings.take_up_duty(self, unit)  # Posted here for Guard or QRF.
+	if unit is GuardUnit:
+		fobs.settle_guard(unit)  # Back on duty, or to the Guard Room to heal.

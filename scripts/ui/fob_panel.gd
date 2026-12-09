@@ -1,21 +1,24 @@
 class_name FobPanel
 extends CentralHubPanel
 ## One of our FOBs or Supply Depots, opened by clicking it on the map (no
-## bottom-bar button): its health, its Guards (with Recruit Guard), and its
-## rooms (see Fobs.get_rooms()) holding the units inside, as cards like the
-## Central Hub's - an FOB's QRF, Mission Briefing, Guard Room, Med Bay
-## (locked until a Builder is on Medic duty here - see MedicMission); a
-## depot's Guard Room and Med Bay. Both
-## have an Airlock, where units given a mission wait to set out at the end
-## of the turn (drag one out to call it off). Units in the Guard Room have
-## a Rebase button, and every hurt unit a Heal at hub button - a battle
+## bottom-bar button): its health, its Guards (with the Sally out button,
+## greyed out unless it's besieged), and its rooms (see Fobs.get_rooms())
+## holding the units inside, as cards like the Central Hub's - an FOB's
+## QRF, Mission Briefing, Guard Room, Billet and Workshop; a depot's Guard
+## Room, Billet and Workshop. Both have an Airlock, where units given a
+## mission wait to set out at the end of the turn (drag one out to call it
+## off). Guards (Guard Room, QRF) can't be moved and have no buttons; the
+## Medics and Mechanics at work show in the Billet and Workshop, with a
+## Recall button. A depot's units have a Rebase button, and every hurt unit
+## a Heal at hub button - a battle
 ## group's block too, for its hurt units here (to the hub and back - see
 ## HealAtHubMission, Player.send_to_heal_at_hub()). Drag a unit between
 ## rooms to take it off QRF or send it to be healed (a "move_room" order, via hud.room_move_requested). Units based here but
 ## out on a mission or away healing at the hub are listed underneath.
 ##
-## The Med Bay heals like a hub room: a green box at the top holds the units
-## being healed now (one per Medic), and the injured units waiting are listed next in
+## The Billet (and Workshop) heal like a hub room while a Medic (Mechanic)
+## is there: a green box at the top holds the units being healed now (one
+## per Medic), and the Guard Room's holds the Guard healing there, and the injured units waiting are listed next in
 ## healing order. Drag one onto another of them to change the order (a
 ## "heal_order" order, via hud.heal_order_requested).
 ##
@@ -45,10 +48,10 @@ func fill() -> void:
 	add(_make_fob_health_row())
 	if player.fobs.get_health(fob) < FobBuildable.MAX_HEALTH:
 		_add_wrapped_note("Damaged: give a Builder Repair (%s each) to restore 1 health." % Cost.format(FobRepairBuildable.COST))
-	add(make_recruit_row(fob))
+	add(make_guard_row(fob))
 	add_siege_rows(fob)
 	if depot:
-		_add_wrapped_note("Ground units can be based here (give them Rebase): they wait in the Guard Room and defend it if it's stormed. Their only order is Rebase.")
+		_add_wrapped_note("Ground units can be based here (give them Rebase): they wait in the Billet (armour in the Workshop) and defend it if it's stormed. Their only order is Rebase.")
 	else:
 		_add_wrapped_note("Ground units can be based here (give them Rebase). Drag units between rooms.")
 
@@ -62,8 +65,6 @@ func fill() -> void:
 		_room_boxes[room_id] = box
 		grid.add_child(box)
 	add(grid)
-
-	_add_carers()
 
 	# Based here but not inside: out on a mission, or gone to the hub to heal.
 	var away: Array[Unit] = []
@@ -84,51 +85,50 @@ func fill() -> void:
 
 
 ## One of the FOB's rooms (see Fobs.ROOMS), as a box the unit cards can be
-## dropped on. The Med Bay is locked while no Medic is here, the Workshop
-## while no Mechanic is.
+## dropped on. The Billet and Workshop show the Medics and Mechanics working
+## there; while there's one, a green box at the top holds the units being
+## healed (repaired) now. The Guard Room's green box holds the Guard healing
+## there.
 func _make_fob_room(room_id: String) -> PanelContainer:
 	var workshop := room_id == Fobs.WORKSHOP
-	var locked := (room_id == MedBayRoom.ID and not player.fobs.is_med_bay_open(fob)) \
-		or (workshop and not player.fobs.is_workshop_open(fob))
+	var treats := room_id == MedBayRoom.ID or workshop
 	var box := PanelContainer.new()
 	box.custom_minimum_size = Vector2(ROOM_WIDTH, 110)
 	var border := BRIEFING_BORDER if room_id == MissionBriefingRoom.ID else ROOM_BORDER
-	box.add_theme_stylebox_override("panel", UiStyle.box_style(LOCKED_COLOR if locked else ROOM_COLOR, border, 1, 6))
-	box.tooltip_text = ("Locked: %s\n\n" % _medic_needed_text(workshop) if locked else "") + Fobs.get_room_description(room_id)
+	box.add_theme_stylebox_override("panel", UiStyle.box_style(ROOM_COLOR, border, 1, 6))
+	box.tooltip_text = Fobs.get_room_description(room_id)
 	box.set_drag_forwarding(Callable(), _can_drop_room.bind(room_id, null), _drop_room.bind(room_id, null))
 	var column := VBoxContainer.new()
 	column.mouse_filter = Control.MOUSE_FILTER_IGNORE  # Drops land on the box.
 	column.add_theme_constant_override("separation", 4)
 	box.add_child(column)
 	var units := player.fobs.get_units_in_room(fob, room_id)
-	var top := HBoxContainer.new()
-	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	if locked:
-		var lock := TextureRect.new()
-		lock.texture = UiStyle.svg_texture(PADLOCK_SVG)
-		lock.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
-		lock.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		top.add_child(lock)
-	var heading := UiStyle.heading(Fobs.get_room_name(room_id) + ("  (%d)" % units.size() if not units.is_empty() else ""))
-	if locked:
-		heading.modulate = Color(1, 1, 1, 0.5)
-	top.add_child(heading)
-	column.add_child(top)
-	if locked:
-		column.add_child(_small_text("Locked - %s" % _medic_needed_text(workshop)))
-		return box
+	column.add_child(UiStyle.heading(Fobs.get_room_name(room_id) + ("  (%d)" % units.size() if not units.is_empty() else "")))
 	var healing_now: Array[Unit] = []
-	if room_id == MedBayRoom.ID or workshop:
-		var slots := player.fobs.get_repair_slots(fob) if workshop else player.fobs.get_heal_slots(fob)
-		column.add_child(_small_text("%d %s%s: %s %d %s at a time, +%d HP a turn" % [
-			slots, "Mechanic" if workshop else "Medic", "" if slots == 1 else "s",
-			("repair" if workshop else "heal") + ("s" if slots == 1 else ""), slots,
-			"armour" if workshop else "infantry", player.fobs.get_heal_rate()]))
-		var queue := player.fobs.get_healing_queue(fob, workshop)
-		for i in mini(slots, queue.size()):
-			if queue[i] in units:
-				healing_now.append(queue[i])
+	var queue: Array[Unit] = []
+	if room_id == Fobs.GUARD_ROOM:
+		column.add_child(_small_text("Heals 1 Guard at a time, +%d HP a turn" % Fobs.GUARD_HEAL_RATE))
+		queue = player.fobs.get_guard_queue(fob)
+		if not queue.is_empty():
+			healing_now.append(queue[0])
 		column.add_child(_make_fob_healing_box(healing_now, room_id))
+	elif treats:
+		var slots := player.fobs.get_repair_slots(fob) if workshop else player.fobs.get_heal_slots(fob)
+		if slots > 0:
+			column.add_child(_small_text("%d %s%s: %s %d %s at a time, +%d HP a turn" % [
+				slots, "Mechanic" if workshop else "Medic", "" if slots == 1 else "s",
+				("repair" if workshop else "heal") + ("s" if slots == 1 else ""), slots,
+				"armour" if workshop else "infantry", player.fobs.get_heal_rate()]))
+			queue = player.fobs.get_healing_queue(fob, workshop)
+			for i in mini(slots, queue.size()):
+				if queue[i] in units:
+					healing_now.append(queue[i])
+			column.add_child(_make_fob_healing_box(healing_now, room_id))
+		else:
+			column.add_child(_small_text("No %s here - nobody is %s. %s" % [
+				"Mechanic" if workshop else "Medic", "repaired" if workshop else "healed",
+				_medic_needed_text(workshop).left(1).to_upper() + _medic_needed_text(workshop).substr(1)]))
+	if not queue.is_empty():
 		# Waiting to heal first, in healing order.
 		var ordered: Array[Unit] = []
 		for u in queue:
@@ -141,7 +141,6 @@ func _make_fob_room(room_id: String) -> PanelContainer:
 	# A battle group's star and units here share one compact block (in the
 	# place of the first of them); units waiting to heal keep their own cards
 	# so the healing queue can still be reordered.
-	var queue := player.fobs.get_healing_queue(fob, workshop)
 	var groups_shown := {}
 	for u in units:
 		if u in healing_now:
@@ -155,29 +154,6 @@ func _make_fob_room(room_id: String) -> PanelContainer:
 	if units.is_empty():
 		column.add_child(UiStyle.note("Empty"))
 	return box
-
-
-## The Builders working inside here on Medic or Mechanic duty (shown on the
-## map as red crosses and wrenches), each with a Recall button to end the
-## duty - they're inside, so they can't be picked on the map.
-func _add_carers() -> void:
-	var carers: Array[Unit] = player.fobs.get_medics(fob) + player.fobs.get_mechanics(fob)
-	if carers.is_empty():
-		return
-	add(UiStyle.heading("Medics and Mechanics (%d)" % carers.size()))
-	for c in carers:
-		var row := HBoxContainer.new()
-		var label := Label.new()
-		var medic := not c.mission is MechanicMission
-		label.text = "%s (%s) - %s" % [c.display_name, "Medic" if medic else "Mechanic",
-			"heals 1 infantry unit here at a time" if medic else "repairs 1 armour unit here at a time"]
-		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		row.add_child(label)
-		var unit := c
-		var recall := UiStyle.make_button("Recall", func() -> void: hud.recall_requested.emit(unit))
-		recall.tooltip_text = "End %s's %s duty: it comes home to the hub." % [c.display_name, (c.mission as MedicMission).role()]
-		row.add_child(recall)
-		add(row)
 
 
 ## What it takes to open the FOB's Med Bay, e.g. "send a Builder here on
@@ -241,15 +217,25 @@ func _make_fob_healing_box(healing: Array[Unit], room_id: String) -> PanelContai
 ## What a unit based here is doing, e.g. "Healing - HP 4/10 (+1 a turn)",
 ## "Waiting for orders" or "Out: heading for the enemy at (3, 4)".
 func _fob_status(u: Unit) -> String:
+	if u.mission is MedicMission and (u.mission as MedicMission).target == fob:
+		return "At work: %s 1 %s unit here at a time" % ["repairs" if u.mission is MechanicMission else "heals",
+			"armour" if u.mission is MechanicMission else "infantry"]
+	if u is GuardUnit and u.is_inside_fob():
+		var guard_healing := player.fobs.get_guard_healing_text(u)
+		if guard_healing != "":
+			return guard_healing
+		if u.mission is QrfMission:
+			return "QRF: standing by"
+		return "On Guard"
 	if u.is_inside_fob():
 		var healing := player.fobs.get_healing_text(u)
 		if healing != "":
 			return healing
 		if u.mission is GuardMission:
-			return "On Guard" + (" - hurt, not healing" if u.is_injured() else "")
+			return "On Garrison" + (" - hurt, not healing" if u.is_injured() else "")
 		if u.state == Unit.State.IN_HUB:
-			if player.fobs.get_room_of(u) == Fobs.GUARD_ROOM:
-				return "Guarding" + (" - hurt, not healing" if u.is_injured() else "")
+			if player.fobs.is_depot(u.base) and u.battle_group_id == 0 and not u is BattleGroupUnit:
+				return "Waiting" + (" - hurt, not healing" if u.is_injured() else "")
 			return "Waiting for orders" if u.needs_orders() else ("Waiting to be healed" if u.room_id == MedBayRoom.ID \
 				else "Waiting to be repaired" if u.room_id == Fobs.WORKSHOP else "Waiting for its group's orders")
 		if u.state == Unit.State.DEPLOYING:
@@ -268,7 +254,11 @@ func _fob_status(u: Unit) -> String:
 func _make_fob_card(u: Unit, status: String, room_id := "") -> PanelContainer:
 	var card := _card(u.body_color)
 	card.tooltip_text = "%s (%s)\n%s" % [u.display_name, Unit.get_type_name(u.unit_type), u.get_status_text()]
-	if room_id != "":
+	if u is GuardUnit:
+		card.tooltip_text += "\nGuards take no orders: they go on duty, and to the Guard Room to heal, by themselves."
+	elif u.mission is MedicMission:
+		card.tooltip_text += "\nAt work here - Recall it to end its duty."
+	if room_id != "" and not u is GuardUnit and not u.mission is MedicMission:
 		card.tooltip_text += "\nDrag to another room to move it."
 		if u in player.fobs.get_healing_queue(fob):
 			card.tooltip_text += "\nDrag onto another injured unit here to move it to that place in the healing queue."
@@ -302,14 +292,23 @@ func _make_fob_card(u: Unit, status: String, room_id := "") -> PanelContainer:
 func _add_card_buttons(lines: VBoxContainer, u: Unit, room_id: String) -> void:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 6)
-	if room_id == Fobs.GUARD_ROOM and u.can_take(RebaseMission.kind_name()):
+	if u is GuardUnit:
+		row.free()
+		return  # Guards take no orders.
+	if u.mission is MedicMission:
+		var recall := UiStyle.make_button("Recall", func() -> void: hud.recall_requested.emit(u))
+		recall.tooltip_text = "End %s's %s duty: it comes home to the hub." % [u.display_name, (u.mission as MedicMission).role()]
+		row.add_child(recall)
+		lines.add_child(row)
+		return
+	if player.fobs.is_depot(fob) and room_id != AirlockRoom.ID and u.battle_group_id == 0 and u.can_take(RebaseMission.kind_name()):
 		var rebase := UiStyle.make_button("Rebase", func() -> void: hud.mission_requested.emit(u, RebaseMission.kind_name(), 1))
 		rebase.tooltip_text = "Pick a new base for %s: the hub, or another FOB or Supply Depot." % u.display_name
 		if player.fobs.is_locked_in(u):
 			rebase.disabled = true
 			rebase.tooltip_text = "Can't: enemy Infantry are about to storm it - nobody can leave."
 		row.add_child(rebase)
-	if u.is_injured() and (room_id == MedBayRoom.ID or room_id == Fobs.WORKSHOP):
+	if u.is_injured() and (room_id == MedBayRoom.ID or room_id == Fobs.WORKSHOP) and player.get_skip_healing_refusal(u) == "":
 		row.add_child(_skip_healing_button(u))
 	if u.is_injured() and room_id != AirlockRoom.ID:
 		row.add_child(_heal_at_hub_button(u))

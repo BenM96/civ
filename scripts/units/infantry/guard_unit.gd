@@ -1,22 +1,27 @@
 class_name GuardUnit
 extends Unit
-## The hub's own defence against early rushes: every colony starts with
-## GUARDS_AT_START of them, on QRF duty with no time limit (see
-## Game._create_player()). They hit as hard as Infantry and are infantry
-## (so they take hits like Infantry and heal in the Med Bay), but they eat
-## no Biomass and can only do QRF duty. They aren't trained: they're
-## recruited straight into the hub, an FOB or a Supply Depot, up to
-## Fobs.MAX_GUARDS each, for Gold only (see Fobs.recruit_guard()). They stay
-## out of Regroup (they're already defending) and out of battle groups.
-## Pentagon icon, like Infantry. Every FOB or depot built comes with
-## FobBuildable.FREE_GUARDS more (on QRF in an FOB, in a depot's Guard Room).
+## A base's own defence: every colony starts with GUARDS_AT_START of them
+## at the hub (see Game._create_player()), and every FOB or depot built
+## comes with FobBuildable.FREE_GUARDS more. They hit as hard as Infantry
+## and are infantry (so they take hits like Infantry), but they eat no
+## Biomass, aren't trained, and look after themselves - the player can't
+## give them any order (see Orders.GUARD_REFUSAL), move them between rooms
+## or send them anywhere. The only say the player has over them is a Sally
+## out from a besieged base, which takes everyone inside (see Sallies).
+##
+## What they do (see Fobs.update_guards(), Fobs.settle_guard()): at the hub
+## or an FOB they stand by on QRF there; at a Supply Depot they wait in its
+## Guard Room. A hurt Guard comes off duty to its base's Guard Room, where
+## the Guards heal 1 HP a turn, one at a time, and go back on duty once
+## healed - they're healed nowhere else (not in a Med Bay, nor by Medics).
+## While nobody is healing in a Guard Room and its base has fewer than
+## Fobs.MAX_GUARDS, a new Guard arrives there at 1 HP (not while the base is
+## besieged). Guards are lost with their FOB or depot. They stay out of
+## Regroup, RTB and battle groups. Pentagon icon, like Infantry.
 
 const NAME := "Guard"
 ## How many Guards every colony starts with.
 const GUARDS_AT_START := 3
-## Gold a recruit costs, before the rise every military unit trained adds
-## (see Fobs.get_guard_cost()).
-const GOLD_COST := 1
 
 
 func _init() -> void:
@@ -33,8 +38,13 @@ func _init() -> void:
 	allowed_missions = ["qrf", "guard"]
 
 
-## QRF only - not Regroup either (they're already defending the hub).
+## QRF and Guard only - not Regroup either (they're already defending).
 func can_take(kind: String) -> bool:
 	if kind == "regroup":
 		return false
 	return super(kind)
+
+
+## Never: Guards get no orders (see Orders.GUARD_REFUSAL).
+func needs_orders() -> bool:
+	return false

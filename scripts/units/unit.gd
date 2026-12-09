@@ -101,7 +101,7 @@ var player: Player
 ## there, comes back there and waits there for orders (inside, off the map)
 ## - except that hurt it goes to the hub to heal first (see return_hex()).
 ## Only ground military units (and battle groups' stars) are ever based at
-## an FOB or depot - and Guards that came with one or were recruited there.
+## an FOB or depot - and Guards that came with one or arrived there.
 var base: Variant = null
 ## Just reached the hub on a Heal at hub mission (see HealAtHubMission):
 ## the hub is home for that moment, so it goes in to be healed rather than
