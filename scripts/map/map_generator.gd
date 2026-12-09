@@ -66,17 +66,17 @@ static func fill_tiles(map: HexMap, seed_value: int) -> void:
 
 ## How winding and far apart the chasms are: the frequency of the noise
 ## whose zero line they follow (lower = longer, straighter, fewer).
-const CHASM_FREQUENCY := 0.035
+const CHASM_FREQUENCY := 0.022
 ## Chasms are broken where a second noise layer is above this, leaving
 ## ways round them on foot (higher = fewer, shorter gaps).
-const CHASM_GAP_LEVEL := 0.5
+const CHASM_GAP_LEVEL := 0.15
 const CHASM_GAP_FREQUENCY := 0.12
 
 
 ## Cuts the map's chasms: one tile thick cracks (any of them can be crossed
 ## with a single bridge) that follow the zero line of a noise layer - long
 ## and winding, with gaps in places (see CHASM_GAP_LEVEL) so most of the
-## land stays joined on foot. About 16% of the map.
+## land stays joined on foot. About 8% of the map, in short broken stretches.
 static func _cut_chasms(map: HexMap, seed_value: int) -> void:
 	var crack := FastNoiseLite.new()
 	crack.seed = seed_value + 3

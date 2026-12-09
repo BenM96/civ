@@ -955,7 +955,7 @@ orange within 20 (10 each; 20 beyond).
 
 Units have 3 movement points. Open ground costs 3 (one tile a turn);
 foundations and bridges cost 1, so foundations triple your speed. Bridges span
-chasms: narrow, one-tile cracks winding across the map (there are no other
+chasms: narrow, one-tile cracks in short broken stretches (there are no other
 impassable tiles). Every bit of open ground can be walked to without a bridge,
 so belt lines can always get round them; a bridge is a shortcut. A bridge
 costs Titanium and Sediment, as much of each as a foundation on its tile
