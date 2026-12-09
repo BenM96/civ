@@ -422,7 +422,7 @@ how many are home. A battle group runs the same regroup for just its own
 units every time it comes home (see Battle groups).
 
 Mission Briefing, the Airlock, the QRF room and the Break Room are open from
-the start. The others show a padlock until you build their building.
+the start. The others show a padlock until you build their building, and sit at the end of the panel until then (after the Guard Room, the last of the open rooms).
 
 | Room | What it's for |
 |---|---|

@@ -89,11 +89,31 @@ func fill() -> void:
 	grid.columns = COLUMNS
 	grid.add_theme_constant_override("h_separation", GAP)
 	grid.add_theme_constant_override("v_separation", GAP)
-	for room in player.rooms:
+	for room in _rooms_in_order():
 		var box := _make_room(room) if player.is_room_open(room) else _make_locked_room(room)
 		_room_boxes[room.id] = box
 		grid.add_child(box)
 	add(grid)
+
+
+## The hub's rooms in the order the panel shows them: the open ones in
+## their usual order (see Registry.rooms()), then the Guard Room (the least
+## important - nobody can be moved in or out), then the locked ones. A room
+## takes its usual place once it's built.
+func _rooms_in_order() -> Array[Room]:
+	var open: Array[Room] = []
+	var last: Array[Room] = []
+	var locked: Array[Room] = []
+	for room in player.rooms:
+		if not player.is_room_open(room):
+			locked.append(room)
+		elif room is GuardRoom:
+			last.append(room)
+		else:
+			open.append(room)
+	open.append_array(last)
+	open.append_array(locked)
+	return open
 
 
 ## While our hub (or FOB or depot) at `h` is besieged: a warning, and once
