@@ -16,7 +16,8 @@ extends RefCounted
 ## "structure": Structure.Type (NONE for a hub), "owner": faction,
 ## "health_before", "health_after", "max", "destroyed": bool (flattened -
 ## only our own base, demolished; besieged ones stop at 0 health and are
-## stormed - see SiegeMission), "area": snapshot_area() of the hexes as
+## stormed - see SiegeMission), "hits": units the bombs hurt
+## [{"id", "damage", "hp" (left), "died"}], "area": snapshot_area() of the hexes as
 ## they were (belts and extractors only, else {}), "siege": the besieged
 ## hub, FOB or depot a belt was blown up next to (see snapshot_line()) or
 ## {}, "message"}.
@@ -90,6 +91,18 @@ static func snapshot_flattened(map: HexMap, h: Vector2i) -> Dictionary:
 		"hexes": hexes, "area": snapshot_area(map, hexes), "siege": {}, "name": DemolitionBuildable.describe(tile)}
 
 
+## A battle report's tiles (its hexes and every tile round its first core
+## hex) as snapshot_area(), taken when the battle is fought: its replay
+## (BattleView) draws them as they were then, not after this turn's
+## bombing, blasts and building (which happen later in the turn).
+static func snapshot_battle(map: HexMap, report: Dictionary) -> Dictionary:
+	var hexes: Array[Vector2i] = []
+	for h: Vector2i in report["hexes"] + Hex.neighbors(report["core"][0]):
+		if map.has_tile(h) and not h in hexes:
+			hexes.append(h)
+	return snapshot_area(map, hexes)
+
+
 ## `hexes` as the map draws them now, for a replay to draw later as they
 ## were: hex -> {"tile": a copy of the HexTile, "hub": the faction whose hub
 ## is there or Faction.NONE, "belt": ConveyorBuildable.belt_picture() if the
@@ -115,7 +128,9 @@ static func snapshot_area(map: HexMap, hexes: Array[Vector2i]) -> Dictionary:
 
 ## `actor` just hit `h` (`kind`: "demolish" or "bomb"); `before` was
 ## snapshot() just before. Does nothing if it wasn't a hub, FOB or depot.
-static func record(map: HexMap, kind: String, h: Vector2i, actor: Unit, before: Dictionary) -> void:
+## hits: units its bombs hurt (see CarpetBombMission._bomb_units()).
+static func record(map: HexMap, kind: String, h: Vector2i, actor: Unit, before: Dictionary,
+		hits: Array[Dictionary] = []) -> void:
 	if before.is_empty():
 		return
 	var after := snapshot(map, h)
@@ -124,7 +139,8 @@ static func record(map: HexMap, kind: String, h: Vector2i, actor: Unit, before: 
 	if not after.is_empty() and after["owner"] == before["owner"] and after["hub"] == before["hub"]:
 		health = after["health"]
 		gone = false
-	map.strikes.append({"kind": kind, "hex": h, "actor": actor, "before": before, "after": health, "gone": gone})
+	map.strikes.append({"kind": kind, "hex": h, "actor": actor, "before": before, "after": health, "gone": gone,
+		"hits": hits})
 
 
 ## "Cyan colony's FOB", or just "Foundation" for something nobody owns.
@@ -143,7 +159,8 @@ static func reports(map: HexMap) -> Array[Dictionary]:
 		var key := "%s %s" % [strike["kind"], strike["hex"]]
 		if not by_key.has(key):
 			var actors: Array[Unit] = []
-			by_key[key] = {"first": strike, "actors": actors, "after": strike["after"], "gone": false}
+			var hits: Array[Dictionary] = []
+			by_key[key] = {"first": strike, "actors": actors, "after": strike["after"], "gone": false, "hits": hits}
 			result.append({"key": key})
 		var group: Dictionary = by_key[key]
 		var actor: Unit = strike["actor"]
@@ -151,13 +168,15 @@ static func reports(map: HexMap) -> Array[Dictionary]:
 			group["actors"].append(actor)
 		group["after"] = strike["after"]
 		group["gone"] = strike["gone"]
+		group["hits"].append_array(strike["hits"])
 	for i in result.size():
 		var group: Dictionary = by_key[result[i]["key"]]
-		result[i] = _make_report(map, group["first"], group["actors"], group["after"], group["gone"])
+		result[i] = _make_report(map, group["first"], group["actors"], group["after"], group["gone"], group["hits"])
 	return result
 
 
-static func _make_report(map: HexMap, first: Dictionary, actors: Array[Unit], health_after: int, gone: bool) -> Dictionary:
+static func _make_report(map: HexMap, first: Dictionary, actors: Array[Unit], health_after: int, gone: bool,
+		hits: Array[Dictionary]) -> Dictionary:
 	var h: Vector2i = first["hex"]
 	var before: Dictionary = first["before"]
 	var hexes: Array[Vector2i] = [h]
@@ -169,6 +188,9 @@ static func _make_report(map: HexMap, first: Dictionary, actors: Array[Unit], he
 				hexes.append(n)
 	var siege: Dictionary = before.get("siege", {})
 	var shown: Array[Unit] = actors.duplicate()
+	for hit in hits:
+		if not hit["unit"] in shown:
+			shown.append(hit["unit"])  # The dead too, to be seen dying.
 	for u in map.get_units_in_world():
 		if u in shown or not u.hex in hexes or u.is_inside_fob() or u.health <= 0 or u is BattleGroupUnit:
 			continue
@@ -181,6 +203,23 @@ static func _make_report(map: HexMap, first: Dictionary, actors: Array[Unit], he
 	var outcome := "destroyed" if gone else "%d/%d health left%s" % [health_after, before["max"],
 		" - they'll storm it" if health_after <= 0 else ""]
 	var units := Combat.describe_units(shown)
+	# Each unit hit as it was before the first bomb, then every hit on it.
+	var hit_list: Array[Dictionary] = []
+	var killed := 0
+	for hit in hits:
+		var u: Unit = hit["unit"]
+		if not hit_list.any(func(e: Dictionary) -> bool: return e["id"] == u.id):
+			units[u.id]["hp"] = hit["hp_before"]
+		hit_list.append({"id": u.id, "damage": hit["damage"], "hp": hit["hp_before"] - hit["damage"], "died": hit["died"]})
+		if hit["died"]:
+			killed += 1
+	var hit_text := ""
+	if not hits.is_empty():
+		var hurt := {}
+		for hit in hits:
+			hurt[hit["unit"]] = true
+		hit_text = ", hitting %d unit%s%s" % [hurt.size(), "" if hurt.size() == 1 else "s",
+			" (%d killed)" % killed if killed > 0 else ""]
 	# An attacker further off (a besieger posted two tiles from the belt it
 	# blew up) is shown on the nearest tile of the replay's.
 	for u in actors:
@@ -196,11 +235,11 @@ static func _make_report(map: HexMap, first: Dictionary, actors: Array[Unit], he
 		"events": [], "actors": actors.map(func(u: Unit) -> int: return u.id), "attacker": attacker,
 		"hub": before["hub"], "structure": before["structure"], "owner": before["owner"],
 		"health_before": before["health"], "health_after": health_after, "max": before["max"],
-		"destroyed": gone, "area": before.get("area", {}), "siege": siege,
+		"destroyed": gone, "area": before.get("area", {}), "siege": siege, "hits": hit_list,
 		"name": before.get("name", ""),
 		"message": "%s at (%d, %d)%s %s by %s: %s" % [owned_name(before), h.x, h.y,
 			"" if siege.is_empty() else " outside their besieged %s" % name_of(siege), verb,
-			Faction.get_display_name(attacker).to_lower(), outcome],
+			Faction.get_display_name(attacker).to_lower(), outcome + hit_text],
 	}
 
 

@@ -28,5 +28,7 @@ static func resolve(map: HexMap, turn: int) -> Array[Dictionary]:
 		for h: Vector2i in bases:
 			if player.fobs.get_sally_refusal(h) != "":
 				continue  # The siege ended, say, or nobody's left inside.
-			reports.append(Combat.resolve_sally(map, h, player, player.fobs.get_sally_units(h), turn))
+			var report := Combat.resolve_sally(map, h, player, player.fobs.get_sally_units(h), turn)
+			report["tiles"] = StructureStrikes.snapshot_battle(map, report)  # For the replay.
+			reports.append(report)
 	return reports

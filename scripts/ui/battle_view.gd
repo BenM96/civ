@@ -104,20 +104,20 @@ var _running_in := {}
 var _sally := false
 
 ## What stands on the battle's tiles (belts, extractors, FOBs...) as the map
-## draws them, captured when the replay opens (see
-## StructureStrikes.snapshot_area(), ReplayMap).
+## drew them when the battle was fought (the report's "tiles" - so a tile
+## bombed or blown up later that turn still shows as it was), else as it
+## draws them when the replay opens (see StructureStrikes.snapshot_battle(),
+## ReplayMap).
 var _area := {}
 
 
 func setup(report: Dictionary, map: HexMap) -> void:
 	_report = report
 	_map = map
-	if map:
-		var hexes: Array[Vector2i] = []
-		for h: Vector2i in report["hexes"] + Hex.neighbors(report["core"][0]):
-			if map.has_tile(h) and not h in hexes:
-				hexes.append(h)
-		_area = StructureStrikes.snapshot_area(map, hexes)
+	if report.has("tiles"):
+		_area = report["tiles"]
+	elif map:
+		_area = StructureStrikes.snapshot_battle(map, report)
 	for id in report["units"]:
 		var u: Dictionary = report["units"][id]
 		_units[id] = {"base": Vector2.ZERO, "offset": Vector2.ZERO, "scale": 1.0, "alpha": 1.0,
@@ -820,7 +820,7 @@ func _draw() -> void:
 		for h: Vector2i in _shown_hexes():
 			if (h in _report["core"]) != in_core:
 				continue
-			var tile := _map.get_tile(h) if _map else null
+			var tile: HexTile = _area[h]["tile"] if _area.has(h) else (_map.get_tile(h) if _map else null)
 			var color := Terrain.get_color(tile.terrain) if tile else Color(0.82, 0.42, 0.2)
 			var corners := Hex.corners(_hex_center(h), _hex_size * 0.97)
 			draw_colored_polygon(corners, color if in_core else color.darkened(0.15))

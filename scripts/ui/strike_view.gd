@@ -65,7 +65,7 @@ func setup(report: Dictionary, map: HexMap) -> void:
 	_health = float(report["health_before"])
 	for id in report["units"]:
 		var u: Dictionary = report["units"][id]
-		_units[id] = {"base": Vector2.ZERO, "offset": Vector2.ZERO, "alpha": 1.0, "radius": 20.0,
+		_units[id] = {"base": Vector2.ZERO, "offset": Vector2.ZERO, "alpha": 1.0, "radius": 20.0, "hp": float(u["hp"]),
 			"air": int(u["unit_type"]) == Unit.UnitType.AIR, "heading": PI / 2.0}
 
 
@@ -275,9 +275,38 @@ func _blow_up() -> void:
 			_rubble = true)
 	_blasts.erase(blast)
 	_shake = Vector2.ZERO
+	await _bomb_hits()
 	if not destroyed:
 		_popup("%d/%d health%s" % [int(after), int(_report["max"]), " - storm it!" if after <= 0 else ""],
 			c + Vector2(0, _hex_size * 0.55), Color(1.0, 0.85, 0.4))
+
+
+## The units the bombs hurt: their health bars drop, and the dead fade away
+## (see CarpetBombMission._bomb_units()).
+func _bomb_hits() -> void:
+	var hits: Array = _report.get("hits", [])
+	if hits.is_empty():
+		return
+	var start := {}  # id -> HP shown now
+	var end := {}  # id -> HP after every bomb
+	var dying: Array = []
+	for hit: Dictionary in hits:
+		var id: int = hit["id"]
+		if not start.has(id):
+			start[id] = float(_units[id]["hp"])
+		end[id] = float(hit["hp"])
+		if hit["died"] and not id in dying:
+			dying.append(id)
+	_sound("death" if not dying.is_empty() else "hit")
+	await _animate(0.6, func(t: float) -> void:
+		for id in start:
+			_units[id]["hp"] = lerpf(start[id], end[id], t))
+	if dying.is_empty():
+		await _wait(0.4)
+		return
+	await _animate(0.8, func(t: float) -> void:
+		for id in dying:
+			_units[id]["alpha"] = 1.0 - t)
 
 
 ## A bomb landing: a quick flash and puff (no damage shown yet).
@@ -532,7 +561,18 @@ func _draw_unit(id: int, v: Dictionary) -> void:
 	var unit_name: String = info["name"]
 	if r < 20.0:
 		unit_name = "%s %s" % [info["short"], unit_name.get_slice(" ", unit_name.get_slice_count(" ") - 1)]
-	_draw_centered(ThemeDB.fallback_font, unit_name, pos + Vector2(0, r * 1.35 + text_size), text_size, Color(1, 1, 1, v["alpha"]))
+	if v["air"]:
+		_draw_centered(ThemeDB.fallback_font, unit_name, pos + Vector2(0, r * 1.35 + text_size), text_size, Color(1, 1, 1, v["alpha"]))
+		return
+	# Ground units: an HP bar (as in BattleView - it drops if bombs hit them),
+	# then the name.
+	var a: float = v["alpha"]
+	var bar := Rect2(pos + Vector2(-r, r * 1.35), Vector2(r * 2.0, maxf(4.0, r * 0.18)))
+	draw_rect(bar, Color(0, 0, 0, 0.85 * a))
+	var fraction := clampf(v["hp"] / float(info["max_hp"]), 0.0, 1.0)
+	var fill := Color(0.4, 0.9, 0.35) if v["hp"] >= info["max_hp"] / 2.0 else Color(0.95, 0.3, 0.25)
+	draw_rect(Rect2(bar.position, Vector2(bar.size.x * fraction, bar.size.y)), Color(fill, a))
+	_draw_centered(ThemeDB.fallback_font, unit_name, Vector2(pos.x, bar.end.y + text_size * 0.9), text_size, Color(1, 1, 1, a))
 
 
 func _draw_ellipse(c: Vector2, radii: Vector2, color: Color) -> void:

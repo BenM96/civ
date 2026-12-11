@@ -819,7 +819,9 @@ Fighter Bombers and Stinger Infantry missiles, and everyone else a single
 bullet (looks only - it doesn't change the damage; storming a hub, FOB or
 depot shows plain bullets). The top of the screen shows each side's initiative (highest fires
 first). **Skip** jumps to the end of one battle; **Skip all battles** (or
-**Space**) skips the rest for that turn at once. Until the replays are over
+**Space**) skips the rest for that turn at once. Each battle is shown on its
+tiles as they were when it was fought, before anything bombed or blown up
+later that turn. Until the replays are over
 the map gives nothing away: units keep the health they had, the dead stay
 put, and units that broke stay where they stood (sharing their tile as
 before) - only then do they step back and the dead fade out.
@@ -838,7 +840,9 @@ battles (when it's your structure or your units, or you can see it):
 - **Bombing**: the Bombers fly slowly over, each dropping a stick of bombs.
   A hub, FOB or depot loses health; anything else they hit (a belt, an
   extractor, a foundation) goes up in one big blast and is left as rubble
-  (a bridge falls into the chasm), drawn as the map draws it.
+  (a bridge falls into the chasm), drawn as the map draws it. Enemy units
+  on the tile watch from its edge; their health bars drop as the bombs
+  land, and any killed fade away.
 - **Storming** a hub, FOB or depot: the attackers stack up outside the door,
   blow it in and fight inside - the Unbreakable defenders marked with a
   shield - ending **Captured!** (a flag goes up in their colour) or
@@ -894,7 +898,7 @@ them. A bridge order goes to just the Builder you picked.
 | Rebase | Infantry, armour | Move the unit's base to one of your FOBs linked to the hub, or back to the hub (see FOBs) |
 | Sortie | Chopper, Fighter, Fighter Bomber | Fly straight to any tile but a hub and fight there (see below) |
 | Intercept | Chopper, Fighter, Fighter Bomber | Stand by in the Hangar and fly at enemy aircraft that come into your territory (see below) |
-| Carpet Bomb | Bomber | Fly to a tile and flatten everything man-made on it, or knock 1 health off an enemy hub, FOB or Supply Depot, in one turn (see below) |
+| Carpet Bomb | Bomber | Fly to a tile and flatten everything man-made on it, or knock 1 health off an enemy hub, FOB or Supply Depot, in one turn; 4 damage to every enemy ground unit there (see below) |
 
 **Aircraft.** Aircraft don't walk, and every flight takes one turn. Before
 anyone on the ground moves, each aircraft on a sortie or carpet bombing
@@ -927,7 +931,11 @@ on standby, in reserve for the next turn.
 **Carpet Bomb.** The Bomber's only mission. Pick something man-made or an
 enemy hub; if the Bomber comes through the battle there, it flattens
 everything man-made on the tile (leaving Rubble, or the Chasm for a bridge)
-or knocks 1 health off the hub, in the same turn. A foundation can't go on
+or knocks 1 health off the hub, in the same turn. The bombs also do **4
+damage to every enemy ground unit on the tile** (not aircraft, nor units
+sheltering inside an FOB there), which can kill them. Anyone on the tile, or
+who walks onto it that turn, fights the Bomber first: the bombs only fall if
+it comes through. A foundation can't go on
 Rubble: a Builder laying foundations (or belts over them) clears it first,
 by itself - a free turn's work - then carries on. Its guns can't hurt ground
 units at all, and do only 2 to aircraft.

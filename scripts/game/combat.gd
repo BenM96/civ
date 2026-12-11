@@ -116,6 +116,8 @@ static func resolve(map: HexMap, battles: Array, turn: int) -> Array[Dictionary]
 		for u in dead:
 			u.player.remove_unit(u)
 		break_off_all(report, fled)
+	for report in reports:
+		report["tiles"] = StructureStrikes.snapshot_battle(map, report)  # For the replay.
 	return reports
 
 

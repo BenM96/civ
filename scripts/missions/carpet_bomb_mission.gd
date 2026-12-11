@@ -9,7 +9,15 @@ extends Mission
 ## Flies like a sortie (see SortieMission): out before anyone on the ground
 ## moves, fights anyone there, and in the air return phase of the same turn
 ## - if it's still on the mission (didn't die or break) - drops its bombs
-## (air_return()) and flies home to refit.
+## (air_return()) and flies home to refit. So anyone on the tile, and anyone
+## who walks onto it that turn, fights it before a bomb falls.
+##
+## The bombs also do BOMB_DAMAGE to every enemy ground unit on the tile
+## (not aircraft, nor anyone sheltering inside an FOB there), which can kill
+## them; they don't break anyone.
+
+## Damage the bombs do to each enemy ground unit on the tile.
+const BOMB_DAMAGE := 4
 
 var target: Vector2i
 ## What was on the tile when the order was given, for messages.
@@ -133,8 +141,29 @@ func air_return() -> void:
 	if before.is_empty():
 		before = StructureStrikes.snapshot_flattened(unit.map, target)  # Belts, extractors...
 	DemolitionBuildable.new().apply(unit.map, target, unit.player.id)
-	StructureStrikes.record(unit.map, "bomb", target, unit, before)  # For the replay.
+	var hits := _bomb_units()
+	StructureStrikes.record(unit.map, "bomb", target, unit, before, hits)  # For the replay.
 	complete()
+
+
+## BOMB_DAMAGE to every enemy ground unit on the tile (lowest id first);
+## the dead are taken out. Returns the hits for the replay: [{"unit",
+## "damage", "hp_before", "died"}].
+func _bomb_units() -> Array[Dictionary]:
+	var hits: Array[Dictionary] = []
+	var victims := unit.map.get_units_at(target).filter(func(u: Unit) -> bool:
+		return not u.flies and u.health > 0 and u.player != null and unit.player.is_enemy(u.player))
+	victims.sort_custom(func(a: Unit, b: Unit) -> bool: return a.id < b.id)
+	for u: Unit in victims:
+		var hp_before := u.health
+		unit.player.damage_dealt += mini(BOMB_DAMAGE, u.health)
+		u.take_damage(BOMB_DAMAGE)
+		hits.append({"unit": u, "damage": BOMB_DAMAGE, "hp_before": hp_before, "died": u.health <= 0})
+	for hit in hits:
+		if hit["died"]:
+			var dead: Unit = hit["unit"]
+			dead.player.remove_unit(dead)
+	return hits
 
 
 func to_dict() -> Dictionary:
