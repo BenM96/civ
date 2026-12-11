@@ -431,10 +431,11 @@ func _setup_turns(start_turn: int) -> void:
 ## moving the camera to each (the rest are only in the event log). Turns
 ## can't be ended until they've finished (or been skipped).
 func _show_battles(reports: Array[Dictionary]) -> void:
-	var ours := group_by_place(reports.filter(_involves_us))
-	for report: Dictionary in reports:
+	var all := merge_bombing(group_by_place(reports))
+	var ours := all.filter(_involves_us)
+	for report: Dictionary in all:
 		if not report in ours:
-			hud.log_event(report["message"])
+			_log_report(report)
 	if ours.is_empty():
 		_reveal_battle_results()
 		return
@@ -455,7 +456,7 @@ func _show_battles(reports: Array[Dictionary]) -> void:
 				center += map.hex_to_world(h)
 			camera.focus_on(center / report["core"].size())
 			skipping = await hud.play_battle(report, map)
-		hud.log_event(report["message"])  # After its replay (or once skipped).
+		_log_report(report)  # After its replay (or once skipped).
 	Unit.hold_air_return = false
 	for colony: Player in map.players.values():
 		for u in colony.units:
@@ -533,6 +534,37 @@ static func group_by_place(reports: Array) -> Array:
 	return result
 
 
+## Each air fight (see BattleView.is_air_fight()) followed by its Bombers'
+## bombing run takes the run with it (as its "bombing"), so they play as
+## one replay: the fight as the Bombers fly over, then their bombs.
+static func merge_bombing(reports: Array) -> Array:
+	var result: Array = []
+	var taken := {}
+	for i in reports.size():
+		if taken.has(i):
+			continue
+		var report: Dictionary = reports[i]
+		if BattleView.is_air_fight(report):
+			for j in range(i + 1, reports.size()):
+				var strike: Dictionary = reports[j]
+				if taken.has(j) or strike.get("kind", "") != "bomb":
+					continue
+				if strike["actors"].any(func(id: int) -> bool: return report["units"].has(id)):
+					report["bombing"] = strike
+					taken[j] = true
+					break
+		result.append(report)
+	return result
+
+
+## A replay's result in the event log (and its bombing run's - see
+## merge_bombing()).
+func _log_report(report: Dictionary) -> void:
+	hud.log_event(report["message"])
+	if report.has("bombing"):
+		hud.log_event(report["bombing"]["message"])
+
+
 ## Whether one replay happened where the other did: either's core tiles (where
 ## the fighting, bombing or blasting was) among the other's tiles.
 static func _same_place(a: Dictionary, b: Dictionary) -> bool:
@@ -568,6 +600,8 @@ func _moves_shown(limit: float) -> void:
 ## StructureStrikes) also plays when it's our structure, or we can see it
 ## happen.
 func _involves_us(report: Dictionary) -> bool:
+	if report.has("bombing") and _involves_us(report["bombing"]):
+		return true
 	for info: Dictionary in report["units"].values():
 		if int(info["faction"]) == local_player.id:
 			return true

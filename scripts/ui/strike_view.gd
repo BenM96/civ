@@ -451,13 +451,9 @@ func _draw() -> void:
 		if not _units[id]["air"]:
 			_draw_unit(id, _units[id])
 	for bomb in _bombs:
-		var p: Vector2 = bomb["pos"]
-		var k := maxf(_hex_size * 0.035, 4.0)
-		draw_colored_polygon(PackedVector2Array([p + Vector2(-0.8, -1.8) * k, p + Vector2(0.8, -1.8) * k,
-			p + Vector2(1.0, 0.8) * k, p + Vector2(0, 2.0) * k, p + Vector2(-1.0, 0.8) * k]), Color(0.15, 0.15, 0.15))
-		draw_line(p + Vector2(-1.1, -1.8) * k, p + Vector2(1.1, -1.8) * k, Color(0.15, 0.15, 0.15), 2.0)  # Fins.
+		draw_bomb(self, bomb["pos"], _hex_size)
 	for blast in _blasts:
-		_draw_blast(blast)
+		draw_blast(self, blast, _hex_size)
 	for id in _units:
 		if _units[id]["air"]:
 			_draw_unit(id, _units[id])
@@ -497,15 +493,28 @@ func _draw_structure() -> void:
 
 ## A health bar under a structure centred at `c`, one notch a point.
 func _draw_health_bar(c: Vector2, health: float, max_health: float) -> void:
-	var s := _hex_size
+	draw_health_bar(self, c, _hex_size, health, max_health)
+
+
+## A hub's, FOB's or depot's health bar under it (centred at `c`, a hex `s`
+## across) on `canvas`, one notch a point. Also used by BattleView.
+static func draw_health_bar(canvas: CanvasItem, c: Vector2, s: float, health: float, max_health: float) -> void:
 	var bar := Rect2(c + Vector2(-0.5, 0.5) * s, Vector2(1.0, 0.1) * s)
-	draw_rect(bar.grow(2.0), Color(0.05, 0.05, 0.05))
+	canvas.draw_rect(bar.grow(2.0), Color(0.05, 0.05, 0.05))
 	var share := clampf(health / max_health, 0.0, 1.0)
 	var fill := Color(0.35, 0.85, 0.35) if share > 0.6 else (Color(1.0, 0.75, 0.2) if share > 0.3 else Color(1.0, 0.3, 0.25))
-	draw_rect(Rect2(bar.position, Vector2(bar.size.x * share, bar.size.y)), fill)
+	canvas.draw_rect(Rect2(bar.position, Vector2(bar.size.x * share, bar.size.y)), fill)
 	for i in range(1, int(max_health)):
 		var x := bar.position.x + bar.size.x * i / max_health
-		draw_line(Vector2(x, bar.position.y), Vector2(x, bar.end.y), Color(0, 0, 0, 0.6), 1.0)
+		canvas.draw_line(Vector2(x, bar.position.y), Vector2(x, bar.end.y), Color(0, 0, 0, 0.6), 1.0)
+
+
+## A falling bomb at `p` on `canvas` (sized for hexes `hex_size` across).
+static func draw_bomb(canvas: CanvasItem, p: Vector2, hex_size: float) -> void:
+	var k := maxf(hex_size * 0.035, 4.0)
+	canvas.draw_colored_polygon(PackedVector2Array([p + Vector2(-0.8, -1.8) * k, p + Vector2(0.8, -1.8) * k,
+		p + Vector2(1.0, 0.8) * k, p + Vector2(0, 2.0) * k, p + Vector2(-1.0, 0.8) * k]), Color(0.15, 0.15, 0.15))
+	canvas.draw_line(p + Vector2(-1.1, -1.8) * k, p + Vector2(1.1, -1.8) * k, Color(0.15, 0.15, 0.15), 2.0)  # Fins.
 
 
 ## A bundle of dynamite, its fuse fizzing.
@@ -526,23 +535,25 @@ func _draw_charge(pos: Vector2) -> void:
 
 ## An explosion `t` (0..1) of the way through: a flash, a fireball and smoke
 ## billowing out.
-func _draw_blast(blast: Dictionary) -> void:
+## An explosion on `canvas`: {"pos", "t" (0..1, how far it's gone), "size" (in
+## hexes `hex_size` across)}. Also used by BattleView.
+static func draw_blast(canvas: CanvasItem, blast: Dictionary, hex_size: float) -> void:
 	var t: float = blast["t"]
 	var pos: Vector2 = blast["pos"]
-	var r: float = blast["size"] * _hex_size
-	draw_circle(pos, r * (0.2 + 0.9 * t), Color(0.25, 0.22, 0.2, 0.55 * (1.0 - t)))  # Smoke.
+	var r: float = blast["size"] * hex_size
+	canvas.draw_circle(pos, r * (0.2 + 0.9 * t), Color(0.25, 0.22, 0.2, 0.55 * (1.0 - t)))  # Smoke.
 	for i in 8:
 		var a := TAU * i / 8.0 + 0.4
-		draw_circle(pos + Vector2.from_angle(a) * r * 0.55 * t, r * 0.22 * (1.0 - t * 0.5), Color(0.3, 0.27, 0.25, 0.5 * (1.0 - t)))
+		canvas.draw_circle(pos + Vector2.from_angle(a) * r * 0.55 * t, r * 0.22 * (1.0 - t * 0.5), Color(0.3, 0.27, 0.25, 0.5 * (1.0 - t)))
 	if t < 0.6:
 		var f := t / 0.6
-		draw_circle(pos, r * (0.15 + 0.5 * f), Color(1.0, 0.45, 0.1, 0.9 * (1.0 - f)))  # Fireball.
-		draw_circle(pos, r * (0.1 + 0.3 * f), Color(1.0, 0.85, 0.35, 1.0 - f))
+		canvas.draw_circle(pos, r * (0.15 + 0.5 * f), Color(1.0, 0.45, 0.1, 0.9 * (1.0 - f)))  # Fireball.
+		canvas.draw_circle(pos, r * (0.1 + 0.3 * f), Color(1.0, 0.85, 0.35, 1.0 - f))
 	if t < 0.15:
-		draw_circle(pos, r * 1.2, Color(1, 1, 0.9, 0.5 * (1.0 - t / 0.15)))  # Flash.
+		canvas.draw_circle(pos, r * 1.2, Color(1, 1, 0.9, 0.5 * (1.0 - t / 0.15)))  # Flash.
 		for i in 10:  # Debris.
 			var a := TAU * i / 10.0
-			draw_line(pos + Vector2.from_angle(a) * r * 0.3, pos + Vector2.from_angle(a) * r * 0.9, Color(0.3, 0.25, 0.2), 3.0)
+			canvas.draw_line(pos + Vector2.from_angle(a) * r * 0.3, pos + Vector2.from_angle(a) * r * 0.9, Color(0.3, 0.25, 0.2), 3.0)
 
 
 func _draw_unit(id: int, v: Dictionary) -> void:

@@ -844,7 +844,18 @@ battles (when it's your structure or your units, or you can see it):
   extractor, a foundation) goes up in one big blast and is left as rubble
   (a bridge falls into the chasm), drawn as the map draws it. Units
   on the tile watch from its edge; their health bars drop as the bombs
-  land, and any killed fade away.
+  land, and any killed fade away. If anyone fought the Bombers there, it's
+  all one fly-past replay (see Air fights below).
+- **Air fights**: a fight with no ground units on both sides (a Bomber's
+  run, a sortie at ground units, interceptors) has no normal battle screen.
+  It plays as a fly-past: the ground units stand on their tiles and the
+  aircraft fly in one at a time from the way of their base, each as it first
+  shoots or is shot at (any that never do come in last); the shots play out
+  as usual - ground fire going up, aircraft shooting each other, the shot
+  down spinning in to burn - and the rest fly off at the end. A Bomber that
+  came through drops its bombs during it, as soon as it's in and the units
+  its bombs hit have done their part in the fight, then the fight carries
+  on.
 - **Storming** a hub, FOB or depot: the attackers stack up outside the door,
   blow it in and fight inside - the Unbreakable defenders marked with a
   shield - ending **Captured!** (a flag goes up in their colour) or
@@ -917,7 +928,8 @@ straight back on standby.
 In battle, aircraft fire in among the other military units and always
 shoot enemy aircraft first. Most ground units do only 2 damage to aircraft; the
 Anti-Aircraft Gun and Stinger Infantry do 10. In the battle replay aircraft
-fly above their hexes, and ones shot down crash and burn.
+fly above their hexes, and ones shot down crash and burn; a fight that's
+all about aircraft plays as a fly-past (see the battle replays under Combat).
 
 **Sortie.** Fly to any tile but a hub and fight whoever is there.
 

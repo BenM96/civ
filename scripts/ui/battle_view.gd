@@ -21,6 +21,20 @@ extends Control
 ## in through the door, then the fight plays out as usual, and it ends with
 ## the structure Captured (a flag in the attacker's colour) or Held.
 ##
+## An air fight (see is_air_fight() - no ground units on both sides: a
+## Bomber's run, a sortie at ground units, interceptors) plays as a
+## fly-past: the ground units are on their tiles, and the aircraft fly in
+## one at a time from the way of their base, each as it first shoots or is
+## shot at (any that never do come last), then the shots play out as usual.
+## If it was a Bomber's run and it came through (the report's "bombing" - a
+## StructureStrikes report, see Game.merge_bombing()), the Bombers pass over
+## the tile dropping their bombs as soon as they're in and the units the
+## bombs hit are done with the fight (see _bomb_moment()) - the rest of the
+## fight carries on after: the big blast, the tile flattened (or
+## the hub's, FOB's or depot's health bar dropping), and the health bars of
+## the units on it dropping, the dead fading away. Then the aircraft fly on
+## off the screen (the Bombers onwards, the rest home).
+##
 ## A sally (report "kind": "sally" - see Sallies) plays as a normal battle
 ## round the besieged hub or base, drawn on its tile: friendly forces outside
 ## it (whose arrival set the sally off) walk into frame first, then the
@@ -47,6 +61,14 @@ const RUN_IN_TIME := 0.8
 ## How long friendly forces take to walk into frame at the start of a sally
 ## they set off (see _relief_arrives()).
 const RELIEF_TIME := 1.6
+## An air fight's aircraft flying in, and off at the end.
+const FLY_IN_TIME := 0.9
+const FLY_OFF_TIME := 1.2
+## A Bomber's pass over the tile, dropping its bombs, and each bomb's fall.
+const BOMB_PASS_TIME := 2.0
+const BOMB_FALL := 0.55
+const BOMBS_EACH := 3
+const BLAST_TIME := 1.2
 ## How far above its hex's centre an aircraft flies, in hex sizes.
 const AIR_HEIGHT := 1.05
 ## Big battles play faster, so no replay runs much longer than this many
@@ -110,6 +132,34 @@ var _sally := false
 ## ReplayMap).
 var _area := {}
 
+## An air fight, played as a fly-past (see the top of this file).
+var _air_fight := false
+## The bombing run that followed it over the same tile (a StructureStrikes
+## report), or {}.
+var _bombing := {}
+## Aircraft id -> the way it flies (from its base towards the fight).
+var _fly_dir := {}
+## Bombs falling: [Vector2], and blasts going off: [{"pos", "t", "size"}]
+## (see StrikeView.draw_blast()).
+var _bombs: Array[Vector2] = []
+var _blasts: Array[Dictionary] = []
+## The bombed tile has been flattened to rubble.
+var _rubble := false
+## The bombed hub's, FOB's or depot's health as shown, or -1 if it has none.
+var _base_health := -1.0
+
+
+## Whether a battle report (see Combat) is an air fight: no more than one
+## colony has ground units in it, so the fighting is all with aircraft.
+static func is_air_fight(report: Dictionary) -> bool:
+	if report.get("kind", "battle") != "battle":
+		return false
+	var ground := {}
+	for info: Dictionary in report["units"].values():
+		if int(info["unit_type"]) != Unit.UnitType.AIR:
+			ground[int(info["faction"])] = true
+	return ground.size() <= 1
+
 
 func setup(report: Dictionary, map: HexMap) -> void:
 	_report = report
@@ -118,6 +168,14 @@ func setup(report: Dictionary, map: HexMap) -> void:
 		_area = report["tiles"]
 	elif map:
 		_area = StructureStrikes.snapshot_battle(map, report)
+	_air_fight = is_air_fight(report)
+	_bombing = report.get("bombing", {}) if _air_fight else {}
+	if not _bombing.is_empty():
+		if int(_bombing["max"]) > 1:
+			_base_health = float(_bombing["health_before"])
+		for hit: Dictionary in _bombing["hits"]:  # Anyone bombed who wasn't in the fight.
+			if not report["units"].has(hit["id"]):
+				report["units"][hit["id"]] = _bombing["units"][hit["id"]]
 	for id in report["units"]:
 		var u: Dictionary = report["units"][id]
 		_units[id] = {"base": Vector2.ZERO, "offset": Vector2.ZERO, "scale": 1.0, "alpha": 1.0,
@@ -140,6 +198,11 @@ func _ready() -> void:
 		title.text = "Assault on %s at %s" % [_structure_name(), _hexes_text()]
 	elif _sally:
 		title.text = "Sally out from %s at %s" % [_structure_name(), _hexes_text()]
+	elif not _bombing.is_empty():
+		var at: Vector2i = _bombing["core"][0]
+		title.text = "Bombing run on %s at (%d, %d)" % [StructureStrikes.owned_name(_bombing), at.x, at.y]
+	elif _air_fight:
+		title.text = "Air battle at %s" % _hexes_text()
 	title.add_theme_font_size_override("font_size", 28)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.set_anchors_preset(Control.PRESET_TOP_WIDE)
@@ -194,9 +257,13 @@ func play() -> void:
 	if _sally:  # Before anything's seen: the garrison inside, the relief off the screen.
 		_hide_garrison()
 		relief = _relief_off_screen()
+	if _air_fight:
+		_hide_aircraft()
 	if _assault:
 		await _walk_up()
 		await _storm_in()
+	elif _air_fight:
+		_sound("bomber_drone" if not _bombing.is_empty() else "battle_start")
 	else:
 		GameAudio.play("battle_start")
 	await _wait(0.2 if _assault else 0.5)
@@ -205,16 +272,29 @@ func play() -> void:
 	if _sally:
 		await _relief_walks_in(relief)
 	var entries := _entry_order(int(_report["attacker"])) if _assault \
-		else _entry_order(int(_report["owner"]), _report["sallying"]) if _sally else {}
+		else _entry_order(int(_report["owner"]), _report["sallying"]) if _sally \
+		else _air_entry_order() if _air_fight else {}
+	var bomb_after := _bomb_moment(entries)
+	var bombed := false
 	for k in _report["events"].size():
 		if _skip:
 			break
+		if _air_fight and entries.has(k):
+			await _fly_in(entries[k])  # Into view before it fires or is hit.
 		for id in entries.get(k, []):
 			if _sally:
 				_burst_out(id)
-			else:
+			elif _assault:
 				_run_in(id)
 		await _shoot(_report["events"][k])
+		if _air_fight and k == bomb_after and not _skip:
+			await _bomb_run()
+			bombed = true
+	if _air_fight:  # Anyone who never fired or was shot at comes in last.
+		await _fly_in(entries.get(-1, []))
+		if not _bombing.is_empty() and not bombed:
+			await _bomb_run()
+		await _fly_off()
 	if _sally:  # Anyone who never fired or was shot at comes out last.
 		for id in entries.get(-1, []):
 			_burst_out(id)
@@ -238,6 +318,8 @@ func play() -> void:
 		await _assault_result()
 	if not _skip:
 		_footer.text = _report["message"]
+		if not _bombing.is_empty():
+			_footer.text += "\n" + _bombing["message"]
 		await _wait(1.6 / _speed)  # Time to read the result (not sped up).
 	finished.emit(_skip_rest)
 
@@ -447,6 +529,222 @@ func _assault_result() -> void:
 	_banner = {"text": "Captured!" if won else "Held!", "color": colour, "t": 0.0, "flash": 0.0, "won": won}
 	await _animate(1.0, func(t: float) -> void: _banner["t"] = t)
 	set_process(true)  # The flag flutters.
+
+## In an air fight, each aircraft by the first shot it fires or takes: shot
+## index -> [ids], -1 for those never in it (see _entry_order()).
+func _air_entry_order() -> Dictionary:
+	var first := {}
+	var events: Array = _report["events"]
+	for k in events.size():
+		for id in [events[k]["from"], events[k]["to"]]:
+			if _units[id]["air"] and not first.has(id):
+				first[id] = k
+	var order := {}
+	var ids := _units.keys()
+	ids.sort()
+	for id in ids:
+		if not _units[id]["air"]:
+			continue
+		var k: int = first.get(id, -1)
+		if not order.has(k):
+			order[k] = []
+		order[k].append(id)
+	return order
+
+
+## The shot after which a Bomber's run drops its bombs (or -1: at the end,
+## once everyone's in): as soon as every Bomber in it has flown in and the
+## units the bombs hit have done all their shooting and being shot at -
+## the bombs come after the fight, so none of them can be shown hurt (or
+## dead) while they still have a part in it. entries: _air_entry_order().
+func _bomb_moment(entries: Dictionary) -> int:
+	if _bombing.is_empty():
+		return -1
+	var moment := -1
+	for id in _bombing["actors"]:
+		if entries.get(-1, []).has(id):
+			return -1  # Never in the shooting: flies in at the end.
+		for k in entries:
+			if (entries[k] as Array).has(id):
+				moment = maxi(moment, k)
+	var hit_ids := {}
+	for hit: Dictionary in _bombing["hits"]:
+		hit_ids[hit["id"]] = true
+	var events: Array = _report["events"]
+	for k in events.size():
+		if hit_ids.has(events[k]["from"]) or hit_ids.has(events[k]["to"]):
+			moment = maxi(moment, k)
+	return moment
+
+
+## Before an air fight: every aircraft out of sight, off the screen the way
+## its base lies (see _fly_in()).
+func _hide_aircraft() -> void:
+	for id in _units:
+		var v: Dictionary = _units[id]
+		if not v["air"]:
+			continue
+		var home := _hex_center(_report["units"][id]["home"])
+		var dir: Vector2 = (v["base"] - home).normalized() if v["base"].distance_to(home) > 1.0 else Vector2.RIGHT
+		_fly_dir[id] = dir
+		v["heading"] = dir.angle() + PI / 2.0
+		v["offset"] = -dir * size.length()
+		v["alpha"] = 0.0
+
+
+## Aircraft fly in (together) from off the screen to their places over the
+## fight, slowing as they arrive, then face the enemy.
+func _fly_in(ids: Array) -> void:
+	if ids.is_empty():
+		return
+	var far := size.length()
+	for id in ids:
+		_units[id]["alpha"] = 1.0
+	_sound("shot_air" if _bombing.is_empty() else "bomber_drone")
+	await _animate(FLY_IN_TIME, func(t: float) -> void:
+		var left := (1.0 - t) * (1.0 - t)  # Slows as it arrives.
+		for id in ids:
+			_units[id]["offset"] = -(_fly_dir[id] as Vector2) * far * left)
+	_aim_aircraft()
+
+
+## The Bombers that came through pass over the tile, each dropping a stick
+## of bombs; then the big blast (see _bomb_blast()).
+func _bomb_run() -> void:
+	var target := _hex_center(_bombing["core"][0])
+	var bombers: Array = _bombing["actors"].filter(func(id: int) -> bool:
+		return _units.has(id) and not _units[id]["dead"] and _units[id]["alpha"] > 0.0)
+	var drops: Array[Dictionary] = []
+	var starts := {}
+	for i in bombers.size():
+		var id: int = bombers[i]
+		starts[id] = _units[id]["offset"]
+		_units[id]["heading"] = (_fly_dir[id] as Vector2).angle() + PI / 2.0
+		for k in BOMBS_EACH:
+			drops.append({"id": id, "t": 0.1 + 0.18 * k + 0.06 * i, "fell": false})
+	var sweep := _hex_size * 0.9
+	var fall := BOMB_FALL / BOMB_PASS_TIME
+	await _animate(BOMB_PASS_TIME, func(t: float) -> void:
+		for id in bombers:
+			_units[id]["offset"] = (starts[id] as Vector2) + (_fly_dir[id] as Vector2) * sweep * t
+		_bombs.clear()
+		for drop in drops:
+			var since: float = t - drop["t"]
+			if since < 0.0:
+				continue
+			if not drop.has("from"):  # Released: falls from where the Bomber is now.
+				var from := _unit_pos(_units[drop["id"]])
+				drop["from"] = from
+				drop["to"] = Vector2(clampf(from.x, target.x - _hex_size * 0.4, target.x + _hex_size * 0.4),
+					target.y + _hex_size * 0.1)
+				_sound("bomb_whistle")
+			var f := since / fall
+			if f < 1.0:
+				_bombs.append((drop["from"] as Vector2).lerp(drop["to"], f * f))
+			elif not drop["fell"]:
+				drop["fell"] = true
+				_small_blast(drop["to"]))
+	_bombs.clear()
+	await _bomb_blast()
+
+
+## The bombs' big blast: the tile flattened (or the base's health bar
+## dropping), and the health bars of the units on it dropping - the dead
+## then fade away.
+func _bomb_blast() -> void:
+	var c := _hex_center(_bombing["core"][0])
+	var destroyed: bool = _bombing["destroyed"]
+	_sound("big_blast")
+	var blast := {"pos": c, "t": 0.0, "size": 1.6 if destroyed else 1.0}
+	_blasts.append(blast)
+	var before := _base_health
+	var after := float(_bombing["health_after"])
+	if destroyed:
+		_popup_at("Destroyed!", c + Vector2(0, -_hex_size * 0.7), Color(1.0, 0.35, 0.3))
+	elif before >= 0.0:
+		_popup_at("-%d" % int(before - after), c + Vector2(0, -_hex_size * 0.7), Color(1.0, 0.35, 0.3))
+	var start := {}  # id -> HP before the bombs
+	var end := {}  # id -> HP after them
+	var dying: Array = []
+	for hit: Dictionary in _bombing["hits"]:
+		var id: int = hit["id"]
+		if not start.has(id):
+			start[id] = float(_units[id]["hp"])
+		end[id] = float(hit["hp"])
+		if hit["died"] and not id in dying:
+			dying.append(id)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	await _animate(BLAST_TIME, func(t: float) -> void:
+		blast["t"] = t
+		position = Vector2(rng.randf_range(-1, 1), rng.randf_range(-1, 1)) * (1.0 - t) * _hex_size * 0.06  # Shakes.
+		var share := minf(t * 2.0, 1.0)
+		if before >= 0.0:
+			_base_health = lerpf(before, after, share)
+		for id in start:
+			_units[id]["hp"] = lerpf(start[id], end[id], share)
+		if destroyed and t > 0.35:
+			_rubble = true)
+	position = Vector2.ZERO
+	_blasts.erase(blast)
+	if not start.is_empty():
+		_sound("death" if not dying.is_empty() else "hit")
+	for id in dying:
+		_units[id]["dead"] = true
+	if not dying.is_empty():
+		await _animate(DIE_TIME, func(t: float) -> void:
+			for id in dying:
+				_units[id]["alpha"] = 1.0 - t)
+
+
+## A bomb landing: a quick flash and puff.
+func _small_blast(pos: Vector2) -> void:
+	_sound("explosion")
+	var blast := {"pos": pos, "t": 0.0, "size": 0.45}
+	_blasts.append(blast)
+	var tween := create_tween()
+	tween.tween_method(func(t: float) -> void:
+		blast["t"] = t
+		queue_redraw(), 0.0, 1.0, 0.6)
+	tween.tween_callback(func() -> void: _blasts.erase(blast))
+
+
+## The end of an air fight: the aircraft still flying go off the screen -
+## Bombers that bombed onwards, the rest back the way they came - fading out.
+func _fly_off() -> void:
+	var flying: Array = []
+	var starts := {}
+	var ways := {}
+	for id in _units:
+		var v: Dictionary = _units[id]
+		if not v["air"] or v["dead"] or v["burning"] or v["alpha"] <= 0.0:
+			continue
+		flying.append(id)
+		starts[id] = v["offset"]
+		var way: Vector2 = _fly_dir[id]
+		if _bombing.is_empty() or not id in _bombing["actors"]:
+			way = -way  # Home.
+		ways[id] = way
+		v["heading"] = way.angle() + PI / 2.0
+	if flying.is_empty():
+		return
+	var far := size.length()
+	await _animate(FLY_OFF_TIME, func(t: float) -> void:
+		for id in flying:
+			_units[id]["offset"] = (starts[id] as Vector2) + (ways[id] as Vector2) * far * t * t
+			_units[id]["alpha"] = 1.0 - maxf(t - 0.5, 0.0) / 0.5)
+
+
+## Floating text at `pos` (not over a unit - see _popup()).
+func _popup_at(text: String, pos: Vector2, color: Color) -> void:
+	var popup := {"text": text, "pos": pos, "color": color, "t": 0.0}
+	_popups.append(popup)
+	var tween := create_tween()
+	tween.tween_method(func(t: float) -> void:
+		popup["t"] = t
+		queue_redraw(), 0.0, 1.0, 0.9 * _speed)
+	tween.tween_callback(func() -> void: _popups.erase(popup))
+
 
 func _shoot(event: Dictionary) -> void:
 	var shooter: Dictionary = _units[event["from"]]
@@ -822,6 +1120,8 @@ func _draw() -> void:
 				continue
 			var tile: HexTile = _area[h]["tile"] if _area.has(h) else (_map.get_tile(h) if _map else null)
 			var color := Terrain.get_color(tile.terrain) if tile else Color(0.82, 0.42, 0.2)
+			if _rubble and h == _bombing["core"][0]:
+				color = Terrain.get_color(Terrain.Type.RUBBLE)
 			var corners := Hex.corners(_hex_center(h), _hex_size * 0.97)
 			draw_colored_polygon(corners, color if in_core else color.darkened(0.15))
 			var outline := corners.duplicate()
@@ -836,7 +1136,11 @@ func _draw() -> void:
 			if _area.has(h):
 				shown[h] = _area[h]
 		# The structure stormed or sallied out of is drawn below.
-		ReplayMap.draw_area(self, _map, shown, _origin, _hex_size, [], not (_exterior or _sally))
+		# Once bombed flat, the tile is drawn as the map has it now (rubble).
+		ReplayMap.draw_area(self, _map, shown, _origin, _hex_size, [_bombing["core"][0]] if _rubble else [],
+			not (_exterior or _sally))
+	if _base_health >= 0.0 and not _rubble:
+		StrikeView.draw_health_bar(self, _hex_center(_bombing["core"][0]), _hex_size, _base_health, float(_bombing["max"]))
 
 	if _exterior or _sally:  # The structure being stormed (or sallied out of), on its tile.
 		_draw_structure(_hex_center(_report["core"][0]), _hex_size, Faction.get_color(int(_report["owner"])))
@@ -845,12 +1149,18 @@ func _draw() -> void:
 		var v: Dictionary = _units[id]
 		if v["air"] and not v["burning"] and v["alpha"] > 0.0 and v["offset"] == Vector2.ZERO:
 			_draw_ellipse(v["ground"], Vector2(v["radius"] * 1.3, v["radius"] * 0.4), Color(0, 0, 0, 0.3))
-	# Ground units and wrecks first, then aircraft in the air over them.
+	# Ground units and wrecks first, then bombs and blasts, then aircraft in
+	# the air over them.
 	for airborne in [false, true]:
 		for id in _units:
 			var v: Dictionary = _units[id]
 			if (v["air"] and not v["burning"]) == airborne:
 				_draw_unit(id, v)
+		if not airborne:
+			for bomb in _bombs:
+				StrikeView.draw_bomb(self, bomb, _hex_size)
+			for blast in _blasts:
+				StrikeView.draw_blast(self, blast, _hex_size)
 
 	if not _bullet.is_empty():
 		_draw_shot(_bullet["from"], _bullet["to"], _bullet["t"], _bullet.get("kind", "bullet"))
