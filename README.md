@@ -325,8 +325,8 @@ you've trained (see Units). Gold harvested or extracted past that is lost.
 The top bar shows the limit after your Gold, e.g. "3/4", in orange when it's
 full. (Gold you get back from a cancelled unit is kept even if it's over.)
 
-Every hub has exactly 6 deposits within 5 tiles: 2 Titanium, 2 Sediment, 1
-Biomass and 1 Gold - one 2 tiles away, one 3 tiles away, two 4 tiles away and two 5 tiles
+Every hub has exactly 7 deposits within 5 tiles: 2 Titanium, 2 Sediment, 2
+Biomass and 1 Gold - one 2 tiles away, two 3 tiles away, two 4 tiles away and two 5 tiles
 away (which is which is random), none right next to the hub, and none
 next to each other where there's room (so no colony starts with a tight
 cluster and short belt lines). Beyond 5

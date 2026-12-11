@@ -20,8 +20,8 @@ const WORLD_TRIES := 20
 ## START_RINGS distances (see place_start_deposits()).
 const START_DEPOSITS := [ResourceDeposit.Type.TITANIUM, ResourceDeposit.Type.TITANIUM,
 	ResourceDeposit.Type.SEDIMENT, ResourceDeposit.Type.SEDIMENT,
-	ResourceDeposit.Type.BIOMASS, ResourceDeposit.Type.GOLD]
-const START_RINGS := [2, 3, 4, 4, 5, 5]
+	ResourceDeposit.Type.BIOMASS, ResourceDeposit.Type.BIOMASS, ResourceDeposit.Type.GOLD]
+const START_RINGS := [2, 3, 3, 4, 4, 5, 5]
 const START_RADIUS := 5
 
 var map: HexMap
@@ -175,7 +175,7 @@ static func _thin_chasms(chasm: Dictionary) -> void:
 
 ## Makes a fresh world for `colony_count` colonies and returns where each
 ## colony's hub goes, indexed by faction (player first): a new map with
-## the same six deposits round each hub (see place_start_deposits()), and a
+## the same seven deposits round each hub (see place_start_deposits()), and a
 ## control point for each. If a
 ## hub is left without Electrum in reach (see
 ## ResourceType.max_distance_from_hubs), starts again on a new random map -
@@ -502,8 +502,8 @@ func _farther_than(h: Vector2i, spots: Array[Vector2i], distance: int) -> bool:
 	return true
 
 ## Gives every colony exactly its START_DEPOSITS within START_RADIUS tiles
-## of its hub - 2 Titanium, 2 Sediment, 1 Biomass and 1 Gold - and nothing
-## else there: one START_RINGS distance each (one 2 tiles away, one 3 away,
+## of its hub - 2 Titanium, 2 Sediment, 2 Biomass and 1 Gold - and nothing
+## else there: one START_RINGS distance each (one 2 tiles away, two 3 away,
 ## two 4 away and two 5 away; none right next to the hub, nor next to each other), which
 ## resource goes where picked at random. Distances are walking distances (round
 ## chasms, no bridges), so none ends up just across a chasm from the hub.
@@ -539,7 +539,7 @@ func _add_deposit_at(spot: Vector2i, type: ResourceDeposit.Type, distance: int,
 		if tile == null or steps.get(h, -1) != distance or tile.deposit != null \
 				or not tile.is_passable() or h in hub_spots:
 			continue
-		# Not within another hub's START_RADIUS: that one gets just its own six.
+		# Not within another hub's START_RADIUS: that one gets just its own seven.
 		if hub_spots.any(func(o: Vector2i) -> bool: return o != spot and Hex.distance(o, h) <= START_RADIUS):
 			continue
 		var crowded := Hex.neighbors(h).any(func(n: Vector2i) -> bool:
