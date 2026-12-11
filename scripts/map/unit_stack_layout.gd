@@ -38,13 +38,24 @@ const AIR_SCALE := 0.75
 static func arrange(map: HexMap) -> void:
 	var by_tile := {}
 	var air_by_tile := {}
-	for u in map.get_units_in_world():
-		if u.is_inside_fob():
+	var units := map.get_units_in_world()
+	# Ones the battle replays haven't shown breaking or dying yet stay where
+	# they stood, so the layout doesn't give the results away.
+	for faction in map.players:
+		for u: Unit in map.players[faction].units:
+			if u.is_held_on_map() and not u in units:
+				units.append(u)
+	for u in Unit.dying:
+		if is_instance_valid(u) and not u in units:
+			units.append(u)
+	for u in units:
+		if u.is_inside_fob() and not u.is_held_on_map():
 			continue  # Not drawn.
 		var group := air_by_tile if u.flies else by_tile
-		if not group.has(u.hex):
-			group[u.hex] = []
-		group[u.hex].append(u)
+		var at := u.layout_hex()
+		if not group.has(at):
+			group[at] = []
+		group[at].append(u)
 	for h in by_tile:
 		var spaces := _spaces(by_tile[h])
 		if spaces.size() == 2 and (spaces[0].size() > 1) != (spaces[1].size() > 1):

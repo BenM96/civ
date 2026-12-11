@@ -501,10 +501,12 @@ func _show_pending_starvation() -> void:
 func _reveal_battle_results() -> void:
 	Unit.hold_battle_results = false
 	map.show_all_now()
+	Unit.dying.clear()  # They fade out now (see Unit.die()).
 	for colony: Player in map.players.values():
 		colony.show_hub_health()
 		for u in colony.units:
 			u.reveal_battle_results()
+	UnitStackLayout.arrange(map)  # Where everyone really is now.
 
 
 ## Waits until no unit is still playing its move (or `limit` seconds).

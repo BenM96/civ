@@ -819,7 +819,10 @@ Fighter Bombers and Stinger Infantry missiles, and everyone else a single
 bullet (looks only - it doesn't change the damage; storming a hub, FOB or
 depot shows plain bullets). The top of the screen shows each side's initiative (highest fires
 first). **Skip** jumps to the end of one battle; **Skip all battles** (or
-**Space**) skips the rest for that turn at once.
+**Space**) skips the rest for that turn at once. Until the replays are over
+the map gives nothing away: units keep the health they had, the dead stay
+put, and units that broke stay where they stood (sharing their tile as
+before) - only then do they step back and the dead fade out.
 
 Hubs, FOBs and depots get replays of their own too, played with the
 battles (when it's your structure or your units, or you can see it):

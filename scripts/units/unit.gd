@@ -213,6 +213,15 @@ var _shown_health := -1
 ## battle replays are over (see reveal_battle_results()) so the map doesn't
 ## show who ran before the replay does.
 var _retreat_steps: Array[Vector2] = []
+## Where it stood when it broke (before its held retreat step), or null:
+## until the replays are over it's drawn there - laid out with the units
+## it fought beside, and still on the map even if its step took it home
+## (see layout_hex(), reveal_battle_results()).
+var _held_hex: Variant = null
+## Units killed this turn whose replay hasn't played yet: still drawn, so
+## the icons sharing their tile don't spread out and give the deaths away
+## (see UnitStackLayout.arrange(), die()).
+static var dying: Array[Unit] = []
 ## A tile the map keeps showing as it was until this aircraft heads home
 ## (see reveal_when_leaving()), or null.
 var _reveal_on_leave: Variant = null
@@ -943,6 +952,8 @@ func _reached_destination() -> void:
 ## unit: with its way home blocked it takes the free tile next door nearest
 ## home, or stays put if there is none.
 func break_off() -> void:
+	if not flies and _held_hex == null and is_in_world():
+		_held_hex = hex  # Shown here until the replays are over.
 	if state == State.ON_MISSION:
 		var abandoned := mission
 		abandoned.fail_reason = "broke in battle and fled"
@@ -1019,6 +1030,8 @@ func _animate_retreat(to: Vector2) -> void:
 ## lets its last move finish playing, then fades it out.
 func die() -> void:
 	_reveal_target()  # Won't be heading home to show it.
+	if is_in_world() or _held_hex != null:
+		dying.append(self)  # Keeps its place on its tile until the replay.
 	if is_animating():
 		await _move_tween.finished
 	# The game sets hold_battle_results later in the same frame, if it's
@@ -1026,6 +1039,7 @@ func die() -> void:
 	await get_tree().process_frame
 	while hold_battle_results:
 		await get_tree().process_frame
+	dying.erase(self)
 	var fade := create_tween()
 	fade.tween_property(self, "modulate:a", 0.0, 0.4)
 	fade.tween_callback(queue_free)
@@ -1167,6 +1181,10 @@ func _on_move_played() -> void:
 ## The battle replays are over (or there were none to show): show its real
 ## health from now on.
 func reveal_battle_results() -> void:
+	if _held_hex != null:
+		_held_hex = null
+		if _retreat_steps.is_empty():
+			refresh_visibility()  # e.g. stepped straight into its base.
 	if _shown_health >= 0:
 		_shown_health = -1
 		queue_redraw()
@@ -1227,10 +1245,25 @@ func _set_heading(angle: float) -> void:
 ## a Builder waiting there for resources, nor inside their FOB) - and
 ## other colonies' only outside the fog of war (see Visibility).
 func refresh_visibility() -> void:
+	if _held_hex != null:
+		visible = map == null or map.shows_unit_at(self, _held_hex)  # Still where it broke.
+		return
 	visible = (state == State.ON_MISSION or state == State.RETURNING) and not (player and hex == player.hex) \
 		and not is_inside_fob() and (map == null or map.shows_unit_at(self, hex))
 	if not visible and map:
 		global_position = map.hex_to_world(hex)
+
+
+## The tile it's laid out on (see UnitStackLayout): where it broke while its
+## retreat is held back for the replays, else where it is.
+func layout_hex() -> Vector2i:
+	return _held_hex if _held_hex != null else hex
+
+
+## Whether it's drawn on the map waiting for the replays to show what
+## happened to it (it broke, or died) - laid out where it stood.
+func is_held_on_map() -> bool:
+	return _held_hex != null or self in dying
 
 
 ## Where on its tile this unit's icon sits, and how big it is, when it shares
