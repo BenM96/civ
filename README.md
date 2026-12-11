@@ -797,7 +797,7 @@ Units still sharing a tile next turn fight another round. Damaged units
 show a health bar, and heal in the hub once they get home (see Healing).
 
 After each turn the camera moves to every battle and replays it shot by
-shot. Each unit fires its own kind of shot: Assault Infantry,
+shot, on its tiles as the map shows them - belts, extractors, FOBs and all. Each unit fires its own kind of shot: Assault Infantry,
 Anti-Aircraft Guns and Fighters a machine-gun spray, Tanks a big shell,
 Fighter Bombers and Stinger Infantry missiles, and everyone else a single
 bullet (looks only - it doesn't change the damage; storming a hub, FOB or

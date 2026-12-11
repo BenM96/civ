@@ -1,7 +1,8 @@
 class_name BattleView
 extends Control
 ## Replays one battle on a screen of its own (see Hud.play_battle()): the
-## battle's hexes - where enemies met (outlined) and every tile around them -
+## battle's hexes - where enemies met (outlined) and every tile around them,
+## with what stands on them drawn as the map draws it (see ReplayMap) -
 ## blown up to fill the screen with every unit standing on them, then each shot in the order Combat fired it - the shooter pulses, a
 ## bullet flies, the target flashes and loses HP. Units that break run
 ## to the tile they actually ran to (off the screen by the nearest edge if
@@ -109,20 +110,16 @@ var _running_in := {}
 ## one at a time, as for _running_in.
 var _sally := false
 
-## How replays draw what stands on the battle's tiles (belts, extractors,
-## FOBs...) - being tried out: not at all, as the map draws them, or washed
-## out behind the units.
-enum StructureStyle { NONE, MAP, WASHED }
-static var structure_style := StructureStyle.NONE
-## The tiles as the map draws them (see StructureStrikes.snapshot_area()),
-## or {} with structure_style NONE.
+## What stands on the battle's tiles (belts, extractors, FOBs...) as the map
+## draws them, captured when the replay opens (see
+## StructureStrikes.snapshot_area(), ReplayMap).
 var _area := {}
 
 
 func setup(report: Dictionary, map: HexMap) -> void:
 	_report = report
 	_map = map
-	if structure_style != StructureStyle.NONE and map:
+	if map:
 		var hexes: Array[Vector2i] = []
 		for h: Vector2i in report["hexes"] + Hex.neighbors(report["core"][0]):
 			if map.has_tile(h) and not h in hexes:
@@ -847,10 +844,6 @@ func _draw() -> void:
 				shown[h] = _area[h]
 		# The structure stormed or sallied out of is drawn below.
 		ReplayMap.draw_area(self, _map, shown, _origin, _hex_size, [], not (_exterior or _sally))
-		if structure_style == StructureStyle.WASHED:
-			for h: Vector2i in shown:
-				var ground := Terrain.get_color((shown[h]["tile"] as HexTile).terrain)
-				draw_colored_polygon(Hex.corners(_hex_center(h), _hex_size * 0.95), Color(ground, 0.55))
 
 	if _exterior or _sally:  # The structure being stormed (or sallied out of), on its tile.
 		_draw_structure(_hex_center(_report["core"][0]), _hex_size, Faction.get_color(int(_report["owner"])))
