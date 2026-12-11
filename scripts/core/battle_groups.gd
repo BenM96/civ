@@ -11,7 +11,8 @@ extends RefCounted
 ##   - at home, joining calls off whatever it was about to do (refunded) and
 ##     it goes to the group's base (rebasing there if it's based elsewhere)
 ##     to wait in its quarters; if the group is out (or has orders), it goes
-##     out with the group's next order;
+##     out with the group's next order - unless the group is out besieging,
+##     when it goes out to join the siege straight away;
 ##   - out on a mission of its own, it finishes it, then goes to the group's
 ##     base - the group waits for it before taking orders (it's one of
 ##     the units its regroup waits for);
@@ -43,7 +44,9 @@ extends RefCounted
 ## quarters and the star to Mission Briefing (or it takes up its repeat
 ## order). Hurt units at home always go off to heal, whatever the group is
 ## doing. On QRF duty, a unit that's healed joins the group's QRF straight
-## away.
+## away. Out on a siege, a unit that joins the group or is healed (home, with
+## nothing to do) goes out to join the siege; if the siege is over before it
+## gets there, it turns back (see _join_siege(), SiegeMission.reinforcing).
 ##
 ## Breaking: if every main unit on the mission breaks or dies, the group
 ## breaks - the star goes straight home (on_member_dropped()). If every unit
@@ -128,16 +131,35 @@ func get_edit_refusal(group: BattleGroupUnit) -> String:
 	return "%s is out - its units can only be moved out once it's home" % group.display_name
 
 
-## The units in `group` doing its mission (its main units, see the top).
+## The units in `group` doing its mission (its main units, see the top) -
+## not reinforcements still on their way to its siege.
 func get_main_units(group: BattleGroupUnit) -> Array[Unit]:
 	var result: Array[Unit] = []
 	var kind := get_group_kind(group)
 	if kind == "":
 		return result
 	for u in get_members(group):
-		if u.mission and u.mission.get_kind() == kind:
+		if is_main_unit(u, kind):
 			result.append(u)
 	return result
+
+
+## Whether `u` is doing its group's mission of kind `kind` (a main unit) -
+## not a reinforcement still on its way to the group's siege
+## (SiegeMission.reinforcing).
+static func is_main_unit(u: Unit, kind: String) -> bool:
+	return u.mission != null and u.mission.get_kind() == kind and not SiegeMission.is_reinforcing(u)
+
+
+## The target `group` is out besieging (or on its way to), or null if it
+## isn't on a siege.
+func get_siege_target(group: BattleGroupUnit) -> Variant:
+	if group == null or group.state != Unit.State.ON_MISSION or not group.mission is BattleGroupMission:
+		return null
+	var m := group.mission as BattleGroupMission
+	if m.group_kind != SiegeMission.kind_name() or m.result != Mission.Result.IN_PROGRESS:
+		return null
+	return m.target
 
 
 ## The kind of mission `group` is on ("capture", "qrf"...), or "" if none.
@@ -574,6 +596,7 @@ func update_group(group: BattleGroupUnit) -> void:
 		_send_to_heal(u)
 	if group.mission is QrfMission and group.state == Unit.State.ON_MISSION:
 		_join_qrf(group)
+	_join_siege(group)
 	if group.state != Unit.State.IN_HUB or group.mission != null:
 		return
 	if not group.regrouping:
@@ -634,3 +657,22 @@ func _join_qrf(group: BattleGroupUnit) -> void:
 		var m := QrfMission.new(qrf.turns_left)
 		if player.assign_mission(u, m):
 			player.unit_event.emit("%s is back on QRF duty with %s" % [u.display_name, group.display_name])
+
+
+## Out besieging (see get_siege_target()): units home (wherever they're
+## based), healed and with nothing to do - just joined, or just healed - go
+## out to join the siege, as reinforcements (SiegeMission.reinforcing): they
+## turn back if the siege is over before they get there.
+func _join_siege(group: BattleGroupUnit) -> void:
+	var target: Variant = get_siege_target(group)
+	if target == null or player.is_regrouping():
+		return
+	for u in get_members(group):
+		if u.state != Unit.State.IN_HUB or u.mission != null or u.refit_turns_left > 0 or u.is_injured():
+			continue
+		if not u.can_take(SiegeMission.kind_name()) or player.fobs.is_locked_in(u):
+			continue
+		var m := SiegeMission.new(target)
+		m.reinforcing = true
+		if player.assign_mission(u, m):
+			player.unit_event.emit("%s is heading out to join %s's siege" % [u.display_name, group.display_name])

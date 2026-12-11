@@ -1,7 +1,9 @@
 class_name SiegeMission
 extends Mission
 ## Besiege an enemy hub, FOB or Supply Depot - the only way to take one (Capture
-## and Demolish refuse them). Infantry only.
+## and Demolish refuse them). Infantry and armour - but only Infantry make
+## progress (see can_breach()): armour never blasts or storms, it just holds
+## everyone inside in. Armour alone can keep a base besieged forever.
 ##
 ## The unit walks towards the target and stops at the first tile next to it
 ## (its ring - see get_ring()). The siege begins the turn after it gets
@@ -16,9 +18,13 @@ extends Mission
 ## Each besieger claims a post round the target as it arrives - the tile of
 ## the ring with the fewest of us on it, so they spread out evenly (see
 ## _pick_post()) - even onto tiles where its defenders stand, which starts a
-## fight there - and stays there. A battle group's other units (armour
-## escorting its star) spread round the ring the same way (see
-## EscortMission), and count towards the posts. Once the target's
+## fight there - and stays there. A battle group's units escorting its star
+## spread round the ring the same way (see EscortMission), and count towards
+## the posts.
+## A battle group's unit that joins it, or is healed, while the group is
+## besieging goes out to join the siege (a reinforcement - see
+## BattleGroups._join_siege()); if the group's siege is over before it gets
+## there, it turns round and comes home. Once the target's
 ## health is 0 the besiegers storm it that turn (see Assaults): every one of
 ## our Infantry next to it goes in and fights everyone inside. If they win:
 ##   - an FOB or depot is ours (at 1 health), and the besiegers rebase into it;
@@ -42,10 +48,26 @@ var _what := ""
 var _site: Variant = null
 ## Whether the siege has begun: the turn after it reached the target.
 var _begun := false
+## A battle group's unit on its way to join the group's siege (see the top):
+## until it gets there it isn't one of the group's main units (see
+## BattleGroups.get_main_units()), and it turns back if the siege ends.
+var reinforcing := false
 
 
 func _init(p_target: Vector2i) -> void:
 	target = p_target
+
+
+## Whether `u` makes progress on a siege - blasts and storms: Infantry. Any
+## other besieger (armour) only holds everyone inside in.
+static func can_breach(u: Unit) -> bool:
+	return u.unit_type == Unit.UnitType.INFANTRY and u.fights and u.can_take(kind_name())
+
+
+## Whether `u` is a battle group's unit still on its way to join the group's
+## siege (see reinforcing).
+static func is_reinforcing(u: Unit) -> bool:
+	return u.mission is SiegeMission and (u.mission as SiegeMission).reinforcing
 
 
 static func kind_name() -> String:
@@ -58,7 +80,7 @@ static func create(_player: Player, _kind: String, p_target: Vector2i) -> Missio
 
 static func menu_choices(_player: Player, _unit: Unit) -> Array:
 	return [["siege", "Siege",
-		"Besiege an enemy hub, FOB or Supply Depot from the tiles round it, spreading out evenly: every %d turns each besieger knocks 1 off its health with explosives (their timers staggered). At 0 they storm it and fight everyone inside; win and it's yours (a hub's colony is knocked out and the hub becomes your FOB). Nobody inside can leave while you're there." % BLAST_TURNS, true]]
+		"Besiege an enemy hub, FOB or Supply Depot from the tiles round it, spreading out evenly: every %d turns each besieger knocks 1 off its health with explosives (their timers staggered). At 0 they storm it and fight everyone inside; win and it's yours (a hub's colony is knocked out and the hub becomes your FOB). Nobody inside can leave while you're there. Armour can besiege too, but never blasts or storms: it only keeps them in." % BLAST_TURNS, true]]
 
 
 static func needs_target(_player: Player, _kind: String) -> bool:
@@ -124,11 +146,15 @@ func get_progress_text() -> String:
 		return "Outside %s at (%d, %d) - the siege begins next turn" % [_what, target.x, target.y]
 	if is_ready_to_storm():
 		return "Storming %s at (%d, %d) this turn" % [_what, target.x, target.y]
+	if is_working() and not can_breach(unit):
+		return "Besieging %s at (%d, %d) - %d health left; keeping everyone inside in (armour can't blast or storm)" % [
+			_what, target.x, target.y, get_target_health(unit.map, target)]
 	if is_working():
 		return "Besieging %s at (%d, %d) - %d health left, next blast in %d turn(s)" % [
 			_what, target.x, target.y, get_target_health(unit.map, target), BLAST_TURNS - _turns_worked]
-	return "Heading to besiege %s at (%d, %d) (%d turn(s) to arrive)" % [
-		_what, target.x, target.y, unit.estimate_turns(unit.get_remaining_path())]
+	return "Heading to %s %s at (%d, %d) (%d turn(s) to arrive)" % [
+		"join the siege of" if reinforcing else "besiege", _what, target.x, target.y,
+		unit.estimate_turns(unit.get_remaining_path())]
 
 
 func get_completion_text() -> String:
@@ -154,14 +180,16 @@ func get_work_turns() -> int:
 ## Starts work next to the target, its blast timer staggered: each of our
 ## besiegers that starts after another is a turn behind it (in rotation,
 ## every BLAST_TURNS), so their blasts go off a turn apart rather than all
-## at once.
+## at once. (Armour has no timer - see can_breach().) A reinforcement is
+## one of the group's besiegers from now on.
 func on_arrived() -> void:
 	if phase == Phase.WORKING:
 		return  # Just reached its post: it's been here since its arrival.
+	reinforcing = false
 	var others := 0
 	for u in unit.player.units:
 		if u != unit and u.mission is SiegeMission and (u.mission as SiegeMission).target == target \
-				and (u.mission as SiegeMission).phase == Phase.WORKING:
+				and (u.mission as SiegeMission).phase == Phase.WORKING and can_breach(u):
 			others += 1
 	_turns_worked = -(others % BLAST_TURNS)
 	_site = null  # Where it was heading; its post is picked once the siege begins (_go_to_post()).
@@ -182,6 +210,8 @@ func get_invalid_reason(u: Unit) -> String:
 
 
 func begin() -> void:
+	if _turn_back():
+		return
 	_site = _find_site(unit.map, unit.hex, unit.player.id)
 	if _site == null:
 		fail("no route to (%d, %d)" % [target.x, target.y])
@@ -193,14 +223,14 @@ func begin() -> void:
 ## belts of its owner's next to it (get_cut_belts()), one of those is blown
 ## up (rubble, cutting the target off its network) - the nearest; once
 ## they're all gone, 1 off the target's health (down to 0; then it waits to
-## storm it - see Assaults).
+## storm it - see Assaults). Armour never blasts: it just stays.
 func work() -> void:
 	var reason := _check_target(unit.map, unit.player.id)
 	if reason != "":
 		fail(reason)
 		return
-	if not _begun:
-		return  # Just got here: the siege begins next turn.
+	if not _begun or not can_breach(unit):
+		return  # Just got here (the siege begins next turn), or armour.
 	if get_target_health(unit.map, target) <= 0:
 		return  # Ready to storm: waiting on the assault.
 	_turns_worked += 1
@@ -235,7 +265,7 @@ func _closest_besieger(h: Vector2i) -> Unit:
 	var best := unit
 	for u in unit.player.units:
 		if not u.mission is SiegeMission or (u.mission as SiegeMission).target != target \
-				or not (u.mission as SiegeMission).is_besieging():
+				or not (u.mission as SiegeMission).is_besieging() or not can_breach(u):
 			continue
 		var d := Hex.distance(u.hex, h)
 		var best_d := Hex.distance(best.hex, h)
@@ -283,9 +313,9 @@ static func blast(map: HexMap, h: Vector2i, by: Player) -> void:
 
 
 ## Besieging with the target's health gone: storms it this turn (see
-## Assaults).
+## Assaults). Never armour.
 func is_ready_to_storm() -> bool:
-	return is_besieging() and get_target_health(unit.map, target) <= 0
+	return is_besieging() and can_breach(unit) and get_target_health(unit.map, target) <= 0
 
 
 ## Whether it's besieging: working, its siege begun, on a tile next to the
@@ -305,8 +335,10 @@ func has_begun() -> bool:
 ## to the target and waits there that turn; the turn after, the siege
 ## begins and it claims its post round the target (see _pick_post()), goes
 ## there and stays there - picking a new one only if it can't stand there
-## any more.
+## any more. A reinforcement whose group's siege is over turns back.
 func prepare() -> void:
+	if _turn_back():
+		return
 	if phase == Phase.TRAVELLING and Hex.distance(unit.hex, target) == 1 and unit.hex in get_ring(unit.map, target, unit.player.id):
 		unit.set_destination(unit.hex)  # Stops here.
 		on_arrived()
@@ -395,6 +427,21 @@ func get_what() -> String:
 	return _what
 
 
+## A reinforcement on its way whose battle group isn't besieging the target
+## any more (it broke, won, or was recalled): it drops the siege and heads
+## home. Returns true if so.
+func _turn_back() -> bool:
+	if not reinforcing:
+		return false
+	var group := unit.player.battle_groups.get_group_of(unit)
+	if group != null and unit.player.battle_groups.get_siege_target(group) == target:
+		return false
+	unit.player.unit_event.emit("%s turned back: %s's siege of %s at (%d, %d) is over" % [unit.display_name,
+		group.display_name if group else "its battle group", _what if _what != "" else "the enemy base", target.x, target.y])
+	unit.recall()
+	return true
+
+
 ## The tile next to the target to besiege it from, starting from `from`: the
 ## passable neighbour with the cheapest route, or null if none can be
 ## reached.
@@ -437,6 +484,7 @@ func to_dict() -> Dictionary:
 	data["what"] = _what
 	data["site"] = SaveGame.hex_to_data(_site) if _site != null else null
 	data["begun"] = _begun
+	data["reinforcing"] = reinforcing
 	return data
 
 
@@ -446,3 +494,4 @@ func load_dict(data: Dictionary) -> void:
 	_what = data["what"]
 	_site = SaveGame.hex_from_data(data["site"]) if data["site"] != null else null
 	_begun = bool(data["begun"])
+	reinforcing = bool(data["reinforcing"])

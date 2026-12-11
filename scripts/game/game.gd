@@ -764,8 +764,8 @@ func _skip_blockers() -> Array:
 		var ours: bool = siege["by"] == local_player.id
 		var what := Player.HUB_NAME if map.get_player_at(at) else Structure.get_display_name(map.get_tile(at).structure)
 		var place := "the %s's %s" % [events.colony(siege["owner"]), what] if ours else "our %s" % what
-		var text := ("Our %d Infantry besieging %s at (%d, %d) - %d health left" if ours
-			else "Siege! %d enemy Infantry outside %s at (%d, %d) - %d health left") % [
+		var text := ("Our %d unit(s) besieging %s at (%d, %d) - %d health left" if ours
+			else "Siege! %d enemy unit(s) outside %s at (%d, %d) - %d health left") % [
 			siege["count"], place, at.x, at.y, siege["health"]]
 		entries.append({"text": text, "at": at})
 	return entries

@@ -5,7 +5,7 @@ extends RefCounted
 ## tips, once the battle replays are over and no other popup is up
 ## (update()). Each holds the turn until it's closed.
 ##
-##   - Under siege: enemy Infantry have started besieging one (see
+##   - Under siege: enemy units have started besieging one (see
 ##     Fobs.is_besieged(), SiegeMission). Once per siege.
 ##
 ## It has Acknowledge and Show me (opens the base's panel, FobPanel). (Hurt
@@ -58,7 +58,7 @@ func update() -> void:
 	var count := fobs.get_besiegers(h).size()
 	var hub := h == game.local_player.hex
 	title = "%s Under Siege" % ("Hub" if hub else "Supply Depot" if fobs.is_depot(h) else "FOB")
-	message = ("%d enemy Infantry are besieging %s: every %d turns they blast 1 health off it, and at 0 they storm it%s.\n\n" +
+	message = ("%d enemy unit(s) are besieging %s: every %d turns their Infantry blast 1 health off it, and at 0 they storm it%s.\n\n" +
 		"Nobody inside can leave until they're gone - not even QRF. Sally out (in its panel) to fight them, " +
 		"send more units in to help, or drive them off from outside.") % [count, place, SiegeMission.BLAST_TURNS,
 		" - if it falls, your colony is lost" if hub else ""]

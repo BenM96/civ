@@ -104,13 +104,14 @@ func get_set_out_order() -> int:
 	return order
 
 
-## The units doing the group's mission (not done, broken, recalled or dead).
+## The units doing the group's mission (not done, broken, recalled or dead),
+## not counting reinforcements still on their way to its siege.
 func _main_units() -> Array[Unit]:
 	var result: Array[Unit] = []
 	if unit == null:
 		return result
 	for u in unit.player.battle_groups.get_members(unit as BattleGroupUnit):
-		if u.mission and u.mission.get_kind() == group_kind:
+		if BattleGroups.is_main_unit(u, group_kind):
 			result.append(u)
 	return result
 

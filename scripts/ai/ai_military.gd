@@ -295,7 +295,7 @@ func plan_attack_wave() -> void:
 		return
 	var emergency := rival == ai.winning_threat()
 	var party := _raid_party()
-	var infantry := party.filter(func(u: Unit) -> bool: return u.can_take("siege"))
+	var infantry := party.filter(func(u: Unit) -> bool: return SiegeMission.can_breach(u))
 	if infantry.is_empty() or (party.size() <= _defenders(rival) and not emergency):
 		return
 	var target: Dictionary = {}

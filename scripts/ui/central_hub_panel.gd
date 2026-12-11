@@ -123,7 +123,7 @@ func add_siege_rows(h: Vector2i) -> void:
 	if not player.fobs.is_besieged(h):
 		return
 	var count := player.fobs.get_besiegers(h).size()
-	var note := UiStyle.note("Under siege by %d enemy Infantry! Nobody inside can leave, not even QRF. At 0 health they storm it - units can still come in to help." % count)
+	var note := UiStyle.note("Under siege by %d enemy unit(s)! Nobody inside can leave, not even QRF. At 0 health they storm it - units can still come in to help." % count)
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	note.add_theme_color_override("font_color", Color(1.0, 0.45, 0.4))
 	add(note)

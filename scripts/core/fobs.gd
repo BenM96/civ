@@ -411,7 +411,7 @@ func room_for_arriving(unit: Unit) -> String:
 
 # --- Under siege ---------------------------------------------------------------------
 
-## Whether enemy Infantry are besieging our hub, FOB or depot at `h` (see
+## Whether enemy units are besieging our hub, FOB or depot at `h` (see
 ## SiegeMission): nobody inside may leave until they're gone or it's been
 ## stormed - not even QRF (aircraft still fly) - though units can still
 ## come in, and everyone inside can Sally out (see Sallies).
