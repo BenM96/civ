@@ -50,6 +50,7 @@ extends RefCounted
 ##   {"order": "skip_healing", "unit": id}   a hurt unit in a Med Bay or Garage
 ##       leaves it unhealed (see Player.skip_healing())
 ##   {"order": "debug_resources"}   TESTING ONLY - remove before release
+##   {"order": "debug_all_techs"}   TESTING ONLY - remove before release
 ##
 ## To add a new kind of action: add an order here (a helper and a case in
 ## submit()) and have the HUD / AI send it. Never change game state from the
@@ -186,6 +187,11 @@ static func heal_at_hub(unit: Unit) -> Dictionary:
 ## resource.
 static func debug_resources() -> Dictionary:
 	return {"order": "debug_resources"}
+
+
+## TESTING ONLY - remove before release.
+static func debug_all_techs() -> Dictionary:
+	return {"order": "debug_all_techs"}
 
 
 const DEBUG_RESOURCE_AMOUNT := 50
@@ -339,6 +345,9 @@ func _carry_out(faction: int, order: Dictionary) -> String:
 			for type in ResourceDeposit.Type.values():
 				if ResourceDeposit.get_info(type).stored:
 					player.change_resources({type: DEBUG_RESOURCE_AMOUNT}, 1)  # Past the Gold cap too.
+			return ""
+		"debug_all_techs":  # TESTING ONLY - remove before release.
+			player.research.research_all()
 			return ""
 	return "unknown order"
 

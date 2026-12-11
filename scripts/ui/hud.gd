@@ -82,6 +82,9 @@ signal auto_end_toggled(enabled: bool)
 ## TESTING ONLY - remove before release. The menu's "+50 of every
 ## resource" button was pressed.
 signal debug_resources_requested
+## TESTING ONLY - remove before release. The menu's "Unlock every tech"
+## button was pressed.
+signal debug_all_techs_requested
 ## The menu's Save game / Load game buttons (see GameMenu).
 signal save_requested
 signal load_requested
@@ -152,8 +155,8 @@ func _ready() -> void:
 
 ## One HudPanel per section. To add a section, add it to Section and here.
 func _make_panels() -> void:
-	_panels[Section.HUB] = CentralHubPanel.new(self)
 	_panels[Section.BRIEFING] = MissionBriefingPanel.new(self)
+	_panels[Section.HUB] = CentralHubPanel.new(self)
 	_panels[Section.GROUPS] = BattleGroupsPanel.new(self)
 	_panels[Section.FIELD] = FieldPanel.new(self)
 	_panels[Section.AIR] = AirCommandPanel.new(self)

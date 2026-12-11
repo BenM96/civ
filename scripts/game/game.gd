@@ -65,8 +65,6 @@ var tutorials: Tutorials
 var alerts: BaseAlerts
 ## Whether a new game starts with tutorial tips on (from its GameSetup).
 var _tips_on_start := true
-## Whether a new game starts with every tech researched (GameSetup.all_techs).
-var _all_techs_on_start := false
 ## Seconds between refreshes of the Next button and the blockers list.
 const BLOCKERS_REFRESH := 0.2
 var _blockers_wait := 0.0
@@ -96,8 +94,6 @@ func _ready() -> void:
 	var tech_trees := TechTrees.new(map.last_seed)
 	for player in players:
 		player.tech_trees = tech_trees
-		if _all_techs_on_start:
-			player.research.research_all()
 	net = NetSession.main
 	var network := net != null and net.in_game()
 	if network:
@@ -219,6 +215,9 @@ func _ready() -> void:
 	hud.debug_resources_requested.connect(func() -> void:
 		if submit(Orders.debug_resources()) == "":
 			hud.log_event("Testing: added %d of every resource." % Orders.DEBUG_RESOURCE_AMOUNT))
+	hud.debug_all_techs_requested.connect(func() -> void:
+		if submit(Orders.debug_all_techs()) == "":
+			hud.log_event("Testing: every tech researched."))
 	hud.save_requested.connect(save_game)
 	hud.load_requested.connect(load_game)
 	tutorials = Tutorials.new(self)
@@ -338,7 +337,6 @@ func _new_world() -> void:
 	var setup := pending_setup if pending_setup != null else GameSetup.default_setup()
 	pending_setup = null
 	_tips_on_start = setup.tutorial_tips
-	_all_techs_on_start = setup.all_techs
 	if setup.world_seed != 0:
 		seed(setup.world_seed)  # The same world on every computer of a network game.
 	map.width = MapSize.width(setup.map_size)

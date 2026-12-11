@@ -919,8 +919,8 @@ extractors get that). For a steady income:
    Titanium and Sediment, as much of each as a foundation or belt on its
    tile (1 + 1 near your hub, up to 20 + 20 far out). A Biomass
    extractor adds 2 to your biomass production while its deposit lasts;
-   Titanium, Sediment, Gold and Electrum extractors deliver 0.2 per turn (1
-   every 5 turns).
+   Titanium, Sediment and Gold extractors deliver 0.2 per turn (1 every 5
+   turns) and Electrum extractors 0.1 (1 every 10 turns).
 
 Each resource's numbers (deposit sizes, where it appears, what the Miner
 harvests per trip, what an extractor delivers) and its map icon live in its
@@ -1048,8 +1048,9 @@ units are waiting for orders,
 when you can train a unit (you can afford it and feed it), when you can
 build a hub building (unlocked, room for it and affordable), or when you
 can afford a research. Then the End Turn button shows **Next**: clicking it
-(or pressing Space) opens Mission Briefing, Training, Buildings or
-Research, in that order. Closing that panel counts it as dealt with, and
+(or pressing Space) opens Research, Buildings, Training or Mission
+Briefing, in that order (right to left along the bottom bar, Mission
+Briefing being the leftmost button). Closing that panel counts it as dealt with, and
 it stays that way turn after turn: it only stops you again when something
 new turns up (a unit, building or tech that wasn't on offer when you
 closed it, or one that went off offer and came back).

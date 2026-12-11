@@ -10,7 +10,7 @@ extends RefCounted
 ##               under its limit, and affordable) - not just unlocked;
 ##   RESEARCH  - a tech can be researched (affordable).
 ## While any is open the button says Next, opens the matching panel
-## (Mission Briefing, Training, Buildings, Research - in that order) and
+## (Research, Buildings, Training, Mission Briefing - in that order) and
 ## auto-skip stops. Closing that panel dismisses the issue as it stands -
 ## and the dismissal lasts, turn after turn: it only comes back when
 ## something NEW turns up (a unit, building or tech that wasn't on offer
@@ -23,7 +23,8 @@ extends RefCounted
 
 enum Issue { NONE, ORDERS, TRAINING, BUILDINGS, RESEARCH }
 
-const ORDER := [Issue.ORDERS, Issue.TRAINING, Issue.BUILDINGS, Issue.RESEARCH]
+## Right to left along the bottom bar: Mission Briefing is last.
+const ORDER := [Issue.RESEARCH, Issue.BUILDINGS, Issue.TRAINING, Issue.ORDERS]
 
 ## The panel each issue opens, and the one whose closing dismisses it.
 const SECTIONS := {

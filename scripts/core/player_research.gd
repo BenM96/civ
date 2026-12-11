@@ -176,7 +176,7 @@ func cancel_research(tech_id: String) -> bool:
 	return true
 
 
-## For testing (GameSetup.all_techs): every tech on this game's trees
+## For testing (the menu's Unlock every tech): every tech on this game's trees
 ## researched at once, for free, in tree order.
 func research_all() -> void:
 	for tree: Array in tech_trees.trees:

@@ -1,8 +1,8 @@
 class_name GameMenu
 extends ColorRect
 ## The menu that Escape opens in a game (Hud.game_menu), when nothing else is
-## open: Resume, Save, Load, tutorial tips on/off, the testing resources
-## button, Main menu and Quit. It covers the screen and blocks the map while
+## open: Resume, Save, Load, tutorial tips on/off, the testing buttons (+50
+## resources, Unlock every tech), Main menu and Quit. It covers the screen and blocks the map while
 ## open (Hud.is_popup_open() counts it); Escape or Resume closes it.
 ##
 ## Like the rest of the HUD it doesn't change the game itself: its buttons
@@ -65,6 +65,8 @@ func _init(p_hud: Hud) -> void:
 	var debug := _add(box, "+%d of every resource (test)" % Orders.DEBUG_RESOURCE_AMOUNT,
 		func() -> void: hud.debug_resources_requested.emit())
 	debug.tooltip_text = "Testing only: give your colony %d of every resource." % Orders.DEBUG_RESOURCE_AMOUNT
+	var techs := _add(box, "Unlock every tech (test)", func() -> void: hud.debug_all_techs_requested.emit())
+	techs.tooltip_text = "Testing only: your colony researches every tech at once, for free."
 	_add(box, "Main menu", func() -> void: get_tree().change_scene_to_file(MAIN_MENU_SCENE))
 	_add(box, "Quit", func() -> void: get_tree().quit())
 

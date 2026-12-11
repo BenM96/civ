@@ -3,7 +3,7 @@ extends ResourceType
 ## A rare metal, needed for research (see TechTrees) and specialist units
 ## (Unit.SPECIALIST_COST). Deposits lie at least 7 tiles from every hub and more than 10
 ## from each other, and every hub has one 7-10 tiles away. The Miner can carry it home 1 a trip, or an extractor at
-## the end of a long belt line brings in 0.2 a turn.
+## the end of a long belt line brings in 0.1 a turn.
 
 
 func _init() -> void:
@@ -16,7 +16,7 @@ func _init() -> void:
 	min_spacing = 10
 	max_distance_from_hubs = 10
 	harvest_amount = 1
-	extractor_output = 0.2
+	extractor_output = 0.1
 
 
 ## A glowing bright-blue gem with a halo.
