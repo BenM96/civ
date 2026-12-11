@@ -119,6 +119,32 @@ func show_as_before(h: Vector2i) -> void:
 	_shown_before[h] = copy
 
 
+## Draws what the map shows on `h` over its ground colour - the terrain's
+## details (rubble, rocks...), a foundation or bridge, a deposit - onto
+## `canvas` in map coordinates, from map.tiles as they are now. For replays
+## (ReplayMap), which lend the map the tiles as they were.
+func draw_tile_details(canvas: CanvasItem, h: Vector2i) -> void:
+	var old := _canvas
+	_canvas = canvas
+	var tile: HexTile = map.tiles[h]
+	var c := Hex.to_pixel(h, map.hex_size)
+	_draw_decoration(tile.terrain, c, h)
+	if tile.terrain == Terrain.Type.BRIDGE:
+		_BRIDGE.draw(canvas, map, h)
+	elif tile.terrain == Terrain.Type.FOUNDATION:
+		_FOUNDATION.draw(canvas, map, h)
+	if tile.has_deposit():
+		_draw_deposit(tile.deposit, c)
+		if tile.terrain == Terrain.Type.RUBBLE:
+			_draw_rubble_on_deposit(c)
+	_canvas = old
+
+
+## Whether `h` is drawn as it was (see show_as_before()).
+func is_shown_before(h: Vector2i) -> bool:
+	return _shown_before.has(h)
+
+
 ## Draws `h` as it really is again (see show_as_before()).
 func show_now(h: Vector2i) -> void:
 	if _shown_before.erase(h):

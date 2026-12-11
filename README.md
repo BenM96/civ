@@ -810,13 +810,20 @@ battles (when it's your structure or your units, or you can see it):
 - **Siege blasts** (and demolition): the Infantry run up, lay dynamite
   against it, run back and it blows; its health bar drops (or, your own,
   it's flattened).
+- **Belts and extractors**: blowing up another colony's conveyor belt or
+  extractor (Demolish, or besiegers clearing the belts round their target)
+  plays the same way, on the tiles drawn as the map draws them - belts
+  linked up, foundations, deposits - and the tile is left as rubble. In a
+  siege it's shown as part of it: the besieged base with its health bar and
+  every besieger at its post.
 - **Bombing**: the Bombers fly slowly over, each dropping a stick of bombs.
 - **Storming** a hub, FOB or depot: the attackers stack up outside the door,
   blow it in and fight inside - the Unbreakable defenders marked with a
   shield - ending **Captured!** (a flag goes up in their colour) or
   **Held!**.
-- **Sally out**: a normal battle round the base, the garrison bursting out
-  of it one at a time as each joins the fight.
+- **Sally out**: a normal battle round the base. If friendly forces outside
+  set it off (by walking into the siege), they walk into view first; then
+  the garrison bursts out of it one at a time as each joins the fight.
 Every unit that did the same thing to the same structure that turn is in
 one replay, and anyone else standing nearby watches.
 

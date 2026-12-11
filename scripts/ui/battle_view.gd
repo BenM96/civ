@@ -21,8 +21,10 @@ extends Control
 ## the structure Captured (a flag in the attacker's colour) or Held.
 ##
 ## A sally (report "kind": "sally" - see Sallies) plays as a normal battle
-## round the besieged hub or base, drawn on its tile: the garrison starts
-## inside it and bursts out one at a time, each as it's first in the fight.
+## round the besieged hub or base, drawn on its tile: friendly forces outside
+## it (whose arrival set the sally off) walk into frame first, then the
+## garrison, which starts inside it, bursts out one at a time, each as it's
+## first in the fight.
 
 ## Emitted when the replay ends. `skip_rest` is true if the player asked to
 ## skip every remaining battle this turn.
@@ -41,6 +43,9 @@ const CRASH_TIME := 0.9
 const STACK_UP_TIME := 1.2
 ## How long an attacker takes to run in from the door to its place.
 const RUN_IN_TIME := 0.8
+## How long friendly forces take to walk into frame at the start of a sally
+## they set off (see _relief_arrives()).
+const RELIEF_TIME := 1.6
 ## How far above its hex's centre an aircraft flies, in hex sizes.
 const AIR_HEIGHT := 1.05
 ## Big battles play faster, so no replay runs much longer than this many
@@ -104,10 +109,25 @@ var _running_in := {}
 ## one at a time, as for _running_in.
 var _sally := false
 
+## How replays draw what stands on the battle's tiles (belts, extractors,
+## FOBs...) - being tried out: not at all, as the map draws them, or washed
+## out behind the units.
+enum StructureStyle { NONE, MAP, WASHED }
+static var structure_style := StructureStyle.NONE
+## The tiles as the map draws them (see StructureStrikes.snapshot_area()),
+## or {} with structure_style NONE.
+var _area := {}
+
 
 func setup(report: Dictionary, map: HexMap) -> void:
 	_report = report
 	_map = map
+	if structure_style != StructureStyle.NONE and map:
+		var hexes: Array[Vector2i] = []
+		for h: Vector2i in report["hexes"] + Hex.neighbors(report["core"][0]):
+			if map.has_tile(h) and not h in hexes:
+				hexes.append(h)
+		_area = StructureStrikes.snapshot_area(map, hexes)
 	for id in report["units"]:
 		var u: Dictionary = report["units"][id]
 		_units[id] = {"base": Vector2.ZERO, "offset": Vector2.ZERO, "scale": 1.0, "alpha": 1.0,
@@ -180,6 +200,10 @@ func _input(event: InputEvent) -> void:
 ## Plays the whole battle, then emits `finished`.
 func play() -> void:
 	await get_tree().process_frame  # So callers can always await `finished`.
+	var relief := {}
+	if _sally:  # Before anything's seen: the garrison inside, the relief off the screen.
+		_hide_garrison()
+		relief = _relief_off_screen()
 	if _assault:
 		await _walk_up()
 		await _storm_in()
@@ -189,7 +213,7 @@ func play() -> void:
 	# In an assault the attackers come in one at a time: each as it first
 	# fires or is shot at (still running in while it does).
 	if _sally:
-		_hide_garrison()
+		await _relief_walks_in(relief)
 	var entries := _entry_order(int(_report["attacker"])) if _assault \
 		else _entry_order(int(_report["owner"]), _report["sallying"]) if _sally else {}
 	for k in _report["events"].size():
@@ -355,6 +379,48 @@ func _hide_garrison() -> void:
 		v["offset"] = c - v["base"]
 		v["alpha"] = 0.0
 	queue_redraw()
+
+
+## A sally sparked by friendly forces walking into the siege (see Sallies):
+## those outside the base on the garrison's side walk into frame to their
+## places first, from off the screen beyond them, before anyone fires (see
+## _relief_walks_in()). This puts them off the screen: returns unit id -> how
+## far off.
+func _relief_off_screen() -> Dictionary:
+	var owner := int(_report["owner"])
+	var c := _hex_center(_report["core"][0])
+	var relief: Array = []
+	for id in _units:
+		var faction := int(_report["units"][id]["faction"])
+		if id in _report["sallying"] or (faction != owner and (_map == null or not _map.are_allied(faction, owner))):
+			continue
+		relief.append(id)
+	var starts := {}
+	for id in relief:
+		var v: Dictionary = _units[id]
+		var pos := _unit_pos(v)
+		var dir := (pos - c).normalized() if pos.distance_to(c) > 1.0 else Vector2.LEFT
+		# From just past the edge of the screen, straight in.
+		var tx := (size.x - pos.x) / dir.x if dir.x > 0.001 else (-pos.x / dir.x if dir.x < -0.001 else INF)
+		var ty := (size.y - pos.y) / dir.y if dir.y > 0.001 else (-pos.y / dir.y if dir.y < -0.001 else INF)
+		starts[id] = dir * (minf(tx, ty) + v["radius"] * 3.0 + 60.0)
+		if v["air"]:
+			v["heading"] = (-dir).angle() + PI / 2.0
+		v["offset"] = starts[id]
+	queue_redraw()
+	return starts
+
+
+## The relief (see _relief_off_screen() for `starts`) walks in to its places.
+func _relief_walks_in(starts: Dictionary) -> void:
+	if starts.is_empty():
+		return
+	_sound("flee")
+	await _animate(RELIEF_TIME, func(t: float) -> void:
+		var e := 1.0 - (1.0 - t) * (1.0 - t)  # Slowing as they get there.
+		for id in starts:
+			_units[id]["offset"] = (starts[id] as Vector2) * (1.0 - e))
+	await _wait(0.3)
 
 
 ## Sends one of the garrison bursting out of the base to its place, without
@@ -774,6 +840,17 @@ func _draw() -> void:
 				draw_polyline(outline, Color(1.0, 0.8, 0.35), 4.0, true)
 			else:
 				draw_polyline(outline, color.darkened(0.45), 3.0, true)
+	if not _area.is_empty() and not (_assault and not _exterior):
+		var shown := {}
+		for h in _shown_hexes():
+			if _area.has(h):
+				shown[h] = _area[h]
+		# The structure stormed or sallied out of is drawn below.
+		ReplayMap.draw_area(self, _map, shown, _origin, _hex_size, [], not (_exterior or _sally))
+		if structure_style == StructureStyle.WASHED:
+			for h: Vector2i in shown:
+				var ground := Terrain.get_color((shown[h]["tile"] as HexTile).terrain)
+				draw_colored_polygon(Hex.corners(_hex_center(h), _hex_size * 0.95), Color(ground, 0.55))
 
 	if _exterior or _sally:  # The structure being stormed (or sallied out of), on its tile.
 		_draw_structure(_hex_center(_report["core"][0]), _hex_size, Faction.get_color(int(_report["owner"])))

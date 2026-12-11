@@ -1,19 +1,24 @@
 class_name StructureStrikes
 extends RefCounted
 ## Hits on hubs, FOBs and Supply Depots this turn - besiegers blasting
-## (SiegeMission) and Bombers bombing (CarpetBombMission) - kept on the
+## (SiegeMission) and Bombers bombing (CarpetBombMission) - and on other
+## colonies' belts and extractors (blown up by besiegers, or demolished -
+## see snapshot_line()), kept on the
 ## map (HexMap.strikes) as they happen, then turned into a report each for
 ## the replay (StrikeView): every unit that hit the same structure the same
 ## way this turn shares one.
 ##
 ## A report: {"kind": "demolish" or "bomb", "core": [hex], "hexes": [the
-## hex and every tile around it], "units": Combat.describe_units() of the
+## hex and every tile around it, or snapshot_line()'s], "units": Combat.describe_units() of the
 ## attackers and everyone else standing by on those tiles, "events": [],
 ## "actors": [attacker ids], "attacker": faction, "hub": bool,
 ## "structure": Structure.Type (NONE for a hub), "owner": faction,
 ## "health_before", "health_after", "max", "destroyed": bool (flattened -
 ## only our own base, demolished; besieged ones stop at 0 health and are
-## stormed - see SiegeMission), "message"}.
+## stormed - see SiegeMission), "area": snapshot_area() of the hexes as
+## they were (belts and extractors only, else {}), "siege": the besieged
+## hub, FOB or depot a belt was blown up next to (see snapshot_line()) or
+## {}, "message"}.
 ##
 ## Only a record for the replays: nothing here changes the game.
 
@@ -32,13 +37,62 @@ static func snapshot(map: HexMap, h: Vector2i) -> Dictionary:
 		"health": tile.structure_health, "max": FobBuildable.MAX_HEALTH}
 
 
-## A conveyor belt at `h` as a snapshot() - one hit flattens it - for a
-## besieger blowing up the belts round its target (SiegeMission), or {}.
-static func snapshot_belt(map: HexMap, h: Vector2i) -> Dictionary:
+## Whether `h` is another colony's conveyor belt or extractor, which one
+## hit flattens and gets a replay of its own (see snapshot_line()).
+static func is_line_target(map: HexMap, h: Vector2i, attacker: int) -> bool:
 	var tile := map.get_tile(h)
-	if tile == null or tile.structure != Structure.Type.CONVEYOR:
+	return tile != null and tile.structure in [Structure.Type.CONVEYOR, Structure.Type.EXTRACTOR] \
+		and tile.structure_owner != attacker and tile.structure_owner != Faction.NONE
+
+
+## A conveyor belt or extractor at `h` as a snapshot() - one hit flattens it
+## - or {}: a besieger blowing up the belts round `siege_target`
+## (SiegeMission), or a Demolish order (null). It also keeps the replay's
+## tiles ("hexes": the belt's and, in a siege, the target's, with the tiles
+## round them) as they look now, belts and all ("area" - see
+## snapshot_area()), and the besieged hub, FOB or depot as a snapshot()
+## plus its "hex" ("siege", or {}).
+static func snapshot_line(map: HexMap, h: Vector2i, siege_target: Variant = null) -> Dictionary:
+	var tile := map.get_tile(h)
+	if tile == null or not tile.structure in [Structure.Type.CONVEYOR, Structure.Type.EXTRACTOR]:
 		return {}
-	return {"hub": false, "structure": tile.structure, "owner": tile.structure_owner, "health": 1, "max": 1}
+	var hexes: Array[Vector2i] = [h]
+	var centres: Array[Vector2i] = [h]
+	if siege_target != null:
+		centres.append(siege_target)
+	for c in centres:
+		for n in [c] + Hex.neighbors(c):
+			if map.has_tile(n) and not n in hexes:
+				hexes.append(n)
+	var siege := {}
+	if siege_target != null:
+		siege = snapshot(map, siege_target)
+		siege["hex"] = siege_target
+	return {"hub": false, "structure": tile.structure, "owner": tile.structure_owner, "health": 1, "max": 1,
+		"hexes": hexes, "area": snapshot_area(map, hexes), "siege": siege}
+
+
+## `hexes` as the map draws them now, for a replay to draw later as they
+## were: hex -> {"tile": a copy of the HexTile, "hub": the faction whose hub
+## is there or Faction.NONE, "belt": ConveyorBuildable.belt_picture() if the
+## map draws belt links there, else {}}.
+static func snapshot_area(map: HexMap, hexes: Array[Vector2i]) -> Dictionary:
+	var area := {}
+	for h in hexes:
+		var tile := map.get_tile(h)
+		var copy := HexTile.new(h, tile.terrain)
+		copy.deposit = tile.deposit
+		copy.structure = tile.structure
+		copy.structure_owner = tile.structure_owner
+		copy.structure_health = tile.structure_health
+		copy.control_point = tile.control_point
+		var hub := map.get_player_at(h)
+		var belt := {}
+		var owner := map.belt_owner(h)
+		if owner != Faction.NONE and (Structure.carries_resources(tile.structure) or map.has_belt_neighbour(h, owner)):
+			belt = ConveyorBuildable.belt_picture(map, h, owner)
+		area[h] = {"tile": copy, "hub": hub.id if hub else Faction.NONE, "belt": belt}
+	return area
 
 
 ## `actor` just hit `h` (`kind`: "demolish" or "bomb"); `before` was
@@ -82,9 +136,13 @@ static func _make_report(map: HexMap, first: Dictionary, actors: Array[Unit], he
 	var h: Vector2i = first["hex"]
 	var before: Dictionary = first["before"]
 	var hexes: Array[Vector2i] = [h]
-	for n in Hex.neighbors(h):
-		if map.has_tile(n):
-			hexes.append(n)
+	if before.has("hexes"):
+		hexes.assign(before["hexes"])
+	else:
+		for n in Hex.neighbors(h):
+			if map.has_tile(n):
+				hexes.append(n)
+	var siege: Dictionary = before.get("siege", {})
 	var shown: Array[Unit] = actors.duplicate()
 	for u in map.get_units_in_world():
 		if u in shown or not u.hex in hexes or u.is_inside_fob() or u.health <= 0 or u is BattleGroupUnit:
@@ -96,7 +154,7 @@ static func _make_report(map: HexMap, first: Dictionary, actors: Array[Unit], he
 	var attacker: int = actors[0].player.id
 	var what := name_of(before)
 	var owner_name := Faction.get_display_name(before["owner"])
-	var verb := "bombed" if first["kind"] == "bomb" else "demolished" if gone else "blasted"
+	var verb := "bombed" if first["kind"] == "bomb" else ("blown up" if not siege.is_empty() else "demolished") if gone else "blasted"
 	var outcome := "destroyed" if gone else "%d/%d health left%s" % [health_after, before["max"],
 		" - they'll storm it" if health_after <= 0 else ""]
 	var units := Combat.describe_units(shown)
@@ -115,8 +173,9 @@ static func _make_report(map: HexMap, first: Dictionary, actors: Array[Unit], he
 		"events": [], "actors": actors.map(func(u: Unit) -> int: return u.id), "attacker": attacker,
 		"hub": before["hub"], "structure": before["structure"], "owner": before["owner"],
 		"health_before": before["health"], "health_after": health_after, "max": before["max"],
-		"destroyed": gone,
-		"message": "%s's %s at (%d, %d) %s by %s: %s" % [owner_name, what, h.x, h.y, verb,
+		"destroyed": gone, "area": before.get("area", {}), "siege": siege,
+		"message": "%s's %s at (%d, %d)%s %s by %s: %s" % [owner_name, what, h.x, h.y,
+			"" if siege.is_empty() else " outside their besieged %s" % name_of(siege), verb,
 			Faction.get_display_name(attacker).to_lower(), outcome],
 	}
 

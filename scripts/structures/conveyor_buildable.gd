@@ -71,18 +71,37 @@ func apply(map: HexMap, h: Vector2i, owner_faction: int) -> void:
 ## faction's colour and chevrons pointing the way resources flow (towards
 ## the hub); disconnected ones are dull.
 static func draw_belt_links(canvas: CanvasItem, map: HexMap, h: Vector2i, owner_faction: int) -> void:
-	var s := map.hex_size
-	var c := Hex.to_pixel(h, s)
-	var tile := map.get_tile(h)
-	var is_belt := tile.structure == Structure.Type.CONVEYOR
+	draw_belt_picture(canvas, map.hex_size, h, belt_picture(map, h, owner_faction))
+
+
+## What draw_belt_links() draws at `h`, worked out now, so a replay can draw
+## it later as it was (see StructureStrikes.snapshot_line()): {"belt": a
+## belt tile, "lit", "color", "links": [linked neighbours], "next": the
+## neighbour its chevrons point to, or `h`}.
+static func belt_picture(map: HexMap, h: Vector2i, owner_faction: int) -> Dictionary:
 	var lit := map.is_supply_connected(h, owner_faction)
-	var faction_color := map.owner_color(h, owner_faction)
+	var links: Array[Vector2i] = []
+	for n in Hex.neighbors(h):
+		if map.connects_belt(n, owner_faction):
+			links.append(n)
+	return {"belt": map.get_tile(h).structure == Structure.Type.CONVEYOR, "lit": lit,
+		"color": map.owner_color(h, owner_faction), "links": links,
+		"next": map.players[owner_faction].get_network_parent(h) if lit else h}
+
+
+## Draws a belt_picture() of `h` in map coordinates for hexes of size `s`,
+## leaving out its links to `skip` (tiles blown up in a replay).
+static func draw_belt_picture(canvas: CanvasItem, s: float, h: Vector2i, picture: Dictionary, skip: Array = []) -> void:
+	var c := Hex.to_pixel(h, s)
+	var is_belt: bool = picture["belt"]
+	var lit: bool = picture["lit"]
+	var faction_color: Color = picture["color"]
 	var frame := Color(0.16, 0.16, 0.19)
 	var surface := Color(0.36, 0.4, 0.46) if lit else Color(0.33, 0.3, 0.3)
 	var rail := Color(faction_color, 0.95) if lit else Color(faction_color.darkened(0.45), 0.7)
 	var ends: Array[Vector2] = []
-	for n in Hex.neighbors(h):
-		if map.connects_belt(n, owner_faction):
+	for n: Vector2i in picture["links"]:
+		if not n in skip:
 			ends.append(c + (Hex.to_pixel(n, s) - c) * 0.5)
 	if is_belt:
 		canvas.draw_circle(c, 0.17 * s, frame)
@@ -96,8 +115,8 @@ static func draw_belt_links(canvas: CanvasItem, map: HexMap, h: Vector2i, owner_
 		canvas.draw_line(c + side, e + side, rail, 1.5)
 		canvas.draw_line(c - side, e - side, rail, 1.5)
 	# Flow chevrons on the segment towards the hub.
-	var next_hex: Vector2i = map.players[owner_faction].get_network_parent(h) if lit else h
-	if lit and next_hex != h:
+	var next_hex: Vector2i = picture["next"]
+	if lit and next_hex != h and not next_hex in skip:
 		var target := c + (Hex.to_pixel(next_hex, s) - c) * 0.5
 		var dir := (target - c).normalized()
 		var perp := dir.orthogonal()

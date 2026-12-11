@@ -199,7 +199,7 @@ func work() -> void:
 		for h in belts:
 			if Hex.distance(unit.hex, h) < Hex.distance(unit.hex, nearest):
 				nearest = h
-		var belt_before := StructureStrikes.snapshot_belt(unit.map, nearest)
+		var belt_before := StructureStrikes.snapshot_line(unit.map, nearest, target)
 		unit.map.show_as_before(nearest)  # The map shows it once its replay has played.
 		DemolitionBuildable.flatten(unit.map, nearest, unit.player.id)
 		StructureStrikes.record(unit.map, "demolish", nearest, unit, belt_before)

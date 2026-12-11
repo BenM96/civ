@@ -75,6 +75,11 @@ func _ready() -> void:
 	var h: Vector2i = _report["core"][0]
 	var what := "%s's %s" % [Faction.get_display_name(_report["owner"]), StructureStrikes.name_of(_report)]
 	title.text = "%s %s at (%d, %d)" % ["Bombing run on" if _is_bombing() else "Demolition of", what, h.x, h.y]
+	var siege := _siege()
+	if not siege.is_empty():
+		var at: Vector2i = siege["hex"]
+		title.text = "Siege of %s's %s at (%d, %d)" % [Faction.get_display_name(siege["owner"]),
+			StructureStrikes.name_of(siege), at.x, at.y]
 	title.add_theme_font_size_override("font_size", 28)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.set_anchors_preset(Control.PRESET_TOP_WIDE)
@@ -84,6 +89,8 @@ func _ready() -> void:
 	var count: int = _report["actors"].size()
 	sub.text = "%s - %d %s" % [Faction.get_display_name(_report["attacker"]), count,
 		("Bomber" if count == 1 else "Bombers") if _is_bombing() else ("unit" if count == 1 else "units")]
+	if not siege.is_empty():
+		sub.text += " blowing up the %s at (%d, %d) first" % [StructureStrikes.name_of(_report).to_lower(), h.x, h.y]
 	sub.add_theme_font_size_override("font_size", 18)
 	sub.add_theme_color_override("font_color", Faction.get_color(_report["attacker"]))
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -136,6 +143,17 @@ func _input(event: InputEvent) -> void:
 
 func _is_bombing() -> bool:
 	return _report["kind"] == "bomb"
+
+
+## The besieged hub, FOB or depot a belt was blown up next to, or {} (see
+## StructureStrikes.snapshot_line()).
+func _siege() -> Dictionary:
+	return _report.get("siege", {})
+
+
+## The tiles as they were, belts and all, or {} (see StructureStrikes).
+func _area() -> Dictionary:
+	return _report.get("area", {})
 
 
 ## Plays the whole replay, then emits `finished`.
@@ -383,7 +401,7 @@ func _draw() -> void:
 		for h: Vector2i in _report["hexes"]:
 			if (h == core) != in_core:
 				continue
-			var tile := _map.get_tile(h) if _map else null
+			var tile: HexTile = _area()[h]["tile"] if _area().has(h) else (_map.get_tile(h) if _map else null)
 			var color := Terrain.get_color(tile.terrain) if tile else Color(0.82, 0.42, 0.2)
 			if in_core and _rubble:
 				color = Terrain.get_color(Terrain.Type.RUBBLE)
@@ -392,6 +410,11 @@ func _draw() -> void:
 			var outline := corners.duplicate()
 			outline.append(corners[0])
 			draw_polyline(outline, Color(1.0, 0.8, 0.35) if in_core else color.darkened(0.45), 4.0 if in_core else 3.0, true)
+	if not _area().is_empty():
+		ReplayMap.draw_area(self, _map, _area(), _origin + _shake, _hex_size, [core] if _rubble else [])
+		var siege := _siege()
+		if not siege.is_empty():
+			_draw_health_bar(_hex_center(siege["hex"]) + _shake, float(siege["health"]), float(siege["max"]))
 	_draw_structure()
 	for charge in _charges:
 		_draw_charge(charge["pos"])
@@ -420,6 +443,8 @@ func _draw() -> void:
 func _draw_structure() -> void:
 	var c := _structure_center() + _shake
 	var s := _hex_size
+	if not _area().is_empty():
+		return  # A belt or extractor, drawn with the tiles (rubble too, as the map draws it); one blast flattens it, so no health bar.
 	if _rubble:
 		var rng := RandomNumberGenerator.new()
 		rng.seed = 3
@@ -436,35 +461,22 @@ func _draw_structure() -> void:
 		HubView.draw_shape(self, c, s, colour)
 	elif int(_report["structure"]) == Structure.Type.FOB:
 		FobBuildable.draw_shape(self, c, s, colour, true)
-	elif int(_report["structure"]) == Structure.Type.CONVEYOR:
-		_draw_belt(c, s, colour)
-		return  # One blast flattens it: no health bar.
 	else:
 		SupplyDepotBuildable.draw_shape(self, c, s, colour, true)
-	# Health bar.
-	var max_health := float(_report["max"])
+	_draw_health_bar(c, _health, float(_report["max"]))
+
+
+## A health bar under a structure centred at `c`, one notch a point.
+func _draw_health_bar(c: Vector2, health: float, max_health: float) -> void:
+	var s := _hex_size
 	var bar := Rect2(c + Vector2(-0.5, 0.5) * s, Vector2(1.0, 0.1) * s)
 	draw_rect(bar.grow(2.0), Color(0.05, 0.05, 0.05))
-	var share := clampf(_health / max_health, 0.0, 1.0)
+	var share := clampf(health / max_health, 0.0, 1.0)
 	var fill := Color(0.35, 0.85, 0.35) if share > 0.6 else (Color(1.0, 0.75, 0.2) if share > 0.3 else Color(1.0, 0.3, 0.25))
 	draw_rect(Rect2(bar.position, Vector2(bar.size.x * share, bar.size.y)), fill)
 	for i in range(1, int(max_health)):
 		var x := bar.position.x + bar.size.x * i / max_health
 		draw_line(Vector2(x, bar.position.y), Vector2(x, bar.end.y), Color(0, 0, 0, 0.6), 1.0)
-
-
-## A conveyor belt across the tile (one blown up in a siege): a dark band on
-## its foundation, with chevrons in its owner's colour.
-func _draw_belt(c: Vector2, s: float, colour: Color) -> void:
-	draw_rect(Rect2(c + Vector2(-0.62, -0.3) * s, Vector2(1.24, 0.6) * s), Color(0.42, 0.4, 0.38))
-	var band := Rect2(c + Vector2(-0.6, -0.17) * s, Vector2(1.2, 0.34) * s)
-	draw_rect(band, Color(0.16, 0.15, 0.15))
-	draw_rect(band, Color(0.05, 0.05, 0.05), false, 2.0)
-	for k in 4:
-		var x := band.position.x + band.size.x * (k + 0.5) / 4.0
-		var w := s * 0.08
-		draw_polyline(PackedVector2Array([Vector2(x - w, c.y - w * 1.3), Vector2(x + w * 0.6, c.y), Vector2(x - w, c.y + w * 1.3)]),
-			colour, maxf(s * 0.04, 2.0), true)
 
 
 ## A bundle of dynamite, its fuse fizzing.

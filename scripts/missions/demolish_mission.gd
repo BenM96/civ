@@ -75,12 +75,21 @@ func get_completion_text() -> String:
 	return "demolished the %s at (%d, %d)" % [_what, target.x, target.y]
 
 
-## A hit on a hub, FOB or depot is kept for the replay (StructureStrikes).
+## A hit on a hub, FOB or depot is kept for the replay (StructureStrikes),
+## and so is blowing up another colony's belt or extractor (the map shows
+## it until its replay has played).
 func work() -> void:
-	var before := StructureStrikes.snapshot(unit.map, target)
+	var line := StructureStrikes.is_line_target(unit.map, target, unit.player.id)
+	var before := StructureStrikes.snapshot_line(unit.map, target) if line \
+		else StructureStrikes.snapshot(unit.map, target)
+	var held := line and not unit.map.renderer.is_shown_before(target)
+	if held:
+		unit.map.show_as_before(target)
 	super()
 	if is_complete():
 		StructureStrikes.record(unit.map, "demolish", target, unit, before)
+	elif held:
+		unit.map.show_now(target)
 
 
 func get_invalid_reason(u: Unit) -> String:
