@@ -65,15 +65,15 @@ const RUN_IN_TIME := 0.8
 ## How long friendly forces take to walk into frame at the start of a sally
 ## they set off (see _relief_arrives()).
 const RELIEF_TIME := 1.6
-## In an air fight, aircraft keep flying across the screen at this speed (hex
-## sizes a second), each along its own line through its place over the fight.
-## Past AIR_WRAP hexes from there it's out of sight and comes round again
-## from the other end; it fades over the last AIR_FADE hexes before that.
-## Shots only involve aircraft within AIR_IN_VIEW hexes of their places.
+## In an air fight, aircraft keep flying across the battle at this speed (hex
+## sizes a second), each along its own level line through its place over the
+## fight, from AIR_MARGIN hexes outside the battle's tiles on one side to as
+## far outside them on the other (see _hide_aircraft()), then round again.
+## They fade in and out over AIR_FADE hexes at the ends, and only shoot or
+## are shot at while fully in view.
 const AIR_SPEED := 0.8
-const AIR_WRAP := 2.2
+const AIR_MARGIN := 0.15
 const AIR_FADE := 0.4
-const AIR_IN_VIEW := 1.8
 ## A broken aircraft in an air fight speeds up to this many times AIR_SPEED
 ## (over BREAK_SPEED_UP seconds) and veers up to BREAK_VEER radians upwards,
 ## away from the fight, until it's out of sight.
@@ -622,7 +622,20 @@ func _hide_aircraft() -> void:
 		var dir := Vector2.LEFT if home.x > v["base"].x else Vector2.RIGHT
 		_fly_dir[id] = dir
 		v["heading"] = dir.angle() + PI / 2.0
-		v["along"] = -AIR_WRAP  # Hexes along its line from its place.
+		# Its line runs across the battle's tiles, from just outside one edge to
+		# just outside the other: "start" to "end", in hexes along it from its place.
+		var left := INF
+		var right := -INF
+		for h: Vector2i in _shown_hexes():
+			for corner in Hex.corners(_hex_center(h), _hex_size):
+				left = minf(left, corner.x)
+				right = maxf(right, corner.x)
+		var base_x: float = v["base"].x
+		var ahead := (right - base_x) if dir.x > 0.0 else (base_x - left)
+		var behind := (base_x - left) if dir.x > 0.0 else (right - base_x)
+		v["start"] = -behind / _hex_size - AIR_MARGIN
+		v["end"] = ahead / _hex_size + AIR_MARGIN
+		v["along"] = v["start"]  # Hexes along its line from its place.
 		v["moving"] = false
 		v["offset"] = dir * v["along"] * _hex_size
 		v["alpha"] = 0.0
@@ -640,22 +653,23 @@ func _fly_in(ids: Array) -> void:
 ## waiting for them (see _in_view()).
 func _launch(ids: Array) -> void:
 	var coming: Array = ids.filter(func(id: int) -> bool:
-		return not _units[id]["moving"] and not _units[id]["dead"] and _units[id]["along"] < 0.0)
+		return not _units[id]["moving"] and not _units[id]["dead"] and not _units[id].has("launched"))
 	if coming.is_empty():
 		return
 	for id in coming:
 		_units[id]["moving"] = true
+		_units[id]["launched"] = true
 	_sound("shot_air" if _bombing.is_empty() else "bomber_drone")
 
 
-## Waits until every aircraft among `ids` that's still flying is close enough
-## to its place to be seen fighting (see AIR_IN_VIEW).
+## Waits until every aircraft among `ids` that's still flying is fully in
+## view (not fading in or out at the ends of its line).
 func _in_view(ids: Array) -> void:
 	while not _skip:
 		var waiting := false
 		for id in ids:
 			var v: Dictionary = _units[id]
-			if v.get("moving", false) and absf(v["along"]) > AIR_IN_VIEW:
+			if v.get("moving", false) and v["alpha"] < 0.99:
 				waiting = true
 		if not waiting:
 			return
@@ -663,7 +677,7 @@ func _in_view(ids: Array) -> void:
 
 
 ## Keeps the aircraft of an air fight flying across the screen, each along
-## its line: past AIR_WRAP it comes round again from the other end (or, the
+## its line: past its end it comes round again from the start (or, the
 ## fight over, is gone), fading out and in at the ends. Also keeps burning
 ## wrecks flickering.
 func _process(delta: float) -> void:
@@ -676,14 +690,14 @@ func _process(delta: float) -> void:
 				_break_away(id, v, delta)
 				continue
 			v["along"] += AIR_SPEED * delta
-			if v["along"] > AIR_WRAP:
+			if v["along"] > v["end"]:
 				if _leaving:
 					v["moving"] = false
 					v["alpha"] = 0.0
 					continue
-				v["along"] -= 2.0 * AIR_WRAP
+				v["along"] = v["start"] + v["along"] - v["end"]
 			v["offset"] = (_fly_dir[id] as Vector2) * v["along"] * _hex_size
-			v["alpha"] = clampf((AIR_WRAP - absf(v["along"])) / AIR_FADE, 0.0, 1.0)
+			v["alpha"] = clampf(minf(v["along"] - v["start"], v["end"] - v["along"]) / AIR_FADE, 0.0, 1.0)
 			if v["flash"] <= 0.0:
 				v["heading"] = (_fly_dir[id] as Vector2).angle() + PI / 2.0
 	queue_redraw()
@@ -699,8 +713,8 @@ func _break_away(id: int, v: Dictionary, delta: float) -> void:
 	var way := dir.rotated(BREAK_VEER * share * (-1.0 if dir.x > 0.0 else 1.0))  # Upwards.
 	v["offset"] += way * AIR_SPEED * lerpf(1.0, BREAK_SPEED, share) * _hex_size * delta
 	v["heading"] = way.angle() + PI / 2.0
-	var out := (v["offset"] as Vector2).length() / _hex_size
-	v["alpha"] = minf(v["alpha"], clampf((AIR_WRAP - out) / AIR_FADE, 0.0, 1.0))
+	var along := (v["offset"] as Vector2).dot(dir) / _hex_size
+	v["alpha"] = minf(v["alpha"], clampf((v["end"] - along) / AIR_FADE, 0.0, 1.0))
 	if v["alpha"] <= 0.0:
 		v["moving"] = false
 
@@ -717,8 +731,9 @@ func _bomb_run() -> void:
 	var drops: Array[Dictionary] = []
 	for id in bombers:
 		var now: float = _units[id]["along"]
-		var first: float = BOMB_RELEASES[0]
-		if now > first and now < BOMB_RELEASES[-1]:
+		var over := (target.x - (_units[id]["base"] as Vector2).x) * (_fly_dir[id] as Vector2).x / _hex_size
+		var first: float = over + BOMB_RELEASES[0]
+		if now > first and now < over + BOMB_RELEASES[-1]:
 			first = now + 0.05
 		for k in BOMB_RELEASES.size():
 			drops.append({"id": id, "at": first + k * 0.3, "fell": false})

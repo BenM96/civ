@@ -851,7 +851,8 @@ battles (when it's your structure or your units, or you can see it):
   fly-past: the ground units stand on their tiles and fight there as in any
   battle, and the aircraft fly in one at a time from the way of their base, each as it first
   shoots or is shot at (any that never do come in last), and keep flying
-  level across the screen, coming round again while still in the fight,
+  level across the whole battle, fading in just outside its edge and out
+  past the far one, coming round again while still in the fight,
   shooting and being shot at as they go; the shots play out
   as usual - ground fire going up, aircraft shooting each other, the shot
   down spinning in to burn, one that breaks veering off and speeding away -
