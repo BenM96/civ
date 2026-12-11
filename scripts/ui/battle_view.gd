@@ -71,9 +71,9 @@ const RELIEF_TIME := 1.6
 ## from the other end; it fades over the last AIR_FADE hexes before that.
 ## Shots only involve aircraft within AIR_IN_VIEW hexes of their places.
 const AIR_SPEED := 0.8
-const AIR_WRAP := 2.6
-const AIR_FADE := 0.7
-const AIR_IN_VIEW := 1.5
+const AIR_WRAP := 2.2
+const AIR_FADE := 0.4
+const AIR_IN_VIEW := 1.8
 ## A broken aircraft in an air fight speeds up to this many times AIR_SPEED
 ## (over BREAK_SPEED_UP seconds) and veers up to BREAK_VEER radians upwards,
 ## away from the fight, until it's out of sight.
@@ -308,7 +308,11 @@ func play() -> void:
 		if _skip:
 			break
 		if _air_fight:
-			await _fly_in(entries.get(k, []))
+			# Aircraft set off a shot early, so they're in view when it's theirs
+			# (those first in the next shot - or, during the last, those never in
+			# one).
+			_launch(entries.get(k, []))
+			_launch(entries.get(k + 1 if k + 1 < _report["events"].size() else -1, []))
 			await _in_view([_report["events"][k]["from"], _report["events"][k]["to"]])
 		for id in entries.get(k, []):
 			if _sally:
@@ -323,7 +327,7 @@ func play() -> void:
 		await _fly_in(entries.get(-1, []))
 		if not _bombing.is_empty() and not bombed:
 			await _bomb_run()
-		await _fly_off()
+		_fly_off()
 	if _sally:  # Anyone who never fired or was shot at comes out last.
 		for id in entries.get(-1, []):
 			_burst_out(id)
@@ -628,13 +632,20 @@ func _hide_aircraft() -> void:
 ## Aircraft come into the fight: they start flying in from the far end of
 ## their lines - and the fight waits until they're in view.
 func _fly_in(ids: Array) -> void:
-	var coming: Array = ids.filter(func(id: int) -> bool: return not _units[id]["moving"])
+	_launch(ids)
+	await _in_view(ids)
+
+
+## Aircraft set off into the fight from the far end of their lines, without
+## waiting for them (see _in_view()).
+func _launch(ids: Array) -> void:
+	var coming: Array = ids.filter(func(id: int) -> bool:
+		return not _units[id]["moving"] and not _units[id]["dead"] and _units[id]["along"] < 0.0)
 	if coming.is_empty():
 		return
 	for id in coming:
 		_units[id]["moving"] = true
 	_sound("shot_air" if _bombing.is_empty() else "bomber_drone")
-	await _in_view(coming)
 
 
 ## Waits until every aircraft among `ids` that's still flying is close enough
@@ -701,13 +712,16 @@ func _bomb_run() -> void:
 	var target := _hex_center(_bombing["core"][0])
 	var bombers: Array = _bombing["actors"].filter(func(id: int) -> bool:
 		return _units.has(id) and not _units[id]["dead"] and _units[id].get("moving", false))
-	for id in bombers:  # Coming up to the tile, not already over it.
-		while not _skip and _units[id]["along"] > BOMB_RELEASES[0] - 0.3:
-			await get_tree().process_frame
+	# From wherever each Bomber is now if it's still short of the tile's far
+	# side, else on its next pass.
 	var drops: Array[Dictionary] = []
 	for id in bombers:
+		var now: float = _units[id]["along"]
+		var first: float = BOMB_RELEASES[0]
+		if now > first and now < BOMB_RELEASES[-1]:
+			first = now + 0.05
 		for k in BOMB_RELEASES.size():
-			drops.append({"id": id, "at": BOMB_RELEASES[k], "fell": false})
+			drops.append({"id": id, "at": first + k * 0.3, "fell": false})
 	var landed := 0
 	while not _skip and landed < drops.size():
 		_bombs.clear()
@@ -799,17 +813,10 @@ func _small_blast(pos: Vector2) -> void:
 
 
 ## The end of an air fight: the aircraft still flying carry on off the far
-## end of their lines, without coming round again.
+## end of their lines, without coming round again - while the result shows,
+## not holding the replay up.
 func _fly_off() -> void:
 	_leaving = true
-	while not _skip:
-		var flying := false
-		for id in _units:
-			if _units[id].get("moving", false):
-				flying = true
-		if not flying:
-			return
-		await get_tree().process_frame
 
 ## Floating text at `pos` (not over a unit - see _popup()).
 func _popup_at(text: String, pos: Vector2, color: Color) -> void:
