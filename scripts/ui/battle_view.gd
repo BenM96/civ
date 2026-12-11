@@ -25,7 +25,9 @@ extends Control
 ## Bomber's run, a sortie at ground units, interceptors) plays as a
 ## fly-past: the ground units are on their tiles, and the aircraft fly in
 ## one at a time from the way of their base, each as it first shoots or is
-## shot at (any that never do come last), then the shots play out as usual.
+## shot at (any that never do come last), and keep flying across the screen,
+## coming round again while they're still in the fight (see _process()),
+## shooting and being shot at as they go.
 ## If it was a Bomber's run and it came through (the report's "bombing" - a
 ## StructureStrikes report, see Game.merge_bombing()), the Bombers pass over
 ## the tile dropping their bombs as soon as they're in and the units the
@@ -61,11 +63,18 @@ const RUN_IN_TIME := 0.8
 ## How long friendly forces take to walk into frame at the start of a sally
 ## they set off (see _relief_arrives()).
 const RELIEF_TIME := 1.6
-## An air fight's aircraft flying in, and off at the end.
-const FLY_IN_TIME := 0.9
-const FLY_OFF_TIME := 1.2
-## A Bomber's pass over the tile, dropping its bombs, and each bomb's fall.
-const BOMB_PASS_TIME := 2.0
+## In an air fight, aircraft keep flying across the screen at this speed (hex
+## sizes a second), each along its own line through its place over the fight.
+## Past AIR_WRAP hexes from there it's out of sight and comes round again
+## from the other end; it fades over the last AIR_FADE hexes before that.
+## Shots only involve aircraft within AIR_IN_VIEW hexes of their places.
+const AIR_SPEED := 0.8
+const AIR_WRAP := 2.6
+const AIR_FADE := 0.7
+const AIR_IN_VIEW := 1.5
+## Where a Bomber lets each bomb go, in hexes along its line from the
+## middle of the target (see _bomb_run()), and each bomb's fall in seconds.
+const BOMB_RELEASES := [-0.35, 0.0, 0.35]
 const BOMB_FALL := 0.55
 const BOMBS_EACH := 3
 const BLAST_TIME := 1.2
@@ -139,6 +148,8 @@ var _air_fight := false
 var _bombing := {}
 ## Aircraft id -> the way it flies (from its base towards the fight).
 var _fly_dir := {}
+## The fight's over: aircraft flying off don't come round again.
+var _leaving := false
 ## Bombs falling: [Vector2], and blasts going off: [{"pos", "t", "size"}]
 ## (see StrikeView.draw_blast()).
 var _bombs: Array[Vector2] = []
@@ -279,8 +290,9 @@ func play() -> void:
 	for k in _report["events"].size():
 		if _skip:
 			break
-		if _air_fight and entries.has(k):
-			await _fly_in(entries[k])  # Into view before it fires or is hit.
+		if _air_fight:
+			await _fly_in(entries.get(k, []))
+			await _in_view([_report["events"][k]["from"], _report["events"][k]["to"]])
 		for id in entries.get(k, []):
 			if _sally:
 				_burst_out(id)
@@ -577,76 +589,117 @@ func _bomb_moment(entries: Dictionary) -> int:
 	return moment
 
 
-## Before an air fight: every aircraft out of sight, off the screen the way
-## its base lies (see _fly_in()).
+## Before an air fight: every aircraft out of sight, back along its line
+## the way its base lies (see _process()).
 func _hide_aircraft() -> void:
 	for id in _units:
 		var v: Dictionary = _units[id]
 		if not v["air"]:
 			continue
 		var home := _hex_center(_report["units"][id]["home"])
-		var dir: Vector2 = (v["base"] - home).normalized() if v["base"].distance_to(home) > 1.0 else Vector2.RIGHT
+		# Level, at its height over the fight: across from the side its base is on.
+		var dir := Vector2.LEFT if home.x > v["base"].x else Vector2.RIGHT
 		_fly_dir[id] = dir
 		v["heading"] = dir.angle() + PI / 2.0
-		v["offset"] = -dir * size.length()
+		v["along"] = -AIR_WRAP  # Hexes along its line from its place.
+		v["moving"] = false
+		v["offset"] = dir * v["along"] * _hex_size
 		v["alpha"] = 0.0
+	set_process(true)
 
 
-## Aircraft fly in (together) from off the screen to their places over the
-## fight, slowing as they arrive, then face the enemy.
+## Aircraft come into the fight: they start flying in from the far end of
+## their lines - and the fight waits until they're in view.
 func _fly_in(ids: Array) -> void:
-	if ids.is_empty():
+	var coming: Array = ids.filter(func(id: int) -> bool: return not _units[id]["moving"])
+	if coming.is_empty():
 		return
-	var far := size.length()
-	for id in ids:
-		_units[id]["alpha"] = 1.0
+	for id in coming:
+		_units[id]["moving"] = true
 	_sound("shot_air" if _bombing.is_empty() else "bomber_drone")
-	await _animate(FLY_IN_TIME, func(t: float) -> void:
-		var left := (1.0 - t) * (1.0 - t)  # Slows as it arrives.
+	await _in_view(coming)
+
+
+## Waits until every aircraft among `ids` that's still flying is close enough
+## to its place to be seen fighting (see AIR_IN_VIEW).
+func _in_view(ids: Array) -> void:
+	while not _skip:
+		var waiting := false
 		for id in ids:
-			_units[id]["offset"] = -(_fly_dir[id] as Vector2) * far * left)
-	_aim_aircraft()
+			var v: Dictionary = _units[id]
+			if v.get("moving", false) and absf(v["along"]) > AIR_IN_VIEW:
+				waiting = true
+		if not waiting:
+			return
+		await get_tree().process_frame
 
 
-## The Bombers that came through pass over the tile, each dropping a stick
-## of bombs; then the big blast (see _bomb_blast()).
+## Keeps the aircraft of an air fight flying across the screen, each along
+## its line: past AIR_WRAP it comes round again from the other end (or, the
+## fight over, is gone), fading out and in at the ends. Also keeps burning
+## wrecks flickering.
+func _process(delta: float) -> void:
+	if _air_fight:
+		for id in _units:
+			var v: Dictionary = _units[id]
+			if not v.get("moving", false):
+				continue
+			v["along"] += AIR_SPEED * delta
+			if v["along"] > AIR_WRAP:
+				if _leaving:
+					v["moving"] = false
+					v["alpha"] = 0.0
+					continue
+				v["along"] -= 2.0 * AIR_WRAP
+			v["offset"] = (_fly_dir[id] as Vector2) * v["along"] * _hex_size
+			v["alpha"] = clampf((AIR_WRAP - absf(v["along"])) / AIR_FADE, 0.0, 1.0)
+			if v["flash"] <= 0.0:
+				v["heading"] = (_fly_dir[id] as Vector2).angle() + PI / 2.0
+	queue_redraw()
+
+
+## The Bombers that came through drop their bombs as they next pass over the
+## tile, each letting one go at each of BOMB_RELEASES along its line (onto
+## the tile under it); then the big blast (see _bomb_blast()).
 func _bomb_run() -> void:
 	var target := _hex_center(_bombing["core"][0])
 	var bombers: Array = _bombing["actors"].filter(func(id: int) -> bool:
-		return _units.has(id) and not _units[id]["dead"] and _units[id]["alpha"] > 0.0)
+		return _units.has(id) and not _units[id]["dead"] and _units[id].get("moving", false))
+	for id in bombers:  # Coming up to the tile, not already over it.
+		while not _skip and _units[id]["along"] > BOMB_RELEASES[0] - 0.3:
+			await get_tree().process_frame
 	var drops: Array[Dictionary] = []
-	var starts := {}
-	for i in bombers.size():
-		var id: int = bombers[i]
-		starts[id] = _units[id]["offset"]
-		_units[id]["heading"] = (_fly_dir[id] as Vector2).angle() + PI / 2.0
-		for k in BOMBS_EACH:
-			drops.append({"id": id, "t": 0.1 + 0.18 * k + 0.06 * i, "fell": false})
-	var sweep := _hex_size * 0.9
-	var fall := BOMB_FALL / BOMB_PASS_TIME
-	await _animate(BOMB_PASS_TIME, func(t: float) -> void:
-		for id in bombers:
-			_units[id]["offset"] = (starts[id] as Vector2) + (_fly_dir[id] as Vector2) * sweep * t
+	for id in bombers:
+		for k in BOMB_RELEASES.size():
+			drops.append({"id": id, "at": BOMB_RELEASES[k], "fell": false})
+	var landed := 0
+	while not _skip and landed < drops.size():
 		_bombs.clear()
 		for drop in drops:
-			var since: float = t - drop["t"]
-			if since < 0.0:
-				continue
-			if not drop.has("from"):  # Released: falls from where the Bomber is now.
-				var from := _unit_pos(_units[drop["id"]])
+			var v: Dictionary = _units[drop["id"]]
+			if not drop.has("from"):
+				if v["along"] < drop["at"] or v["along"] > drop["at"] + 1.0:
+					continue
+				# Let go: falls from the Bomber onto the ground below it.
+				var from := _unit_pos(v)
+				var below: Vector2 = v["ground"] + v["offset"]
 				drop["from"] = from
-				drop["to"] = Vector2(clampf(from.x, target.x - _hex_size * 0.4, target.x + _hex_size * 0.4),
-					target.y + _hex_size * 0.1)
+				drop["to"] = Vector2(clampf(below.x, target.x - _hex_size * 0.4, target.x + _hex_size * 0.4),
+					clampf(below.y, target.y - _hex_size * 0.3, target.y + _hex_size * 0.3))
+				drop["t"] = 0.0
 				_sound("bomb_whistle")
-			var f := since / fall
-			if f < 1.0:
-				_bombs.append((drop["from"] as Vector2).lerp(drop["to"], f * f))
-			elif not drop["fell"]:
+			if drop["fell"]:
+				continue
+			drop["t"] += get_process_delta_time() / BOMB_FALL
+			if drop["t"] < 1.0:
+				_bombs.append((drop["from"] as Vector2).lerp(drop["to"], drop["t"] * drop["t"]))
+			else:
 				drop["fell"] = true
-				_small_blast(drop["to"]))
+				landed += 1
+				_small_blast(drop["to"])
+		await get_tree().process_frame
 	_bombs.clear()
 	await _bomb_blast()
-
 
 ## The bombs' big blast: the tile flattened (or the base's health bar
 ## dropping), and the health bars of the units on it dropping - the dead
@@ -709,31 +762,18 @@ func _small_blast(pos: Vector2) -> void:
 	tween.tween_callback(func() -> void: _blasts.erase(blast))
 
 
-## The end of an air fight: the aircraft still flying go off the screen -
-## Bombers that bombed onwards, the rest back the way they came - fading out.
+## The end of an air fight: the aircraft still flying carry on off the far
+## end of their lines, without coming round again.
 func _fly_off() -> void:
-	var flying: Array = []
-	var starts := {}
-	var ways := {}
-	for id in _units:
-		var v: Dictionary = _units[id]
-		if not v["air"] or v["dead"] or v["burning"] or v["alpha"] <= 0.0:
-			continue
-		flying.append(id)
-		starts[id] = v["offset"]
-		var way: Vector2 = _fly_dir[id]
-		if _bombing.is_empty() or not id in _bombing["actors"]:
-			way = -way  # Home.
-		ways[id] = way
-		v["heading"] = way.angle() + PI / 2.0
-	if flying.is_empty():
-		return
-	var far := size.length()
-	await _animate(FLY_OFF_TIME, func(t: float) -> void:
-		for id in flying:
-			_units[id]["offset"] = (starts[id] as Vector2) + (ways[id] as Vector2) * far * t * t
-			_units[id]["alpha"] = 1.0 - maxf(t - 0.5, 0.0) / 0.5)
-
+	_leaving = true
+	while not _skip:
+		var flying := false
+		for id in _units:
+			if _units[id].get("moving", false):
+				flying = true
+		if not flying:
+			return
+		await get_tree().process_frame
 
 ## Floating text at `pos` (not over a unit - see _popup()).
 func _popup_at(text: String, pos: Vector2, color: Color) -> void:
@@ -788,6 +828,7 @@ func _shoot(event: Dictionary) -> void:
 ## Runs off the screen by the nearest edge.
 func _flee(id: int) -> void:
 	var v: Dictionary = _units[id]
+	v["moving"] = false  # An aircraft stops its pass and makes for home.
 	if _sally and id in _report["sallying"]:
 		await _run_back_in(id)  # The garrison breaks back into its base.
 		return
@@ -894,22 +935,19 @@ func _die(id: int) -> void:
 ## the ground, then burns there for the rest of the replay.
 func _crash(id: int) -> void:
 	var v: Dictionary = _units[id]
+	v["moving"] = false  # Falls from wherever it's got to.
 	_popup("Shot down!", id, Color(1.0, 0.3, 0.25))
 	_sound("plane_fall")
 	var fall: Vector2 = v["ground"] - v["base"]
+	var start: Vector2 = v["offset"]
 	var start_heading: float = v["heading"]
 	await _animate(CRASH_TIME, func(t: float) -> void:
-		v["offset"] = Vector2(fall.x * t, fall.y * t * t)
+		v["offset"] = start + Vector2(fall.x * t, fall.y * t * t)
 		v["heading"] = start_heading + t * t * PI * 2.5
 		v["scale"] = 1.0 - 0.25 * t)
 	v["burning"] = true
 	_sound("plane_crash")
 	set_process(true)
-
-
-## Burning wrecks flicker, so keep redrawing while there are any.
-func _process(_delta: float) -> void:
-	queue_redraw()
 
 
 ## Plays an effect (see GameAudio), a little different each time - unless
@@ -1147,7 +1185,9 @@ func _draw() -> void:
 	# Aircraft shadows on the ground.
 	for id in _units:
 		var v: Dictionary = _units[id]
-		if v["air"] and not v["burning"] and v["alpha"] > 0.0 and v["offset"] == Vector2.ZERO:
+		if v["air"] and not v["burning"] and v["alpha"] > 0.0 and v.get("moving", false):
+			_draw_ellipse(v["ground"] + v["offset"], Vector2(v["radius"] * 1.3, v["radius"] * 0.4), Color(0, 0, 0, 0.3 * v["alpha"]))
+		elif v["air"] and not v["burning"] and v["alpha"] > 0.0 and v["offset"] == Vector2.ZERO:
 			_draw_ellipse(v["ground"], Vector2(v["radius"] * 1.3, v["radius"] * 0.4), Color(0, 0, 0, 0.3))
 	# Ground units and wrecks first, then bombs and blasts, then aircraft in
 	# the air over them.

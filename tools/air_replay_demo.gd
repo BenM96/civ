@@ -99,7 +99,7 @@ func _initialize() -> void:
 		quit()
 		return
 	game.hud.play_battle(merged[0], map)
-	for k in 70:
+	for k in 90:
 		await create_timer(0.25).timeout
 		root.get_viewport().get_texture().get_image().save_png("%s/air_%02d.png" % [shots_dir, k])
 	quit()
