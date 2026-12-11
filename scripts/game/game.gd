@@ -431,7 +431,7 @@ func _setup_turns(start_turn: int) -> void:
 ## moving the camera to each (the rest are only in the event log). Turns
 ## can't be ended until they've finished (or been skipped).
 func _show_battles(reports: Array[Dictionary]) -> void:
-	var ours := reports.filter(_involves_us)
+	var ours := group_by_place(reports.filter(_involves_us))
 	for report: Dictionary in reports:
 		if not report in ours:
 			hud.log_event(report["message"])
@@ -507,6 +507,42 @@ func _reveal_battle_results() -> void:
 		for u in colony.units:
 			u.reveal_battle_results()
 	UnitStackLayout.arrange(map)  # Where everyone really is now.
+
+
+## eports in replay order, grouped by where they happened: each replay
+## straight after the first one before it whose tiles it happened on (e.g.
+## a Bomber's fight over a tile, then its bombing run there; a siege battle,
+## then the belt blasts round it, then the storming). Groups keep the order
+## of their first replay, and replays in a group the order they happened.
+## Only the order they're shown in - the turn is already resolved.
+static func group_by_place(reports: Array) -> Array:
+	var groups: Array = []  # [[report, ...], ...]
+	for report: Dictionary in reports:
+		var group_found: Variant = null
+		for group: Array in groups:
+			if group.any(func(other: Dictionary) -> bool: return _same_place(other, report)):
+				group_found = group
+				break
+		if group_found == null:
+			groups.append([report])
+		else:
+			(group_found as Array).append(report)
+	var result: Array = []
+	for group: Array in groups:
+		result.append_array(group)
+	return result
+
+
+## Whether one replay happened where the other did: either's core tiles (where
+## the fighting, bombing or blasting was) among the other's tiles.
+static func _same_place(a: Dictionary, b: Dictionary) -> bool:
+	for h: Vector2i in b["core"]:
+		if h in a["hexes"]:
+			return true
+	for h: Vector2i in a["core"]:
+		if h in b["hexes"]:
+			return true
+	return false
 
 
 ## Waits until no unit is still playing its move (or `limit` seconds).
