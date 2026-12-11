@@ -319,6 +319,10 @@ func show_colony_destroyed(other: String) -> void:
 	popups.show_colony_destroyed(other)
 
 
+func show_starvation(report: Dictionary) -> void:
+	popups.show_starvation(report)
+
+
 ## True while a popup (winner, game over, a tutorial tip...) or the menu is
 ## covering the screen.
 func is_popup_open() -> bool:

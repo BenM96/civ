@@ -300,9 +300,14 @@ shows it by the Biomass icon, e.g. "+2/turn".
 - You can't train a unit you couldn't feed: Training is blocked while the
   new unit (and any already training) would push production below zero.
 - Production can still go below zero (say an extractor is captured,
-  demolished or runs dry). Nobody starves - but you can't train any more
-  units until you bring it back to zero or above (a Greenhouse, or another
-  Biomass extractor). The top bar shows it in red meanwhile.
+  demolished or runs dry). Then you can't train any more units, and at the
+  end of every turn one unit goes hungry and **loses 1 HP** - the most
+  injured military unit first (ties at random), the Miner and Builders only
+  once nobody else is left; Guards and battle group stars eat nothing. A
+  unit at 0 HP starves to death. It goes on until you bring production back
+  to zero or above (a Greenhouse, or another Biomass extractor). The top bar
+  shows it in red meanwhile, and a popup warns you when starving starts and
+  whenever a unit dies of it.
 
 ### Resources
 
@@ -726,7 +731,7 @@ at one of the rival's bases, they besiege that base (its hub, an FOB or a
 Supply Depot); otherwise they go for its nearest other structure - capturing it if it's within
 5 tiles of their own belts (and then linking it), demolishing it if not.
 Then they come home. Their own besieged bases sally out when those inside
-outnumber the besiegers or are all at full health, and otherwise sit tight. A unit whose way to a mission passes one of their
+have more HP between them than the besiegers, and otherwise sit tight. A unit whose way to a mission passes one of their
 other bases (an FOB, or the hub) rebases there first.
 Their aircraft only go for targets they can see (the fog of war): half of those that can intercept stand by on Intercept; Bombers carpet bomb the nearest rival's structures they can see (or its hub); the rest fly sorties at enemy units in sight. Hurt units go to be healed (a Med Bay or Garage, or an FOB's Med Bay while a Medic is there) before they're given anything else to do. With Field Medicine they keep one Builder on Medic duty at each FOB that has infantry based at it, as long as they have another Builder to build with.
 

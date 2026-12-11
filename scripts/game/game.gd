@@ -76,6 +76,12 @@ var _blockers_wait := 0.0
 
 ## Set once someone wins or loses; stops input.
 var _game_over := false
+## A starvation report (see PlayerEconomy.starve()) waiting for this turn's
+## battle replays to finish before its popup shows; {} if none.
+var _pending_starvation: Dictionary = {}
+## The last turn one of our units starved (the popup shows when starving
+## starts again and when a unit dies of it, not every turn).
+var _last_starved_turn := -10
 ## Space stopped Skip idle turns on this turn (see _pause_skipping()).
 var _skip_paused := false
 ## Whether the round End Turn button shows Pause (idle turns being skipped).
@@ -410,6 +416,7 @@ func _setup_turns(start_turn: int) -> void:
 		_update_inventory()
 		_refresh_markers())
 	turns.battles_fought.connect(_show_battles)
+	turns.unit_starved.connect(_on_unit_starved)
 	turns.colonies_eliminated.connect(_on_colonies_eliminated)
 	turns.win_goal_reached.connect(_on_win_goal_reached)
 	hud.popup_closed.connect(func() -> void: turns.paused = false)
@@ -451,7 +458,36 @@ func _show_battles(reports: Array[Dictionary]) -> void:
 	_reveal_battle_results()
 	turns.showing_battles = false
 	battles_shown.emit()
+	_show_pending_starvation()
 	events.show_notices()
+
+
+## One of the local player's units starved (see PlayerEconomy.starve()):
+## the first turn of starving, and any death from it, get a popup
+## explaining why (after this turn's battle replays); other turns only
+## the event log line.
+func _on_unit_starved(player: Player, report: Dictionary) -> void:
+	if player != local_player:
+		return
+	var started := _last_starved_turn != turns.turn - 1
+	_last_starved_turn = turns.turn
+	if not started and not report["died"]:
+		return
+	_pending_starvation = report
+	if not turns.showing_battles:
+		_show_pending_starvation()
+
+
+func _show_pending_starvation() -> void:
+	if _pending_starvation.is_empty() or _game_over:
+		_pending_starvation = {}
+		return
+	var report := _pending_starvation
+	_pending_starvation = {}
+	targeting.cancel()
+	turns.paused = true  # Until the popup is closed.
+	camera.focus_on(local_player.global_position)
+	hud.show_starvation(report)
 
 
 ## The replays are over: units show their real health and the dead fade out,

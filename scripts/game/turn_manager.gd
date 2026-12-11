@@ -29,8 +29,10 @@ extends Node
 ##                    (the Med Bay and Garage heal, the Hangar refits), and
 ##                    units back in Mission Briefing with a repeating order
 ##                    are given it again.
-##   9. (No step: no starvation - biomass below zero only stops
-##                    training, see PlayerTraining.)
+##   9. Starvation  - a colony whose biomass production is below zero (it
+##                    makes less than its units eat) has one unit lose 1 HP:
+##                    the most injured first, Builders and the Miner last;
+##                    at 0 HP it dies (see PlayerEconomy.starve()).
 ##  10. Victory     - the first colony with a command point on every
 ##                    control point on the map, each linked to its hub by
 ##                    belts, wins (once per game; play can carry on
@@ -57,6 +59,9 @@ signal event_logged(message: String)
 ## Battles were fought this turn: one report each (see Combat), for the game
 ## to replay. Emitted after the turn has fully resolved.
 signal battles_fought(reports: Array[Dictionary])
+## A unit starved this turn (see PlayerEconomy.starve() for `report`).
+## Emitted after the turn has fully resolved, after battles_fought.
+signal unit_starved(player: Player, report: Dictionary)
 ## Colonies with no units left and none in training. The game decides what
 ## happens (see remove_colony() and stop()).
 signal colonies_eliminated(eliminated: Array[Player])
@@ -201,6 +206,17 @@ func resolve() -> void:
 	for player in players:
 		player.run_hub()
 
+	# 9. Starvation
+	var starvations: Array = []  # [player, report] pairs.
+	for player in players:
+		if player.collapsed:
+			continue
+		var rng := RandomNumberGenerator.new()
+		rng.seed = hash([map.last_seed, turn, player.id, "starve"])  # Repeatable.
+		var report := player.economy.starve(rng)
+		if not report.is_empty():
+			starvations.append([player, report])
+
 	# 10. Victory
 	var winners := _winners()
 	var eliminated: Array[Player] = []
@@ -217,6 +233,8 @@ func resolve() -> void:
 	turn_started.emit(turn)
 	if not battles.is_empty():
 		battles_fought.emit(battles)
+	for entry: Array in starvations:
+		unit_starved.emit(entry[0], entry[1])
 	if not winners.is_empty():
 		win_goal_reached_already = true  # Game state: set on every computer, game over here or not.
 	if not eliminated.is_empty():

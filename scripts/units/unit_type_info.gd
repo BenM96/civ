@@ -3,7 +3,7 @@ extends RefCounted
 ## Everything about one Unit.UnitType (civilian, infantry, armour, air) in
 ## one place, like ResourceType for resources: its name, its icon's shape,
 ## which hub room it waits in and which heals it, whether FOBs heal it, and
-##. Look one up with UnitTypeInfo.of(type).
+## whether it starves last. Look one up with UnitTypeInfo.of(type).
 
 var type: Unit.UnitType
 var display_name := ""
@@ -22,6 +22,9 @@ var quarters_room_id := ""
 var healing_room_id := ""
 ## FOBs heal it (while a Builder is on Medic duty there - see Fobs.heals()).
 var heals_at_fobs := false
+## Starves only once nobody else is left (the Miner and Builders - see
+## PlayerEconomy.starve()).
+var starves_last := false
 ## Type -> UnitTypeInfo, made on first use.
 static var _all: Dictionary = {}
 
@@ -36,6 +39,7 @@ static func of(type: Unit.UnitType) -> UnitTypeInfo:
 
 static func _make_all() -> Array[UnitTypeInfo]:
 	var civilian := UnitTypeInfo.new(Unit.UnitType.CIVILIAN, BreakRoom.ID, MedBayRoom.ID)
+	civilian.starves_last = true
 	var infantry := UnitTypeInfo.new(Unit.UnitType.INFANTRY, BarracksRoom.ID, MedBayRoom.ID)
 	infantry.icon_sides = 5
 	infantry.icon_radius = 1.12

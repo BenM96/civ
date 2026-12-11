@@ -60,8 +60,8 @@ extends RefCounted
 ##      the defenders at one of its bases, they besiege that base (hub, FOB
 ##      or Supply Depot - see SiegeMission); otherwise its nearest other
 ##      structure - captured if it's near our belts, else demolished.
-##      Our own besieged bases sally out when those inside outnumber the
-##      besiegers or are all at full health, and otherwise sit tight (see
+##      Our own besieged bases sally out only when those inside have more
+##      HP between them than the besiegers, and otherwise sit tight (see
 ##      AiMilitary.plan_sallies()).
 ##   2. QRF - only at a base with enemies within THREAT_RANGE: one more unit
 ##      than there are enemies. It stands down when they've gone.

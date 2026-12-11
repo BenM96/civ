@@ -9,7 +9,7 @@ func _init() -> void:
 		"Biomass is food, and it isn't stored. Each turn your Greenhouse grows 3 and every unit " +
 		"eats 1 (Guards eat nothing). The top bar shows what is left over.\n\n" +
 		"You can't train a unit you couldn't feed. If production ever drops below zero (say an extractor " +
-		"is lost), nobody starves, but you can't train more until it's back to 0 or above.\n\n" +
+		"is lost), you can't train more, and one unit a turn goes hungry and loses 1 HP - dying at 0 - until it's back to 0 or above.\n\n" +
 		"To grow more, connect a Biomass extractor to your hub (+2 each), or research Hydroponics " +
 		"for a second Greenhouse.")
 

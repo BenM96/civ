@@ -262,8 +262,8 @@ static func _defenders(rival: Player, base: Variant = null) -> int:
 
 
 ## Our besieged hub or bases (see SiegeMission) sally out (see Sallies)
-## when those inside who can fight outnumber the besiegers outside, or are
-## all at full health; otherwise they sit tight.
+## only when those inside who can fight have more HP between them than the
+## besiegers outside; otherwise they sit tight.
 func plan_sallies() -> void:
 	var places: Array[Vector2i] = [ai.player.hex]
 	places.append_array(ai.player.fobs.get_bases())
@@ -271,9 +271,16 @@ func plan_sallies() -> void:
 		if ai.player.fobs.is_sallying(h) or ai.player.fobs.get_sally_refusal(h) != "":
 			continue
 		var inside := ai.player.fobs.get_sally_units(h)
-		var fresh := inside.all(func(u: Unit) -> bool: return u.health >= u.max_health)
-		if fresh or inside.size() > ai.player.fobs.get_besiegers(h).size():
+		if _total_hp(inside) > _total_hp(ai.player.fobs.get_besiegers(h)):
 			ai._order(Orders.sally_out(h, true))
+
+
+## The HP units have left between them.
+static func _total_hp(units: Array[Unit]) -> int:
+	var total := 0
+	for u in units:
+		total += maxi(u.health, 0)
+	return total
 
 
 ## A raid on the nearest rival, once our party at home (see _raid_party())
