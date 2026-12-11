@@ -405,6 +405,7 @@ func give_mission(group: BattleGroupUnit, kind: String, target: Vector2i, repeat
 			(m as RebaseMission).then_duty = then_duty
 		if not player.assign_mission(u, m):
 			player.unit_event.emit("%s couldn't go with %s" % [u.display_name, group.display_name])
+	group.regrouping = false  # (A Rebase starts a new one, below.)
 	if kind == RebaseMission.kind_name():
 		# The star needn't walk: it's at the new base at once, and the group
 		# regroups there as its units arrive.
@@ -420,7 +421,6 @@ func give_mission(group: BattleGroupUnit, kind: String, target: Vector2i, repeat
 		group.set_repeats(target, 0)
 	else:
 		group.set_repeats(target, repeats - 1 if repeats > 0 else Unit.REPEAT_FOREVER)
-	group.regrouping = false
 	return ""
 
 
@@ -577,7 +577,9 @@ func update_group(group: BattleGroupUnit) -> void:
 	if group.state != Unit.State.IN_HUB or group.mission != null:
 		return
 	if not group.regrouping:
-		if group.room_id == MissionBriefingRoom.ID and not is_everyone_home(group):
+		# Home from an order - or a star left waiting outside Mission Briefing
+		# with no regroup going (once, a Rebase did that): regroup.
+		if group.room_id != MissionBriefingRoom.ID or not is_everyone_home(group):
 			start_regroup(group)
 		else:
 			return
