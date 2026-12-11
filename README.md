@@ -773,7 +773,7 @@ target's type (hover over a unit in Training to see its numbers):
 | Fighter Bomber | 6 | 6 | 10 | 6 |
 | Bomber | 0 | 0 | 0 | 2 |
 
-**Preferred targets.** Each unit would rather shoot the type it does the
+most damage to: if any enemy of that type is in the fight it shoots one of
 them at random, otherwise the type it does the next most damage to, and so
 that kind - otherwise the type it does the next most damage to, and so
 on. Types it does equal damage to are equally preferred. Civilians always
