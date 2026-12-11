@@ -5,15 +5,24 @@ extends SceneTree
 ## Tank, two Infantry and a Fighter. The fight is really fought (Combat),
 ## retried with new dice until some aircraft are shot down, someone breaks
 ## and the Bomber gets through to bomb; then the replay plays in a window.
-##   Godot --path . -s tools/air_replay_demo.gd            watch it
-##   Godot --path . -s tools/air_replay_demo.gd -- <dir>   save frames there
+## With `big`: a bigger fight over three tiles side by side - our Tank,
+## Infantry and Assault Infantry next to the extractor, with a Bomber,
+## Fighters, a Fighter Bomber and a Chopper over them, against their
+## Infantry, Stinger Infantry, an Anti-Aircraft Gun, a Tank Destroyer and
+## two Fighters.
+##   Godot --path . -s tools/air_replay_demo.gd [-- big]            watch it
+##   Godot --path . -s tools/air_replay_demo.gd -- [big] <dir>      save frames there
 
 var game
 var shots_dir := ""
+var big := false
 func _initialize() -> void:
 	var args := OS.get_cmdline_user_args()
-	if not args.is_empty():
-		shots_dir = args[0]
+	for arg in args:
+		if arg == "big":
+			big = true
+		else:
+			shots_dir = arg
 	var setup := GameSetup.default_setup()
 	setup.world_seed = 4242
 	setup.tutorial_tips = false
@@ -39,38 +48,69 @@ func _initialize() -> void:
 			break
 	map.set_terrain(site, Terrain.Type.FOUNDATION)
 	map.set_structure(site, Structure.Type.EXTRACTOR, enemy.id, enemy.id)
+	# The big fight's other two tiles: next to the extractor, free to stand on.
+	var sides: Array[Vector2i] = []
+	for n in Hex.neighbors(site):
+		var t := map.get_tile(n)
+		if t and t.is_passable() and t.structure == Structure.Type.NONE and map.get_player_at(n) == null \
+				and sides.size() < 2:
+			sides.append(n)
+	var battle: Array = [[site.x, site.y]]
+	if big:
+		for n in sides:
+			battle.append([n.x, n.y])
 	for t in ResourceDeposit.Type.values():
 		p.economy.add_resource(t, 100)
 		enemy.economy.add_resource(t, 100)
 	var chosen := -1
 	var report := {}
 	var bomber: Bomber = null
-	for attempt in range(1, 60):
+	for attempt in range(1, 200):
 		var made: Array[Unit] = []
-		var put := func(owner: Player, u: Unit, m: Mission, hp := -1) -> void:
+		var put := func(owner: Player, u: Unit, m: Mission, hp := -1, at := site) -> void:
 			u.upkeep = 0
 			owner.add_unit(u)
-			u.hex = site
+			u.hex = at
 			u.mission = m
 			m.unit = u
 			u._set_state(Unit.State.ON_MISSION)
 			if hp > 0:
 				u.health = hp
 			made.append(u)
-		put.call(enemy, StingerInfantry.new(), MoveMission.new(site))
-		put.call(enemy, Tank.new(), MoveMission.new(site), 6)
-		put.call(enemy, Infantry.new(), MoveMission.new(site), 3)
-		put.call(enemy, Infantry.new(), MoveMission.new(site))
-		put.call(enemy, Fighter.new(), SortieMission.new(site))
 		bomber = Bomber.new()
-		put.call(p, bomber, CarpetBombMission.new(site))
-		put.call(p, Fighter.new(), SortieMission.new(site))
-		put.call(p, Fighter.new(), SortieMission.new(site), 6)
-		put.call(p, Infantry.new(), MoveMission.new(site))
-		put.call(p, Infantry.new(), MoveMission.new(site))
-		put.call(p, AtInfantry.new(), MoveMission.new(site))
+		if big:
+			var a: Vector2i = sides[0]
+			var b: Vector2i = sides[1]
+			put.call(enemy, Infantry.new(), MoveMission.new(site), 4)
+			put.call(enemy, StingerInfantry.new(), MoveMission.new(site))
+			put.call(enemy, Infantry.new(), MoveMission.new(a), -1, a)
+			put.call(enemy, TankDestroyer.new(), MoveMission.new(a), -1, a)
+			put.call(enemy, AntiAircraftGun.new(), MoveMission.new(a), 5, a)
+			put.call(enemy, Fighter.new(), SortieMission.new(site))
+			put.call(enemy, Fighter.new(), SortieMission.new(a), 7, a)
+			put.call(p, Tank.new(), MoveMission.new(b), -1, b)
+			put.call(p, Infantry.new(), MoveMission.new(b), -1, b)
+			put.call(p, Infantry.new(), MoveMission.new(b), 5, b)
+			put.call(p, AssaultInfantry.new(), MoveMission.new(b), -1, b)
+			put.call(p, bomber, CarpetBombMission.new(site))
+			put.call(p, Fighter.new(), SortieMission.new(site))
+			put.call(p, Fighter.new(), SortieMission.new(a), -1, a)
+			put.call(p, FighterBomber.new(), SortieMission.new(a), -1, a)
+			put.call(p, Chopper.new(), SortieMission.new(b), -1, b)
+		else:
+			put.call(enemy, StingerInfantry.new(), MoveMission.new(site))
+			put.call(enemy, Tank.new(), MoveMission.new(site), 6)
+			put.call(enemy, Infantry.new(), MoveMission.new(site), 3)
+			put.call(enemy, Infantry.new(), MoveMission.new(site))
+			put.call(enemy, Fighter.new(), SortieMission.new(site))
+			put.call(p, bomber, CarpetBombMission.new(site))
+			put.call(p, Fighter.new(), SortieMission.new(site))
+			put.call(p, Fighter.new(), SortieMission.new(site), 6)
+			put.call(p, Infantry.new(), MoveMission.new(site))
+			put.call(p, Infantry.new(), MoveMission.new(site))
+			put.call(p, AtInfantry.new(), MoveMission.new(site))
 		map.strikes.clear()
-		var reps := Combat.resolve(map, [[[site.x, site.y]]], attempt)
+		var reps := Combat.resolve(map, [battle], attempt)
 		report = reps[0]
 		var died := 0
 		var broke := 0
