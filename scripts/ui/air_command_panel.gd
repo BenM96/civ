@@ -44,12 +44,13 @@ func _init(p_hud: Hud) -> void:
 </svg>"""
 
 
+## Aircraft ready to fly: the ones not refitting.
 func get_count() -> int:
-	return _aircraft().size() if player else 0
+	return _aircraft().filter(func(u: Unit) -> bool: return u.refit_turns_left <= 0).size() if player else 0
 
 
 func get_count_text(count: int) -> String:
-	return "%d aircraft" % count
+	return "%d aircraft ready (not refitting)" % count
 
 
 ## No Regroup or RTB buttons here (the Central Hub has those).

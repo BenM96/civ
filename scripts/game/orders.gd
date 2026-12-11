@@ -41,6 +41,8 @@ extends RefCounted
 ##   {"order": "repair_hub"}   1 health back for Player.HUB_REPAIR_COST, once a turn
 ##   {"order": "sally_out", "at": [x, y], "on": bool}   everyone in our besieged
 ##       hub, FOB or depot comes out to fight next turn - or not (see Sallies)
+##   {"order": "request_repair", "at": [x, y], "on": bool}   idle Builders keep
+##       our FOB or depot repaired - or stop (see Fobs.set_repair_request())
 ##   {"order": "heal_at_hub", "unit": id}   a hurt unit inside an FOB or depot goes
 ##       to the hub to be healed or repaired, then back; for a battle group's
 ##       star, its hurt units inside (see Player.send_to_heal_at_hub())
@@ -165,6 +167,12 @@ static func repair_hub() -> Dictionary:
 ## start of next turn (`on`), or that's called off.
 static func sally_out(at: Vector2i, on: bool) -> Dictionary:
 	return {"order": "sally_out", "at": [at.x, at.y], "on": on}
+
+
+## Idle Builders repair our FOB or depot at `at` whenever it's damaged (`on`),
+## or that's called off (see Fobs.set_repair_request()).
+static func request_repair(at: Vector2i, on: bool) -> Dictionary:
+	return {"order": "request_repair", "at": [at.x, at.y], "on": on}
 
 
 ## Takes hurt `unit` out of its Med Bay or Garage before it's healed.
@@ -313,6 +321,8 @@ func _carry_out(faction: int, order: Dictionary) -> String:
 			return player.repair_hub()
 		"sally_out":
 			return player.fobs.set_sally(_to_hex(order.get("at")), bool(order.get("on")))
+		"request_repair":
+			return player.fobs.set_repair_request(_to_hex(order.get("at")), bool(order.get("on")))
 		"skip_healing":
 			var unit := _own_unit(player, order)
 			if unit == null:

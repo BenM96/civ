@@ -4,7 +4,10 @@ extends Mission
 ## and Demolish refuse them). Infantry only.
 ##
 ## The unit walks towards the target and stops at the first tile next to it
-## (its ring - see get_ring()); from then on it works there: every
+## (its ring - see get_ring()). The siege begins the turn after it gets
+## there (see has_begun()): until then the target isn't besieged, it stays
+## put and its blast timer doesn't run - so a fight on the way in is an
+## ordinary battle. From then on it works there: every
 ## BLAST_TURNS turns it sets off explosives, without going home in between:
 ## first at the owner's belts round the target, one at a time, cutting it off
 ## its network (see get_cut_belts()); once those are gone, at the target,
@@ -13,7 +16,9 @@ extends Mission
 ## Each besieger claims a post round the target as it arrives - the tile of
 ## the ring with the fewest of us on it, so they spread out evenly (see
 ## _pick_post()) - even onto tiles where its defenders stand, which starts a
-## fight there - and stays there. Once the target's
+## fight there - and stays there. A battle group's other units (armour
+## escorting its star) spread round the ring the same way (see
+## EscortMission), and count towards the posts. Once the target's
 ## health is 0 the besiegers storm it that turn (see Assaults): every one of
 ## our Infantry next to it goes in and fights everyone inside. If they win:
 ##   - an FOB or depot is ours (at 1 health), and the besiegers rebase into it;
@@ -35,6 +40,8 @@ var _turns_worked := 0
 var _what := ""
 ## The tile next to the target the unit besieges it from, once it's set out.
 var _site: Variant = null
+## Whether the siege has begun: the turn after it reached the target.
+var _begun := false
 
 
 func _init(p_target: Vector2i) -> void:
@@ -113,6 +120,8 @@ func get_description() -> String:
 
 
 func get_progress_text() -> String:
+	if is_working() and not _begun:
+		return "Outside %s at (%d, %d) - the siege begins next turn" % [_what, target.x, target.y]
 	if is_ready_to_storm():
 		return "Storming %s at (%d, %d) this turn" % [_what, target.x, target.y]
 	if is_working():
@@ -147,13 +156,16 @@ func get_work_turns() -> int:
 ## every BLAST_TURNS), so their blasts go off a turn apart rather than all
 ## at once.
 func on_arrived() -> void:
+	if phase == Phase.WORKING:
+		return  # Just reached its post: it's been here since its arrival.
 	var others := 0
 	for u in unit.player.units:
 		if u != unit and u.mission is SiegeMission and (u.mission as SiegeMission).target == target \
 				and (u.mission as SiegeMission).phase == Phase.WORKING:
 			others += 1
 	_turns_worked = -(others % BLAST_TURNS)
-	_site = null  # Where it was heading; its post is picked next (_go_to_post()).
+	_site = null  # Where it was heading; its post is picked once the siege begins (_go_to_post()).
+	_begun = false
 	super()
 
 
@@ -187,6 +199,8 @@ func work() -> void:
 	if reason != "":
 		fail(reason)
 		return
+	if not _begun:
+		return  # Just got here: the siege begins next turn.
 	if get_target_health(unit.map, target) <= 0:
 		return  # Ready to storm: waiting on the assault.
 	_turns_worked += 1
@@ -258,27 +272,35 @@ func is_ready_to_storm() -> bool:
 	return is_besieging() and get_target_health(unit.map, target) <= 0
 
 
-## Whether it's besieging: working, on a tile next to the target (so the
-## target is besieged - see Fobs.is_besieged()).
+## Whether it's besieging: working, its siege begun, on a tile next to the
+## target (so the target is besieged - see Fobs.is_besieged()).
 func is_besieging() -> bool:
-	return phase == Phase.WORKING and result == Result.IN_PROGRESS and unit != null \
+	return phase == Phase.WORKING and _begun and result == Result.IN_PROGRESS and unit != null \
 		and Hex.distance(unit.hex, target) == 1
 
 
+## Whether the siege has begun: the turn after the unit reached the target
+## (the turn it gets there, it just waits where it stopped).
+func has_begun() -> bool:
+	return phase == Phase.WORKING and _begun
+
+
 ## Each turn before anyone moves: on its way, it stops as soon as it's next
-## to the target and starts work there, claiming its post round the target
-## (see _pick_post()); once working, it goes to its post and stays there -
-## picking a new one only if it can't stand there any more.
+## to the target and waits there that turn; the turn after, the siege
+## begins and it claims its post round the target (see _pick_post()), goes
+## there and stays there - picking a new one only if it can't stand there
+## any more.
 func prepare() -> void:
 	if phase == Phase.TRAVELLING and Hex.distance(unit.hex, target) == 1 and unit.hex in get_ring(unit.map, target, unit.player.id):
 		unit.set_destination(unit.hex)  # Stops here.
 		on_arrived()
-
-		_go_to_post()
 		return
 	if phase == Phase.TRAVELLING:
 		super()
 		return
+	if not _begun:
+		_begun = true
+		unit.player.unit_event.emit("%s begins its siege of %s at (%d, %d)" % [unit.display_name, _what, target.x, target.y])
 	_go_to_post()
 
 
@@ -316,13 +338,25 @@ func _go_to_post() -> void:
 func _posted_here(h: Vector2i) -> int:
 	if not Hex.distance(h, target) == 1:
 		return -1
+	return count_posted(unit.player, target, h, unit)
+
+
+## How many of `player`'s units are posted at `h` round `siege_target`: its
+## besiegers (working there) and the battle group units spread round it
+## with them (EscortMission.siege_post), not counting `except`.
+static func count_posted(player: Player, siege_target: Vector2i, h: Vector2i, except: Unit) -> int:
 	var count := 0
-	for u in unit.player.units:
-		if u == unit or not u.mission is SiegeMission:
+	for u in player.units:
+		if u == except:
 			continue
-		var other := u.mission as SiegeMission
-		if other.target == target and other.phase == Phase.WORKING and other._site == h:
-			count += 1
+		if u.mission is SiegeMission:
+			var other := u.mission as SiegeMission
+			if other.target == siege_target and other.phase == Phase.WORKING and other._site == h:
+				count += 1
+		elif u.mission is EscortMission:
+			var escort := u.mission as EscortMission
+			if escort.siege_post != null and escort.siege_post == h and escort.siege_target == siege_target:
+				count += 1
 	return count
 
 
@@ -386,6 +420,7 @@ func to_dict() -> Dictionary:
 	data["turns_worked"] = _turns_worked
 	data["what"] = _what
 	data["site"] = SaveGame.hex_to_data(_site) if _site != null else null
+	data["begun"] = _begun
 	return data
 
 
@@ -394,3 +429,4 @@ func load_dict(data: Dictionary) -> void:
 	_turns_worked = int(data["turns_worked"])
 	_what = data["what"]
 	_site = SaveGame.hex_from_data(data["site"]) if data["site"] != null else null
+	_begun = bool(data["begun"])

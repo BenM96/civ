@@ -58,16 +58,9 @@ const MARGIN_TOP := 178.0
 const INITIATIVE_ICON_SIZE := 56.0
 const MARGIN_BOTTOM := 90.0
 const MARGIN_SIDE := 40.0
-## What each kind of unit sounds like firing (see GameAudio).
-## The sound of each kind of shot (Unit.shot); a plain "bullet" sounds
-## by the unit's class (SHOT_SOUNDS).
-const KIND_SOUNDS := {"spray": "shot_spray", "shell": "shot_cannon", "missile": "shot_missile"}
-const SHOT_SOUNDS := {
-	Unit.UnitType.INFANTRY: "shot_rifle",
-	Unit.UnitType.CIVILIAN: "shot_rifle",
-	Unit.UnitType.ARMOUR: "shot_cannon",
-	Unit.UnitType.AIR: "shot_air",
-}
+## The sound of each kind of shot (Unit.shot - see GameAudio): what's fired,
+## not who fires it, so an APC's bullets sound like an Infantry's.
+const KIND_SOUNDS := {"bullet": "shot_rifle", "spray": "shot_spray", "shell": "shot_cannon", "missile": "shot_missile"}
 
 var _report: Dictionary
 var _map: HexMap
@@ -462,7 +455,7 @@ func _shoot(event: Dictionary) -> void:
 		shooter["heading"] = (_unit_pos(target) - _unit_pos(shooter)).angle() + PI / 2.0
 	# The shooter pulses (and fires)...
 	var kind: String = "bullet" if _assault else _report["units"][event["from"]].get("shot", "bullet")  # Storming keeps plain bullets.
-	_sound(KIND_SOUNDS[kind] if KIND_SOUNDS.has(kind) else SHOT_SOUNDS.get(int(_report["units"][event["from"]]["unit_type"]), "shot_rifle"))
+	_sound(KIND_SOUNDS.get(kind, "shot_rifle"))
 	await _animate(PULSE_TIME, func(t: float) -> void: shooter["scale"] = 1.0 + 0.3 * sin(t * PI))
 	# ...its shot flies (between them as they are now - they may be running)...
 	await _animate(PROJECTILE_TIMES.get(kind, BULLET_TIME), func(t: float) -> void:

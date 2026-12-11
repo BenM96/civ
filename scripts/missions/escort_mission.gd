@@ -16,6 +16,11 @@ extends Mission
 ## escortee has no more repeats of its order, nor do we. Fails if the
 ## escortee is lost.
 ##
+## Escorting a battle group's star while the group besieges a target (its
+## lead's SiegeMission has begun), it doesn't stand with the star but takes
+## a post of its own round the target, spreading out with the besiegers (see
+## SiegeMission.count_posted()).
+##
 ## Kind: "escort:<unit id>". The target hex is ignored (it's saved as where
 ## the escort is heading).
 
@@ -26,6 +31,10 @@ var _destination: Vector2i
 var _escortee_left := false
 ## For messages once it's gone.
 var _escortee_name := ""
+## Its post round a target its battle group besieges (siege_target), or
+## null when it's just following.
+var siege_post: Variant = null
+var siege_target: Variant = null
 
 
 func _init(p_escortee_id: int) -> void:
@@ -158,6 +167,12 @@ func _follow() -> void:
 			unit.stop_repeats()
 		complete()
 		return
+	var siege := _group_siege(e)
+	if siege:
+		_take_siege_post(siege)
+		return
+	siege_post = null
+	siege_target = null
 	var path := e.get_remaining_path()
 	_destination = path.back() if e.is_in_world() and not path.is_empty() else e.hex
 	if unit.hex == _destination:
@@ -166,6 +181,43 @@ func _follow() -> void:
 	else:
 		phase = Phase.TRAVELLING
 		unit.follow_route_of(e)  # If unreachable, try again next turn.
+
+
+## The siege `e` (a battle group's star) is on, if its lead has begun one
+## (see SiegeMission.has_begun()) - else null.
+func _group_siege(e: Unit) -> SiegeMission:
+	if not e is BattleGroupUnit:
+		return null
+	var lead := (e as BattleGroupUnit).get_group_lead()
+	if lead == null or not lead.mission is SiegeMission or not (lead.mission as SiegeMission).has_begun():
+		return null
+	return lead.mission as SiegeMission
+
+
+## Spreads round `siege`'s target with the besiegers: keeps its post while
+## it can stand there, else claims the ring tile the fewest of ours are
+## posted at (the nearest of those), and goes there.
+func _take_siege_post(siege: SiegeMission) -> void:
+	var ring := SiegeMission.get_ring(unit.map, siege.target, unit.player.id)
+	if siege_target != siege.target or siege_post == null or not siege_post in ring:
+		siege_target = siege.target
+		siege_post = null
+		var best_count := 0
+		for h in ring:
+			var count := SiegeMission.count_posted(unit.player, siege.target, h, unit)
+			if siege_post == null or count < best_count \
+					or (count == best_count and Hex.distance(unit.hex, h) < Hex.distance(unit.hex, siege_post)):
+				siege_post = h
+				best_count = count
+	if siege_post == null:
+		return
+	_destination = siege_post
+	if unit.hex == siege_post:
+		unit.set_destination(unit.hex)  # Stays at its post.
+		phase = Phase.WORKING
+	elif not unit.has_destination() or unit.get_remaining_path().back() != siege_post:
+		phase = Phase.TRAVELLING
+		unit.set_destination(siege_post)
 
 
 func on_arrived() -> void:
@@ -181,6 +233,8 @@ func to_dict() -> Dictionary:
 	var data := super()
 	data["escortee_left"] = _escortee_left
 	data["escortee_name"] = _escortee_name
+	data["siege_post"] = SaveGame.hex_to_data(siege_post) if siege_post != null else null
+	data["siege_target"] = SaveGame.hex_to_data(siege_target) if siege_target != null else null
 	return data
 
 
@@ -189,6 +243,8 @@ func load_dict(data: Dictionary) -> void:
 	_destination = SaveGame.hex_from_data(data["target"])
 	_escortee_left = bool(data["escortee_left"])
 	_escortee_name = str(data["escortee_name"])
+	siege_post = SaveGame.hex_from_data(data["siege_post"]) if data["siege_post"] != null else null
+	siege_target = SaveGame.hex_from_data(data["siege_target"]) if data["siege_target"] != null else null
 
 
 ## Escorting a battle group's star: moves when the star does (its lead

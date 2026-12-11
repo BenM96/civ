@@ -35,8 +35,9 @@ extends RefCounted
 ##      the second at the same target if it's still in the fight (each hit
 ##      can break it - step 3), otherwise at a target picked afresh.
 ##      Targets: each unit prefers the type it does most damage to, and
-##      shoots a random enemy of that type if there is one; otherwise the
-##      next most damaged type, and so on. Civilians always come last, so
+##      shoots a random enemy of that type if there is one (a random kind of
+##      unit first - Infantry, AT Infantry... - then one of that kind);
+##      otherwise the next most damaged type, and so on. Civilians always come last, so
 ##      fighters shoot civilians only when nothing else is left
 ##      (Unit.get_target_preference()). Aircraft always shoot enemy aircraft
 ##      first (AirUnit). Nobody shoots at a type it does no damage to (a
@@ -460,6 +461,19 @@ static func opening_turns(initiative: Dictionary) -> int:
 	return maxi(1, int(values[0]) - int(values[1]))
 
 
+## A random one of `targets`: first a kind of unit at random (Infantry, AT
+## Infantry, Tank...), each as likely however many of it there are, then one
+## of that kind.
+static func _pick_by_kind(targets: Array[Unit], rng: RandomNumberGenerator) -> Unit:
+	var kinds: Array[String] = []
+	for u in targets:
+		if not u.unit_name in kinds:
+			kinds.append(u.unit_name)
+	var kind := kinds[rng.randi_range(0, kinds.size() - 1)]
+	var of_kind := targets.filter(func(u: Unit) -> bool: return u.unit_name == kind)
+	return of_kind[rng.randi_range(0, of_kind.size() - 1)]
+
+
 ## `attacker` fires one shot at a random enemy still in the fight, of the
 ## type it most prefers to shoot (see Unit.pick_preferred_targets()) - or at
 ## `again` (the unit its last shot hit) if that's still in the fight and it
@@ -486,8 +500,7 @@ static func _fire(attacker: Unit, sides: Dictionary, order: Array, side: Variant
 	if again != null and again in targets:
 		target = again
 	else:
-		targets = attacker.pick_preferred_targets(targets)
-		target = targets[rng.randi_range(0, targets.size() - 1)]
+		target = _pick_by_kind(attacker.pick_preferred_targets(targets), rng)
 	var amount := attacker.get_damage_against(target)
 	if target.player != attacker.player:
 		attacker.player.damage_dealt += mini(amount, target.health)

@@ -73,12 +73,12 @@ func _army_counts() -> Dictionary:
 	return counts
 
 
-## Of `choices`, the one doing the most damage against what the nearest
-## rival has (its fighting units, or all its units if it has none). Ties go
+## Of `choices`, the one doing the most damage against what the rival we
+## attack (AiController._target_rival()) has (its fighting units, or all its units if it has none). Ties go
 ## to the cheapest.
 func _best_counter(choices: Array) -> UnitBlueprint:
 	var enemy_types := {}
-	var rival := ai._nearest_rival()
+	var rival := ai._target_rival()
 	if rival:
 		for u in rival.units:
 			if u.unit_type != Unit.UnitType.CIVILIAN:
@@ -283,19 +283,26 @@ static func _total_hp(units: Array[Unit]) -> int:
 	return total
 
 
-## A raid on the nearest rival, once our party at home (see _raid_party())
-## outnumbers its units on QRF duty. Everyone goes, off QRF if need be,
+## A raid on the rival we attack (AiController._target_rival() - the nearest,
+## unless one is far ahead or about to win), once our party at home (see
+## _raid_party()) outnumbers its units on QRF duty - or straight away, with
+## whatever we have, if it's about to win (AiController.winning_threat()). Everyone goes, off QRF if need be,
 ## after one target (see _pick_raid_target()): the Infantry do the work and
 ## armour escorts them. They come home afterwards like any mission.
 func plan_attack_wave() -> void:
-	var rival := ai._nearest_rival()
+	var rival := ai._target_rival()
 	if rival == null:
 		return
+	var emergency := rival == ai.winning_threat()
 	var party := _raid_party()
 	var infantry := party.filter(func(u: Unit) -> bool: return u.can_take("siege"))
-	if infantry.is_empty() or party.size() <= _defenders(rival):
+	if infantry.is_empty() or (party.size() <= _defenders(rival) and not emergency):
 		return
-	var target := _pick_raid_target(rival, party.size(), infantry[0])
+	var target: Dictionary = {}
+	if emergency:
+		target = _pick_command_point(rival, infantry[0])
+	if target.is_empty():
+		target = _pick_raid_target(rival, party.size(), infantry[0])
 	if target.is_empty():
 		return
 	var sent: Array[Unit] = []
@@ -354,6 +361,29 @@ func _pick_raid_target(rival: Player, strength: int, infantry: Unit) -> Dictiona
 			continue
 		if _valid_order(infantry, kind, h):
 			return {"hex": h, "kind": kind, "what": "structure"}
+	return {}
+
+
+## `rival`'s command point nearest our hub, to stop it winning: captured if
+## it's within QrfMission.RANGE of our belt network, else demolished -
+## checked as an order for `infantry`. {"hex", "kind", "what": "structure"},
+## or {} if there's none we can go for.
+func _pick_command_point(rival: Player, infantry: Unit) -> Dictionary:
+	var points: Array[Vector2i] = []
+	for h in ai.map.control_points:
+		var tile := ai.map.get_tile(h)
+		if tile.structure == Structure.Type.COMMAND_POINT and tile.structure_owner == rival.id:
+			points.append(h)
+	points.sort_custom(func(a: Vector2i, b: Vector2i) -> bool:
+		var da := Hex.distance(ai.player.hex, a)
+		var db := Hex.distance(ai.player.hex, b)
+		return da < db or (da == db and Hex.less(a, b)))
+	var network := ai.player.get_network_tiles()
+	for h in points:
+		var near := network.any(func(n: Vector2i) -> bool: return Hex.distance(n, h) <= QrfMission.RANGE)
+		for kind in (["capture", "demolish"] if near else ["demolish", "capture"]):
+			if _valid_order(infantry, kind, h):
+				return {"hex": h, "kind": kind, "what": "structure"}
 	return {}
 
 
@@ -427,19 +457,47 @@ func _ready_aircraft() -> Array[Unit]:
 
 
 ## Sends ready Bombers at the nearest rival's structures nearest us (one
-## each), or its hub when there's nothing else.
+## each), or its hub when there's nothing else - the rival we attack first
+## (AiController._target_rival()), and if it's about to win, its command
+## points before anything else.
 func _plan_carpet_bombing() -> void:
 	var taken := ai._targets_in_progress()
+	var first := ai._target_rival()
+	var rivals := ai._rivals_by_distance()
+	if first:
+		rivals.erase(first)
+		rivals.push_front(first)
+	var threat := ai.winning_threat()
 	for u in _ready_aircraft():
 		if not u.can_take("carpet_bomb"):
 			continue
-		for rival in ai._rivals_by_distance():
+		if threat and _bomb_command_point(u, threat, taken):
+			continue
+		for rival in rivals:
 			var target: Variant = _nearest_structure_of(rival, u, taken, "carpet_bomb")
 			if target != null and ai._order(Orders.mission(u, "carpet_bomb", target)):
 				taken[target] = true
 				break
 			if ai.seen.has(rival.hex) and ai._order(Orders.mission(u, "carpet_bomb", rival.hex)):
 				break
+
+
+## Sends Bomber `u` at one of `rival`'s command points we can see (not one
+## already `taken`), nearest us first. Whether it went.
+func _bomb_command_point(u: Unit, rival: Player, taken: Dictionary) -> bool:
+	var points: Array[Vector2i] = []
+	for h in ai.map.control_points:
+		var tile := ai.map.get_tile(h)
+		if tile.structure == Structure.Type.COMMAND_POINT and tile.structure_owner == rival.id \
+				and not taken.has(h) and ai.seen.has(h):
+			points.append(h)
+	points.sort_custom(func(a: Vector2i, b: Vector2i) -> bool:
+		return Hex.distance(ai.player.hex, a) < Hex.distance(ai.player.hex, b))
+	for h in points:
+		if ai._order(Orders.mission(u, "carpet_bomb", h)):
+			taken[h] = true
+			return true
+	return false
 
 
 ## Sends ready aircraft on sorties: at enemies standing on our structures

@@ -1,30 +1,40 @@
 Below are things I want to change. Read all of the items and lets make a plan to implement. When you are done and happy commit, merge and push.
 
-on main menue an empty box appears when i hover over a button
+Give the player an extra biomass in starting area. add another resource at 3 distance
 
-when auto opening huds with space have mission breifing be the laso one. In fact, move mission breifing tothe far left on the bottom buttons and have space/next open them right to left when needed
+remove the events button
 
-electrum extractors to 0.1
+I am still seeing results before the animations are played. Lets move the animations tinot the battle calculator script, so they definatly play before being drawn on the map. Any propblems with this? will it have issues with multi player?
 
+give it 1 turn before a seige actually begins. the animation looks wrong when the atticng army moves onto a tile with units already on it.
 
-on build bridge preview show cost not build time
+add a skip healing button for battle groups in battle group hub
 
-when units return to base they can get stuck in airlock before player can move them. Can we have them skip that step and just return to base. So airlock is only units leaving the base
+in batlte group hud have injured units at the top of the list
 
-on preview for patrole show the 3 hex ring it defends
+does apc fire the normal shell, it doesn't sound teh ame as infantry? The the type of shell should determin the sound it makes in the animation
 
-unit on patrol not returing to hub when I have put it into a  new battle group. I have no option to recall it either
+apc seem to target AT infantry first? it should be random between types of units
 
-during a rebase the star doesn't need to move between bases, it can just teliport there
+put hanger button on far right. The numebr shoould show the numebr of unit not refitting
 
-allow recall to pull units off qrf. namely in the ballt group hud
+builders should help eachother with supply depot if belts need to be built liek they do with extractors
 
-during a seige, units first destroy all belts connecting the structure, then move onto planting bombs.
+repair order should repeat unitl structure is repaired 
 
-units in a battle group not surounding a seige, they are sticking together.
+extend the refit time by 2 turn for every hp that need healing on aircraft
 
-Units keep moving in a seige, they should find their place and stay there rather than move every turn
+on fob vire add button request repaire. When actve idle builders will repair the base automatically
 
-colerny destroyed showing before assualt animation.
+finger should only be 1 electrum, same as all specialist units
 
-There are a number of issues revolving aound the fact comabat is resolved before the player sees it. Shall we update this so it is the otehr way round. The combat animations play and that hands the result over to the map, rahter than the other way round?
+wehn working out who intersepts, first are fighters, then choppers then fighter bombers
+
+during the seige belt destruction, have the closes infantry do it.
+
+When surounding a structure under seige armour units don't spread out
+
+remove the hub breiched popup, don't need it now we ahve an animation
+
+lets change how medic and mechanic work. Don't let builders do the action in fobs, ony at the hub. no need for the set target when doing htis mission any more
+We can also remove the workshop room in fobs now, send everything to the billet

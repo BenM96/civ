@@ -2,7 +2,8 @@ class_name RepairMission
 extends BuildMission
 ## A Builder's repair: take FobRepairBuildable.COST (5 Titanium, 5
 ## Sediment) to one of our damaged FOBs or Supply Depots, work there a turn
-## and restore 1 of its health, then come home. Repeat it to restore more. If it is
+## and restore 1 of its health, then come home - and go again, until it's
+## back to full health (see complete()). If it is
 ## already back to full (or gone) when it gets there, it brings the
 ## materials home again.
 
@@ -27,7 +28,7 @@ static func menu_choices(player: Player, _unit: Unit) -> Array:
 	var why := "" if damaged and affordable else ("None of your FOBs or Supply Depots is damaged." if not damaged \
 		else "Can't afford: needs %s." % Cost.format(FobRepairBuildable.COST))
 	return [["repair", "Repair (%s)" % Cost.format(FobRepairBuildable.COST),
-		"Pick one of your damaged FOBs or Supply Depots: takes the materials there, works a turn and restores 1 of its %d health, then comes home. Repeat it to restore more." % FobBuildable.MAX_HEALTH,
+		"Pick one of your damaged FOBs or Supply Depots: takes the materials there, works a turn and restores 1 of its %d health, then comes home - and goes again until it's fully repaired (waiting while you can't pay)." % FobBuildable.MAX_HEALTH,
 		damaged and affordable, why]]
 
 
@@ -79,3 +80,19 @@ func get_invalid_reason(u: Unit) -> String:
 	if tile == null or not DemolitionBuildable.has_health(tile) or tile.structure_owner != u.player.id:
 		return "pick one of your FOBs or Supply Depots"
 	return super(u)
+
+
+## Done a repair: if the FOB or depot still isn't back to full, the Builder
+## goes again once home (one more repeat each time - see
+## UnitDuties.repeat_orders(), which waits until we can pay), and so on
+## until it's fully repaired.
+func complete() -> void:
+	super()
+	if unit and unit.repeats_left == 0 and _still_damaged():
+		unit.set_repeats(target, 1)
+
+
+func _still_damaged() -> bool:
+	var tile := unit.map.get_tile(target)
+	return tile != null and tile.structure_owner == unit.player.id and DemolitionBuildable.has_health(tile) \
+		and tile.structure_health < FobBuildable.MAX_HEALTH

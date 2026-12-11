@@ -190,7 +190,9 @@ Guards - send units there on **Garrison** instead (below):
 
 **Click your FOB or depot** to open its panel: its health, its Guards
 (with the **Sally out** button, greyed out unless it's under siege - see
-Sieges), and its rooms, holding the
+Sieges), a **Request repair** button - while it's lit, idle Builders (in
+Mission Briefing, with nothing of their own to repeat) come and repair the
+base whenever it's damaged, one Builder at a time - and its rooms, holding the
 units inside - drag a unit between them like the hub's rooms. An FOB has
 all of these; a depot only the Guard Room, Airlock and Billet:
 
@@ -243,16 +245,19 @@ FOB's QRF unit home.
 
 Hubs, FOBs and Supply Depots can't be demolished or captured: they're
 taken by **Siege** (Infantry, Assault, AT and Stinger Infantry). Each
-besieger walks to the target and starts work on the first tile next to it,
-without going home in between: every **3 turns** it sets off explosives -
+besieger walks to the target and stops on the first tile next to it. The
+**siege begins the turn after** it gets there (until then the target isn't
+besieged, and a fight on the way in is an ordinary battle); from then on it
+works there without going home in between: every **3 turns** it sets off explosives -
 first at the owner's **conveyor belts** on the tiles round the target, one
 belt a blast (cutting it off its network), then, once those are gone, at the
 target itself, knocking 1 off its health. Each blast has its own replay. Their
 timers are staggered - each besieger that starts after another is a turn
 behind it - so the blasts go off in turn rather than all at once. Each
 besieger claims a **post** round the target as it arrives - the tile with
-the fewest of your besiegers - and stays there (battle groups too), so they
-end up spread out evenly, even onto tiles where its defenders stand (which
+the fewest of your besiegers - and stays there (battle groups too, their
+armour taking posts of its own alongside the Infantry), so they end up
+spread out evenly, even onto tiles where its defenders stand (which
 starts a fight). Bombers can still hit a base,
 but never take its last health.
 
@@ -448,7 +453,7 @@ the start. The others show a padlock until you build their building, and sit at 
 | Guard Room | Guards only: a hurt Guard comes here by itself to heal, 1 HP every 2 turns, one at a time, then goes back on QRF. Nobody can be dragged in or out (see Guards). |
 | Break Room | Off-duty civilian units (Miner, Builders). Civilians in training are shown here. |
 | Barracks | The same, for infantry. Infantry in a battle group wait here for their group's orders, and each group's star waits here while its group regroups (see Battle groups). |
-| Hangar | Where aircraft live: they never go to Mission Briefing, and get their orders in Air Command (C) instead. Back from any flight they refit here for 10 turns (1 less per Flight Crew Quarters), which repairs them fully, then go back on Intercept or Standby. |
+| Hangar | Where aircraft live: they never go to Mission Briefing, and get their orders in Air Command (C) instead. Back from any flight they refit here for 10 turns (1 less per Flight Crew Quarters, plus 2 more for every HP they came back missing), which repairs them fully, then go back on Intercept or Standby. |
 | Garage | The same, for armour units (armour in a battle group waits here too). Also repairs damaged armour (see Healing). |
 
 Units only get to the Airlock by being given a mission, and to the QRF
@@ -464,7 +469,8 @@ armour, the Garage) - greyed out, saying why, if that isn't built yet.
 ### Air Command
 
 Aircraft live in the Hangar and never go to Mission Briefing. **Air Command**
-(C, the fighter-bomber button on the bottom bar) shows every aircraft in
+(C, the fighter-bomber button at the right end of the bottom bar - its number
+is how many aircraft aren't refitting) shows every aircraft in
 three places to drag them between:
 
 - **Intercept**: stands by in the Hangar to go after enemy aircraft that
@@ -520,6 +526,11 @@ out - at any time:
 - **Leaving while the group is out**, the unit drops the group's mission
   and heads straight back to base. If it was the last unit on the group's
   mission, the group breaks and comes home.
+
+In each group's box (and the list of ungrouped units) hurt units are listed
+first. **Skip healing** under a group's buttons takes every unit of it
+waiting in a Med Bay or Garage out unhealed at once, as Skip healing does
+for one unit.
 
 A group's hurt units at an FOB heal
 in its Med Bay while a Builder is on Medic duty there (armour: repaired
@@ -646,8 +657,8 @@ Central Hub and each base's panel, greyed out unless the place is under siege.
   RTB or battle groups.
 
 Other units: Infantry cost 1 Gold + 2 Titanium,
-armour 1 Gold + 3 Titanium + 2 Sediment, the Chopper 1 Gold + 2 Titanium, and
-the other aircraft 2 Electrum on top of that. Specialist units (every infantry, armour or air unit except
+armour 1 Gold + 3 Titanium + 2 Sediment, and aircraft 1 Gold + 2 Titanium.
+Specialist units (every infantry, armour or air unit except
 Infantry, APC and Chopper) cost 1 Electrum on top. Every military unit
 (anything but Miners and Builders) also costs 1 more Gold for each
 military unit you've trained before: the 1st Infantry costs 1 Gold, the
@@ -684,9 +695,9 @@ Each ground unit's icon shows its short name, e.g. W, I, AA. Aircraft show no la
 | Tank | Armour | T | 1 Gold, 3 Titanium, 2 Sediment, 1 Electrum | 1 | As APC |
 | Anti-Aircraft Gun | Armour | AA | 1 Gold, 3 Titanium, 2 Sediment, 1 Electrum | 1 | As APC |
 | Chopper | Air | CH | 1 Gold, 2 Titanium | 1 | Sortie, intercept |
-| Fighter | Air | F | 1 Gold, 2 Titanium, 3 Electrum | 1 | Sortie, intercept |
-| Fighter Bomber | Air | FB | 1 Gold, 2 Titanium, 3 Electrum | 1 | Sortie, intercept |
-| Bomber | Air | B | 1 Gold, 2 Titanium, 3 Electrum | 1 | Carpet bomb |
+| Fighter | Air | F | 1 Gold, 2 Titanium, 1 Electrum | 1 | Sortie, intercept |
+| Fighter Bomber | Air | FB | 1 Gold, 2 Titanium, 1 Electrum | 1 | Sortie, intercept |
+| Bomber | Air | B | 1 Gold, 2 Titanium, 1 Electrum | 1 | Carpet bomb |
 
 The computer colonies (`scripts/ai/ai_controller.gd`) build up in phases,
 each ending at a milestone, and drop back a phase if they lose what got them
@@ -724,16 +735,21 @@ it's unlocked, saving up and sending the Miner for any they can't afford yet.
 **QRF** only where it's needed: a base (their hub or an FOB) with enemy
 ground units within 8 tiles gets one more unit on QRF than there are
 enemies (Guards count at the hub), and stands them down once the enemies
-have gone. **Raids**: once their land units at home (idle or on QRF, not
-Guards) outnumber the nearest rival's units on QRF, all of them go
-together, armour escorting the Infantry. With at least twice the defenders
+have gone. **Raids** go for one rival: the nearest - unless one colony is
+winning by a mile (at least twice the size of the next, counting its
+extractors, depots, FOBs, units and command points), when they go for that
+one instead. Once their land units at home (idle or on QRF, not Guards)
+outnumber that rival's units on QRF, all of them go together, armour escorting the Infantry. With at least twice the defenders
 at one of the rival's bases, they besiege that base (its hub, an FOB or a
 Supply Depot); otherwise they go for its nearest other structure - capturing it if it's within
 5 tiles of their own belts (and then linking it), demolishing it if not.
-Then they come home. Their own besieged bases sally out when those inside
+Then they come home. If a rival's team is **one command point short of
+winning**, they drop everything to stop it: the raid goes at once, however
+few they are, straight for that colony's command points (capturing or
+demolishing them), and their Bombers hit its command points first. Their own besieged bases sally out when those inside
 have more HP between them than the besiegers, and otherwise sit tight. A unit whose way to a mission passes one of their
 other bases (an FOB, or the hub) rebases there first.
-Their aircraft only go for targets they can see (the fog of war): half of those that can intercept stand by on Intercept; Bombers carpet bomb the nearest rival's structures they can see (or its hub); the rest fly sorties at enemy units in sight. Hurt units go to be healed (a Med Bay or Garage, or an FOB's Med Bay while a Medic is there) before they're given anything else to do. With Field Medicine they keep one Builder on Medic duty at each FOB that has infantry based at it, as long as they have another Builder to build with.
+Their aircraft only go for targets they can see (the fog of war): half of those that can intercept stand by on Intercept; Bombers carpet bomb the structures they can see of the rival they're going for, then the nearest others (or a hub); the rest fly sorties at enemy units in sight. Hurt units go to be healed (a Med Bay or Garage, or an FOB's Med Bay while a Medic is there) before they're given anything else to do. With Field Medicine they keep one Builder on Medic duty at each FOB that has infantry based at it, as long as they have another Builder to build with.
 
 ### Combat
 
@@ -759,7 +775,9 @@ target's type (hover over a unit in Training to see its numbers):
 
 **Preferred targets.** Each unit would rather shoot the type it does the
 most damage to: if any enemy of that type is in the fight it shoots one of
-them at random, otherwise the type it does the next most damage to, and so
+them at random - first a kind of unit at random (Infantry, AT Infantry,
+Tank...), each kind as likely however many of it there are, then one of
+that kind - otherwise the type it does the next most damage to, and so
 on. Types it does equal damage to are equally preferred. Civilians always
 come last, whatever the damage, so fighting units only shoot civilians when
 nothing else is left. The Training tooltips show each unit's order
@@ -862,7 +880,7 @@ them. A bridge order goes to just the Builder you picked.
 | Build | Builder | Foundation, bridge, conveyor belt, extractor, command point, FOB or Supply Depot. Lines (foundations, belts, extractors, command points) pay as they go; anything else can be ordered before you can afford it - the Builder waits in the Airlock ("Waiting for 5 Titanium to set out (1st in line)"), then pays and sets out once you can. Builders waiting like this are paid for in the order you gave them; one you can't afford yet holds up the ones after it (cancel it to let them go) |
 | Medic | Builder (needs Field Medicine) | Go inside one of your FOBs (not a Supply Depot), or the hub's Med Bay, and heal injured infantry there until recalled (see Medics and Mechanics) |
 | Mechanic | Builder (needs Field Medicine) | The same for armour: repair damaged armour inside an FOB, or one more at a time in the hub's Garage |
-| Repair | Builder | Take 5 Titanium + 5 Sediment to one of your damaged FOBs or Supply Depots and restore 1 of its 5 health (1 turn on the spot). Only offered while one is damaged |
+| Repair | Builder | Take 5 Titanium + 5 Sediment to one of your damaged FOBs or Supply Depots and restore 1 of its 5 health (1 turn on the spot), then go again until it's fully repaired (waiting while you can't pay). Only offered while one is damaged |
 | Escort | Infantry, armour | Follow a unit from the hub wherever it goes, fighting beside it; done as soon as that unit's mission is over (it heads home too, and stops repeating once that unit has no repeats left). Not aircraft |
 | Capture | Infantry | Take over an enemy extractor, conveyor belt or command point (3 turns on the spot). Not hubs, FOBs or depots (use Siege) |
 | Demolish | Infantry | Tear down foundations, bridges, belts, extractors or command points (3 turns on the spot), or your own FOB or depot in one go. Not enemy hubs, FOBs or depots (use Siege) |
@@ -882,8 +900,8 @@ starts or joins battles there like anyone else, and enemies that walk onto
 it that turn join in. Then interceptors fly (see Intercept), and only then
 does everyone on the ground move. After combat comes
 the **air return** phase: every aircraft still out flies straight home and
-refits in the Hangar for 10 turns (1 less per Flight Crew Quarters), which
-repairs it fully. It then goes to Mission Briefing - or, on Intercept duty,
+refits in the Hangar for 10 turns (1 less per Flight Crew Quarters, plus 2
+more for every HP it came back missing), which repairs it fully. It then goes to Mission Briefing - or, on Intercept duty,
 straight back on standby.
 
 In battle, aircraft fire in among the other military units and always
@@ -898,8 +916,9 @@ fly above their hexes, and ones shot down crash and burn.
 enemy aircraft land in your territory (on one of your structures, or on or next to
 your hub), interceptors fly at them the same turn: the enemy nearest your
 hub first, sending interceptors until you have one more aircraft there than
-they do (counting any of yours already there), then the next. Interceptors
-not needed stay on standby, in reserve for the next turn.
+they do (counting any of yours already there), then the next. Fighters go
+up first, then Choppers, then Fighter Bombers. Interceptors not needed stay
+on standby, in reserve for the next turn.
 
 **Carpet Bomb.** The Bomber's only mission. Pick something man-made or an
 enemy hub; if the Bomber comes through the battle there, it flattens
@@ -1045,7 +1064,7 @@ off; the menu turns them back on. Every tip is its own file in
 | Left click | Select a target; click your hub or an FOB to open it, or a tile with your units on it for a box showing what they're doing (with Recall) |
 | Right click / Esc | Cancel targeting (Esc also closes the unit box, then the open panel; with nothing open it opens the menu) |
 | H / M / G / F / C / T / B / R | Central Hub, Mission Briefing, Battle Groups, In the Field, Air Command, Training, Buildings, Research panels |
-| E | Show or hide the event log (hidden at the start; also the log button at the right end of the bottom bar) |
+| E | Show or hide the event log (hidden at the start) |
 | Drag a unit card | Move a unit between the hub's rooms (Central Hub panel) |
 | Space | End turn (or Next); while idle turns are being skipped, stop on this turn |
 | Enter | End turn (skips Next) |

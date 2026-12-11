@@ -186,6 +186,10 @@ const MINER_LIMIT := 1
 ## The most Builders a colony may have before any Workforce tech.
 const BASE_BUILDER_LIMIT := 1
 
+## Extra refit turns for each point of health an aircraft comes home missing
+## (see get_refit_turns()).
+const REFIT_TURNS_PER_HP := 2
+
 ## The hub's rooms (see Room). Every unit in the hub is in one of them.
 var rooms: Array[Room] = Room.create_all()
 
@@ -678,9 +682,11 @@ func move_in_healing_queue(unit: Unit, index: int) -> String:
 
 
 ## Turns `unit` refits for after a trip out: its own refit_turns, less one
-## for each Flight Crew Quarters (never below 1).
+## for each Flight Crew Quarters (never below 1), plus REFIT_TURNS_PER_HP
+## for each point of health it has to get back.
 func get_refit_turns(unit: Unit) -> int:
-	return maxi(1, unit.refit_turns - count_buildings(FlightCrewQuarters.ID))
+	return maxi(1, unit.refit_turns - count_buildings(FlightCrewQuarters.ID)) \
+		+ REFIT_TURNS_PER_HP * maxi(0, unit.max_health - unit.health)
 
 
 ## Why the player can't move `unit` into the room `room_id` right now, or ""

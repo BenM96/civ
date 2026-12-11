@@ -202,6 +202,11 @@ func _ready() -> void:
 		else:
 			hud.log_event("Can't repair the hub: %s" % reason)
 		hud.refresh())
+	hud.repair_request_requested.connect(func(h: Vector2i, on: bool) -> void:
+		var reason := submit(Orders.request_repair(h, on))
+		if reason != "":
+			hud.log_event("Can't request repairs: %s" % reason)
+		hud.refresh())
 	hud.sally_requested.connect(func(h: Vector2i, on: bool) -> void:
 		var reason := submit(Orders.sally_out(h, on))
 		if reason != "":

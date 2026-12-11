@@ -385,6 +385,7 @@ func repeat_orders() -> void:
 			continue
 		u.repeats_left = more - 1 if more > 0 else more
 	_join_builder_group()
+	player.fobs.send_repairers()
 	player.fobs.guard_idle_units()
 	return_to_bases()
 

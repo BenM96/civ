@@ -256,6 +256,72 @@ func _nearest_rival() -> Player:
 	return rivals[0] if not rivals.is_empty() else null
 
 
+## The rival our attacks go after (see AiMilitary):
+##   1. A colony about to win - its team is 1 command point short of the
+##      win (see TurnManager._winners()) - is stopped at all costs: the one
+##      of that team with the most command points (see winning_threat()).
+##   2. Otherwise, if the colony that's winning (see colony_size()) is an
+##      enemy at least twice the size of the next biggest, that one.
+##   3. Otherwise the nearest rival.
+func _target_rival() -> Player:
+	var threat := winning_threat()
+	if threat:
+		return threat
+	var sizes: Array = []  # [size, Player], every colony still in the game.
+	for faction in map.players:
+		var p: Player = map.players[faction]
+		if not p.collapsed:
+			sizes.append([colony_size(p), p])
+	sizes.sort_custom(func(a: Array, b: Array) -> bool:
+		return a[0] > b[0] or (a[0] == b[0] and a[1].id < b[1].id))
+	if sizes.size() >= 2:
+		var leader: Player = sizes[0][1]
+		if player.is_enemy(leader) and sizes[0][0] > 0 and sizes[0][0] >= 2 * sizes[1][0]:
+			return leader
+	return _nearest_rival()
+
+
+## How big `p` is, for who's winning: its extractors, Supply Depots, FOBs
+## and command points, plus its units.
+func colony_size(p: Player) -> int:
+	var count := p.units.size()
+	for h in map.tiles:
+		var tile: HexTile = map.tiles[h]
+		if tile.structure_owner != p.id:
+			continue
+		match tile.structure:
+			Structure.Type.EXTRACTOR, Structure.Type.SUPPLY_DEPOT, Structure.Type.FOB, Structure.Type.COMMAND_POINT:
+				count += 1
+	return count
+
+
+## An enemy colony whose team is at most 1 linked command point short of
+## the win (CommandPointBuildable.needed_to_win()) - the one of that team with
+## the most command points (nearest first on a tie) - or null if nobody is.
+func winning_threat() -> Player:
+	if map.control_points.is_empty():
+		return null
+	var needed := CommandPointBuildable.needed_to_win(map.control_points.size())
+	var by_team := {}  # team -> linked command points
+	var own := {}  # Player -> linked command points
+	for h in map.control_points:
+		var tile := map.get_tile(h)
+		if tile.structure != Structure.Type.COMMAND_POINT:
+			continue
+		var owner: Player = map.players.get(tile.structure_owner)
+		if owner == null or owner.collapsed or not owner.is_supply_connected(h):
+			continue
+		by_team[owner.team] = by_team.get(owner.team, 0) + 1
+		own[owner] = own.get(owner, 0) + 1
+	var best: Player = null
+	for rival in _rivals_by_distance():
+		if by_team.get(rival.team, 0) < needed - 1:
+			continue
+		if best == null or own.get(rival, 0) > own.get(best, 0):
+			best = rival
+	return best
+
+
 ## Whether every one of these resource types has an unworked deposit within
 ## harvesting range (or an extractor already bringing it in). Saving up is
 ## pointless if even one of them can never be got.

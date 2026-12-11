@@ -54,6 +54,9 @@ signal heal_order_requested(unit: Unit, index: int)
 ## Sally out from our besieged hub, FOB or depot at `h` (`on`), or call it
 ## off (see Sallies).
 signal sally_requested(h: Vector2i, on: bool)
+## Idle Builders keep our FOB or depot at `h` repaired (`on`), or stop (see
+## Fobs.set_repair_request()).
+signal repair_request_requested(h: Vector2i, on: bool)
 ## Send a hurt unit from its FOB or depot to the hub to heal, or a battle
 ## group's hurt units there (see Player.send_to_heal_at_hub()).
 signal heal_at_hub_requested(unit: Unit)
@@ -97,7 +100,7 @@ signal popup_closed
 enum Section { NONE, HUB, BRIEFING, FIELD, TRAINING, BUILDINGS, RESEARCH, FOB, GROUPS, AIR }
 
 const MAX_LOG_LINES := 8
-## Shows or hides the event log (as does the Events button on the bottom bar).
+## Shows or hides the event log.
 const EVENTS_KEY := KEY_E
 const BOTTOM_BAR_HEIGHT := 78.0
 ## Room kept clear above an open section panel (for the top bar).
@@ -110,7 +113,7 @@ const SHORT_COLOR := Color(1.0, 0.4, 0.35)
 
 var _log_label: Label
 var _log_lines: PackedStringArray = []
-## The event log window (top right), shown or hidden by the bottom bar's events_button.
+## The event log window (top right), shown or hidden by EVENTS_KEY.
 var _log_panel: PanelContainer
 ## What's stopping auto-skip (see set_blockers()), under the event log.
 var _blockers_panel: PanelContainer
@@ -159,11 +162,11 @@ func _make_panels() -> void:
 	_panels[Section.HUB] = CentralHubPanel.new(self)
 	_panels[Section.GROUPS] = BattleGroupsPanel.new(self)
 	_panels[Section.FIELD] = FieldPanel.new(self)
-	_panels[Section.AIR] = AirCommandPanel.new(self)
 	_panels[Section.TRAINING] = TrainingPanel.new(self)
 	_panels[Section.BUILDINGS] = BuildingsPanel.new(self)
 	_panels[Section.RESEARCH] = ResearchPanel.new(self)
 	_panels[Section.FOB] = FobPanel.new(self)
+	_panels[Section.AIR] = AirCommandPanel.new(self)  # Last: far right of the bar.
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
@@ -178,7 +181,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 			return
 	if key.keycode == EVENTS_KEY:
-		bottom_bar.events_button.button_pressed = not bottom_bar.events_button.button_pressed
+		_log_panel.visible = not _log_panel.visible
 		get_viewport().set_input_as_handled()
 
 
@@ -562,7 +565,7 @@ func _build() -> void:
 	root.add_child(right)
 	var log_panel := PanelContainer.new()
 	_log_panel = log_panel
-	log_panel.visible = false  # Starts minimised (see HudBottomBar.events_button).
+	log_panel.visible = false  # Starts minimised (EVENTS_KEY shows it).
 	log_panel.custom_minimum_size = Vector2(300, 0)
 	log_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	log_panel.add_theme_stylebox_override("panel", UiStyle.box_style(Color(0.1, 0.07, 0.07, 0.8), Color(1, 1, 1, 0.1), 1, 6))
@@ -602,7 +605,7 @@ func _build() -> void:
 	_tile_panel.add_child(_tile_label)
 	_tile_panel.visible = false
 
-	bottom_bar = HudBottomBar.new(self, _panels, log_panel)
+	bottom_bar = HudBottomBar.new(self, _panels)
 	root.add_child(bottom_bar)
 	root.move_child(bottom_bar, 1)  # Straight after the top bar.
 

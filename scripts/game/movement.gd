@@ -143,11 +143,12 @@ static func _anim_end(units: Array[Unit], delay: float) -> float:
 ## nearest to its hub first, as many as it takes to have one more of our aircraft
 ## there than the enemy has (counting ours already there), then the next;
 ## the rest stay on standby in reserve.
-## Interceptors go in unit id order. Every colony decides from the same
+## Interceptors go Fighters first, then Choppers, then Fighter Bombers
+## (see _intercept_rank()), each lot in unit id order. Every colony decides from the same
 ## picture before anyone launches, so the order colonies are handled in
 ## doesn't matter.
 static func _plan_intercepts(map: HexMap, interceptors: Array[Unit]) -> void:
-	# Player -> [Unit] on standby, in id order.
+	# Player -> [Unit] on standby.
 	var ready := {}
 	for u in interceptors:
 		if (u.mission as InterceptMission).is_standing_by():
@@ -163,7 +164,10 @@ static func _plan_intercepts(map: HexMap, interceptors: Array[Unit]) -> void:
 	var launches: Array = []  # [Unit, Vector2i]
 	for colony: Player in ready:
 		var waiting: Array = ready[colony]
-		waiting.sort_custom(func(a: Unit, b: Unit) -> bool: return a.id < b.id)
+		waiting.sort_custom(func(a: Unit, b: Unit) -> bool:
+			var ra := _intercept_rank(a)
+			var rb := _intercept_rank(b)
+			return ra < rb or (ra == rb and a.id < b.id))
 		for h in _intruder_hexes(map, colony, aircraft):
 			var enemies := 0
 			var ours := 0
@@ -178,6 +182,18 @@ static func _plan_intercepts(map: HexMap, interceptors: Array[Unit]) -> void:
 				ours += 1
 	for launch: Array in launches:
 		(launch[0].mission as InterceptMission).launch(launch[1])
+
+
+## Which interceptors go up first: Fighters (0), Choppers (1), Fighter
+## Bombers (2), anything else last.
+static func _intercept_rank(u: Unit) -> int:
+	if u is Fighter:
+		return 0
+	if u is Chopper:
+		return 1
+	if u is FighterBomber:
+		return 2
+	return 3
 
 
 ## The tiles in `colony`'s territory (one of its structures, its hub, or next to its

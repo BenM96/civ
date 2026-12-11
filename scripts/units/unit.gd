@@ -423,7 +423,7 @@ func set_room(new_room_id: String) -> void:
 
 
 ## Adds SPECIALIST_COST to this unit's price (on top of what it already
-## costs of the same resource - e.g. most aircraft already pay Electrum).
+## costs of the same resource).
 func add_specialist_cost() -> void:
 	for type: ResourceDeposit.Type in SPECIALIST_COST:
 		cost[type] = cost.get(type, 0) + SPECIALIST_COST[type]

@@ -31,7 +31,7 @@ func _init() -> void:
 	flies = true
 	air_duty = INTERCEPT  # New aircraft go on Intercept (Bombers on Standby).
 	refit_turns = REFIT_TURNS
-	cost = {ResourceDeposit.Type.GOLD: 1, ResourceDeposit.Type.TITANIUM: 2, ResourceDeposit.Type.ELECTRUM: 2}
+	cost = {ResourceDeposit.Type.GOLD: 1, ResourceDeposit.Type.TITANIUM: 2}
 	upkeep = 1
 	max_movement = 3
 	allowed_missions = ["sortie", "intercept"]

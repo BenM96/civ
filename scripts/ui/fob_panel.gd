@@ -49,6 +49,7 @@ func fill() -> void:
 	add(_make_fob_health_row())
 	if player.fobs.get_health(fob) < FobBuildable.MAX_HEALTH:
 		_add_wrapped_note("Damaged: give a Builder Repair (%s each) to restore 1 health." % Cost.format(FobRepairBuildable.COST))
+	add(_make_repair_request_button())
 	add(make_guard_row(fob))
 	add_siege_rows(fob)
 	if depot:
@@ -209,6 +210,20 @@ func _make_fob_health_row() -> HBoxContainer:
 	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_child(bar)
 	return row
+
+
+## Request repair: while it's on (lit), idle Builders repair this base
+## whenever it's damaged (see Fobs.send_repairers()).
+func _make_repair_request_button() -> Button:
+	var on := player.fobs.is_repair_requested(fob)
+	var here := fob
+	var b := UiStyle.make_button("Repair requested" if on else "Request repair",
+		func() -> void: hud.repair_request_requested.emit(here, not on))
+	b.toggle_mode = true
+	b.set_pressed_no_signal(on)
+	b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	b.tooltip_text = "While this is on, idle Builders (waiting in Mission Briefing) come and repair this base whenever it's damaged - one at a time, %s for each 1 health, until it's back to full. Click again to stop." % Cost.format(FobRepairBuildable.COST)
+	return b
 
 
 ## The Med Bay's green box: the unit being healed now (or an empty place).

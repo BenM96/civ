@@ -18,6 +18,9 @@ var repair_order: Dictionary = {}
 ## Our besieged bases (or the hub) whose units sally out at the start of
 ## next turn: hex -> true (see Sallies). Part of the saved game.
 var sallies: Dictionary = {}
+## Our bases idle Builders repair whenever they're damaged (the FOB panel's
+## Request repair): hex -> true (see send_repairers()). Part of the saved game.
+var repair_requests: Dictionary = {}
 
 
 func _init(p_player: Player) -> void:
@@ -472,6 +475,61 @@ func set_sally(h: Vector2i, on: bool) -> String:
 	return ""
 
 
+# --- Repair requests ---------------------------------------------------------
+
+## Turns on (or, `on` false, off) Request repair for our FOB or depot at `h`:
+## while it's on, idle Builders repair it whenever it's damaged (see
+## send_repairers()). Returns "" or why not.
+func set_repair_request(h: Vector2i, on: bool) -> String:
+	if not on:
+		repair_requests.erase(h)
+		return ""
+	if not h in get_bases():
+		return "that isn't one of our FOBs or depots"
+	repair_requests[h] = true
+	return ""
+
+
+func is_repair_requested(h: Vector2i) -> bool:
+	return repair_requests.has(h)
+
+
+## Each turn (see UnitDuties.repeat_orders()): every base with Request
+## repair on that's damaged and has no Builder repairing it gets the first
+## idle Builder (waiting in Mission Briefing, with nothing of its own to
+## repeat, not stood down) on Repair - which goes on until it's fully
+## repaired (see RepairMission) - if we can pay. Requests for bases we've
+## lost are dropped.
+func send_repairers() -> void:
+	var keys := repair_requests.keys()
+	keys.sort_custom(Hex.less)
+	for h: Vector2i in keys:
+		if not h in get_bases():
+			repair_requests.erase(h)
+			continue
+		if get_health(h) >= FobBuildable.MAX_HEALTH or _being_repaired(h):
+			continue
+		if not player.can_afford(FobRepairBuildable.COST):
+			return  # Waits until we can pay.
+		for u in player.units:
+			if not u is Builder or not u.needs_orders() or u.repeats_left != 0 or u.stood_down:
+				continue
+			var m := RepairMission.new(h)
+			if Orders.get_invalid_reason(player, u, m) == "" and player.assign_mission(u, m):
+				player.unit_event.emit("%s is off to repair %s (repair requested)" % [u.display_name, place_name(h)])
+				break
+
+
+## Whether one of our Builders is on Repair at `h`, or will go again.
+func _being_repaired(h: Vector2i) -> bool:
+	for u in player.units:
+		if u.mission is RepairMission and (u.mission as RepairMission).target == h:
+			return true
+		if u.repeats_left != 0 and u.last_mission_kind == "repair" and u.repeat_target == h:
+			return true
+	return false
+
+
 ## Whether `unit` is at home (in the hub, or inside its FOB or depot)
 ## while it's besieged, so can't leave (see is_besieged()). Aircraft still
 ## fly.
@@ -808,6 +866,7 @@ func to_dict() -> Dictionary:
 		"fob_healing_order": _orders_to_data(healing_order),
 		"fob_repair_order": _orders_to_data(repair_order),
 		"sallies": sallies.keys().map(func(h: Vector2i) -> Variant: return SaveGame.hex_to_data(h)),
+		"repair_requests": repair_requests.keys().map(func(h: Vector2i) -> Variant: return SaveGame.hex_to_data(h)),
 	}
 
 
@@ -822,6 +881,9 @@ func load_dict(data: Dictionary) -> void:
 	sallies.clear()
 	for entry in data["sallies"]:
 		sallies[SaveGame.hex_from_data(entry)] = true
+	repair_requests.clear()
+	for entry in data["repair_requests"]:
+		repair_requests[SaveGame.hex_from_data(entry)] = true
 
 
 static func _orders_from_data(orders: Dictionary, entries: Array) -> void:

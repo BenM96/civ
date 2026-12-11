@@ -93,7 +93,7 @@ func _make_pool() -> PanelContainer:
 		if BattleGroups.can_be_grouped(u) and u.battle_group_id == 0:
 			units.append(u)
 	column.add_child(UiStyle.heading("Units" + ("  (%d)" % units.size() if not units.is_empty() else "")))
-	for u in units:
+	for u in _injured_first(units):
 		column.add_child(_make_unit_card(u))
 	if units.is_empty():
 		column.add_child(_small_text("No ground military units without a group."))
@@ -126,14 +126,24 @@ func _make_group_box(number: int) -> PanelContainer:
 	column.add_child(_small_text(group.get_status_text()))
 	column.add_child(_small_text("Based at %s" % player.fobs.place_name(group.home_hex())))
 	column.add_child(_make_group_buttons(group))
+	var skip := _make_skip_healing_button(group)
+	skip.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	column.add_child(skip)
 	box.tooltip_text = "%s\n%s" % [group.display_name, group.get_status_text()]
 	if player.battle_groups.is_on_qrf_standby(group):
 		box.tooltip_text += "\nOn QRF standby: units can join it (going on its QRF once home and healed) or leave it (coming off QRF)."
 	elif player.battle_groups.is_away(group):
 		box.tooltip_text += "\nIt's out: units that join wait at its base and go out with its next order; units that leave carry on with its mission on their own."
-	for u in members:
+	for u in _injured_first(members):
 		column.add_child(_make_unit_card(u))
 	return box
+
+
+## `units` with the hurt ones first (each lot in its own order).
+static func _injured_first(units: Array[Unit]) -> Array[Unit]:
+	var result: Array[Unit] = units.filter(func(u: Unit) -> bool: return u.is_injured())
+	result.append_array(units.filter(func(u: Unit) -> bool: return not u.is_injured()))
+	return result
 
 
 func _box(color: Color) -> PanelContainer:
@@ -193,7 +203,7 @@ func _is_apart(unit: Unit, group: BattleGroupUnit) -> bool:
 
 
 ## A group's Show (centres the camera on its star - its units with it share
-## it), Recall (calls the whole group home, wherever its units are) and
+## it), Recall (calls the whole group home, wherever its units are),
 ## Rebase (pick a new base on the map: the group is based there straight
 ## away - see BattleGroups.rebase_group()).
 func _make_group_buttons(group: BattleGroupUnit) -> HBoxContainer:
@@ -224,6 +234,21 @@ func _make_group_buttons(group: BattleGroupUnit) -> HBoxContainer:
 		if elsewhere else "Build an FOB to have somewhere else to base it."
 	row.add_child(rebase)
 	return row
+
+
+## Skip healing for the whole group: every unit of it waiting in a Med Bay
+## or Garage (or an FOB's) leaves still hurt, as each card's Skip healing
+## in the Central Hub does (see Player.skip_healing()).
+func _make_skip_healing_button(group: BattleGroupUnit) -> Button:
+	var healing := player.battle_groups.get_members(group).filter(func(u: Unit) -> bool:
+		return player.get_skip_healing_refusal(u) == "")
+	var b := UiStyle.make_button("Skip healing", func() -> void:
+		for u: Unit in healing:
+			hud.skip_healing_requested.emit(u))
+	b.disabled = healing.is_empty()
+	b.tooltip_text = ("%d unit(s) of %s leave the Med Bay or Garage now, still hurt, and get on with what they'd do once healed. Next time they come home hurt they're healed as usual." % [healing.size(), group.display_name]) \
+		if not healing.is_empty() else "Nobody in %s is waiting to be healed." % group.display_name
+	return b
 
 
 func _card(stripe: Color) -> PanelContainer:

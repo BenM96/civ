@@ -15,4 +15,3 @@ func _init() -> void:
 	damage = damage_vs(6, 6, 6, 6)
 	body_color = Color(0.55, 0.8, 0.95)
 	shot = "missile"
-	cost.erase(ResourceDeposit.Type.ELECTRUM)  # The one aircraft that needs no Electrum.

@@ -4,7 +4,8 @@ extends QuartersRoom
 ## building. Aircraft never go to Mission Briefing: they wait here on
 ## Intercept or Standby and get their orders in Air Command (see
 ## AirCommandPanel). Back from any flight they refit here for
-## AirUnit.REFIT_TURNS (one less per Flight Crew Quarters - see
+## AirUnit.REFIT_TURNS (one less per Flight Crew Quarters, two more per HP
+## it came back missing - see
 ## Player.get_refit_turns()), which repairs them fully (see QuartersRoom),
 ## then go back on their duty.
 

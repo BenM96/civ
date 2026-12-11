@@ -9,5 +9,5 @@ func _init() -> void:
 		"2 to armour.\n\n" +
 		"Put Fighters on Intercept to chase off enemy aircraft that come into your territory, or " +
 		"send them on sorties against infantry in the open. They train in the Hangar and cost " +
-		"3 Electrum on top of a Chopper's price.")
+		"1 Electrum on top of a Chopper's price, like every specialist unit.")
 	unlocks = "Fighter"
