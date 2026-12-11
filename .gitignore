@@ -4,3 +4,6 @@
 
 # Copies Godot makes of GDExtension libraries while the editor has them loaded
 addons/**/~*
+
+# Claude Code personal settings
+.claude/settings.local.json
