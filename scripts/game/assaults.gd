@@ -122,7 +122,8 @@ static func _take_hub(map: HexMap, hub: Player, player: Player) -> void:
 ## `target` from now on (it walks in from next door). Battle groups that
 ## besieged it move their base there too. Nobody is based at a Supply Depot
 ## (see RebaseMission), so after taking one they go home. Armour besieging
-## it with them (which didn't storm) moves in too.
+## it with them took no part in the assault: its siege is over and it goes
+## home to its own base, without moving in.
 static func _move_in(player: Player, target: Vector2i, missions: Array) -> void:
 	var depot := player.map.get_tile(target).structure == Structure.Type.SUPPLY_DEPOT
 	var all := missions.duplicate()
@@ -134,7 +135,7 @@ static func _move_in(player: Player, target: Vector2i, missions: Array) -> void:
 		var u := m.unit
 		if u == null or u.mission != m:
 			continue
-		if not depot:
+		if not depot and m in missions:  # The stormers move in; armour doesn't.
 			u.base = target
 			var group := player.battle_groups.get_group_of(u)
 			if group:
