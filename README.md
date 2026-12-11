@@ -762,7 +762,7 @@ target's type (hover over a unit in Training to see its numbers):
 | Infantry | 3 | 6 | 2 | 2 |
 | Guard | 2 | 5 | 1 | 1 |
 | Assault Infantry | 6 | 10 | 1 | 2 |
-| AT Infantry | 3 | 6 | 1 | 2 |
+| AT Infantry | 3 | 6 | 8 | 2 |
 | Stinger Infantry | 3 | 6 | 1 | 10 |
 | APC (x2 shots) | 3 | 6 | 3 | 2 |
 | Tank Destroyer (x2) | 3 | 6 | 6 | 2 |
