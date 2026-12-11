@@ -613,23 +613,28 @@ func _bomb_moment(entries: Dictionary) -> int:
 ## Before an air fight: every aircraft out of sight, back along its line
 ## the way its base lies (see _process()).
 func _hide_aircraft() -> void:
+	var left := INF
+	var right := -INF
+	var top := INF
+	var bottom := -INF
+	for h: Vector2i in _shown_hexes():
+		for corner in Hex.corners(_hex_center(h), _hex_size):
+			left = minf(left, corner.x)
+			right = maxf(right, corner.x)
+			top = minf(top, corner.y)
+			bottom = maxf(bottom, corner.y)
+	_air_lanes(left, right, top, bottom)
 	for id in _units:
 		var v: Dictionary = _units[id]
 		if not v["air"]:
 			continue
-		var home := _hex_center(_report["units"][id]["home"])
-		# Level, at its height over the fight: across from the side its base is on.
-		var dir := Vector2.LEFT if home.x > v["base"].x else Vector2.RIGHT
+		# Level, each in its own lane: ours and our allies' from the left, the
+		# rest from the right.
+		var dir := Vector2.RIGHT if _on_our_side(int(_report["units"][id]["faction"])) else Vector2.LEFT
 		_fly_dir[id] = dir
 		v["heading"] = dir.angle() + PI / 2.0
 		# Its line runs across the battle's tiles, from just outside one edge to
 		# just outside the other: "start" to "end", in hexes along it from its place.
-		var left := INF
-		var right := -INF
-		for h: Vector2i in _shown_hexes():
-			for corner in Hex.corners(_hex_center(h), _hex_size):
-				left = minf(left, corner.x)
-				right = maxf(right, corner.x)
 		var base_x: float = v["base"].x
 		var ahead := (right - base_x) if dir.x > 0.0 else (base_x - left)
 		var behind := (base_x - left) if dir.x > 0.0 else (right - base_x)
@@ -640,6 +645,44 @@ func _hide_aircraft() -> void:
 		v["offset"] = dir * v["along"] * _hex_size
 		v["alpha"] = 0.0
 	set_process(true)
+
+
+## Whether a colony is the one played here or allied to it.
+func _on_our_side(faction: int) -> bool:
+	return faction == Faction.local_faction \
+		or (_map != null and _map.are_allied(faction, Faction.local_faction))
+
+
+## Gives each aircraft of an air fight its own lane (height on the screen),
+## evenly spaced over the battle (bounded by left/right/top/bottom): ours
+## and our allies' on top, the rest below, each in order of colony and id.
+## Its place is then in the middle of the battle, in its lane.
+func _air_lanes(left: float, right: float, top: float, bottom: float) -> void:
+	var air: Array = _units.keys().filter(func(id: int) -> bool: return _units[id]["air"])
+	if air.is_empty():
+		return
+	air.sort_custom(func(a: int, b: int) -> bool:
+		var fa: int = _report["units"][a]["faction"]
+		var fb: int = _report["units"][b]["faction"]
+		var oa := _on_our_side(fa)
+		if oa != _on_our_side(fb):
+			return oa
+		return fa < fb or (fa == fb and a < b))
+	var mid_y := 0.0
+	for id in air:
+		mid_y += (_units[id]["base"] as Vector2).y
+	mid_y /= air.size()
+	var radius: float = _units[air[0]]["radius"]
+	top -= _hex_size * 0.7  # Up over the tiles drawn round the battle too.
+	var gap := minf(radius * 4.2, (bottom - top - _hex_size * 0.4) / air.size())
+	radius = minf(radius, gap / 2.6)
+	var first := clampf(mid_y - gap * (air.size() - 1) / 2.0, top + gap * 0.5,
+		maxf(top + gap * 0.5, bottom - gap * (air.size() - 0.5)))
+	for i in air.size():
+		var v: Dictionary = _units[air[i]]
+		v["base"] = Vector2((left + right) / 2.0, first + gap * i)
+		v["ground"].x = v["base"].x
+		v["radius"] = radius
 
 
 ## Aircraft come into the fight: they start flying in from the far end of
