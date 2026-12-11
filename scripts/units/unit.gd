@@ -508,7 +508,7 @@ func load_dict(data: Dictionary) -> void:
 	rejoin_mission = null
 	if data["rejoin"] != null:
 		var r_data: Dictionary = data["rejoin"]
-		rejoin_mission = MissionRegistry.create(player, r_data["kind"], SaveGame.hex_from_data(r_data["target"]))
+		rejoin_mission = MissionRegistry.create(player, r_data["kind"], _saved_target(r_data))
 		rejoin_mission.unit = self
 		rejoin_mission.load_dict(r_data)
 	stood_down = data["stood_down"]
@@ -524,7 +524,7 @@ func load_dict(data: Dictionary) -> void:
 		_path.append(SaveGame.hex_from_data(h))
 	if data["mission"] != null:
 		var m_data: Dictionary = data["mission"]
-		mission = MissionRegistry.create(player, m_data["kind"], SaveGame.hex_from_data(m_data["target"]))
+		mission = MissionRegistry.create(player, m_data["kind"], _saved_target(m_data))
 		mission.unit = self
 		mission.load_dict(m_data)
 	global_position = map.hex_to_world(hex)
@@ -798,6 +798,11 @@ func return_from_air() -> void:
 		_check_mission_end()  # Flies home (see _begin_return()).
 	if state == State.RETURNING:
 		fly_to(player.hex)
+
+
+## A saved mission's target (see Mission.to_dict()): (0, 0) for one with none.
+static func _saved_target(data: Dictionary) -> Vector2i:
+	return SaveGame.hex_from_data(data["target"]) if data["target"] != null else Vector2i.ZERO
 
 
 func _arrive_home() -> void:

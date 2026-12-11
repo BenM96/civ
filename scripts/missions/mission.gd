@@ -272,11 +272,13 @@ func get_kind() -> String:
 
 
 ## This mission's progress as plain data (see SaveGame). Subclasses with
-## more progress to remember add to it (call super() first).
+## more progress to remember add to it (call super() first). "target" is
+## null for one with no target (e.g. Research).
 func to_dict() -> Dictionary:
+	var target: Variant = get_target_hex()
 	return {
 		"kind": get_kind(),
-		"target": SaveGame.hex_to_data(get_target_hex()),
+		"target": SaveGame.hex_to_data(target) if target != null else null,
 		"result": Result.keys()[result],
 		"fail_reason": fail_reason,
 		"phase": Phase.keys()[phase],
