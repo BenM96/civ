@@ -125,6 +125,12 @@ func show_now(h: Vector2i) -> void:
 		mark_dirty(h, true)
 
 
+## Draws every tile as it really is again (see show_as_before()).
+func show_all_now() -> void:
+	for h: Vector2i in _shown_before.keys():
+		show_now(h)
+
+
 ## Draws one chunk's map.tiles onto it (HexMapChunk._draw() calls this). Tiles
 ## held by show_as_before() are swapped in just while drawing.
 func draw_chunk(chunk: HexMapChunk) -> void:

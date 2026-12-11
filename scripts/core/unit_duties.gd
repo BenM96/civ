@@ -79,6 +79,10 @@ func recall_unit(u: Unit) -> String:
 	if u.battle_group_id != 0:
 		return "%s is in %s - recall the group's star to bring the whole group home" % [
 			u.display_name, player.battle_groups.get_group_of(u).display_name]
+	if u is BattleGroupUnit and _group_on_qrf(u as BattleGroupUnit):
+		player.battle_groups.recall(u as BattleGroupUnit)
+		player.unit_event.emit("%s was taken off QRF - units out after enemies are coming home" % u.display_name)
+		return ""
 	if u is BattleGroupUnit and u.state == Unit.State.ON_MISSION and not u.is_in_hub():
 		player.battle_groups.recall(u as BattleGroupUnit)
 		player.unit_event.emit("%s and its units were recalled to the hub" % u.display_name)
@@ -121,6 +125,13 @@ func recall_unit(u: Unit) -> String:
 	u.recall()
 	player.unit_event.emit("%s was recalled to the hub" % u.display_name)
 	return ""
+
+
+## Whether `group` (or any of its units) is on QRF duty.
+func _group_on_qrf(group: BattleGroupUnit) -> bool:
+	if group.mission is QrfMission:
+		return true
+	return player.battle_groups.get_members(group).any(func(m: Unit) -> bool: return m.mission is QrfMission)
 
 
 ## `u` is being recalled: if it was the last Builder on the group job
@@ -380,7 +391,8 @@ func repeat_orders() -> void:
 
 ## Units based at an FOB (see Unit.base) that are at home somewhere else
 ## with nothing to do - healed at the hub, or just put in a battle group
-## based elsewhere - walk back to their base (a RebaseMission to it). Last
+## based elsewhere - walk back to their base, setting off straight away
+## (no mission, so no wait in the Airlock - see Unit.leave_for_home()). Last
 ## in repeat_orders(), so a duty they're taking up (QRF, Regroup), which
 ## stands by at their base anyway, comes first.
 func return_to_bases() -> void:
@@ -393,8 +405,10 @@ func return_to_bases() -> void:
 			continue  # Healing, or off duty: not yet.
 		if u.is_injured() and u.hex == player.hex and player.get_healing_room_for(u) != null:
 			continue  # Still being healed here: a battle group's armour waits in the Garage, which is also where it's repaired.
-		var m := RebaseMission.new(u.home_hex())
-		if u.can_accept_mission(m) and player.assign_mission(u, m):
+		if player.fobs.is_locked_in(u):
+			continue  # Can't leave while enemies besiege where it is.
+		u.leave_for_home()
+		if u.state == Unit.State.RETURNING:
 			player.unit_event.emit("%s is heading back to its base" % u.display_name)
 
 

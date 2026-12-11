@@ -19,6 +19,11 @@ static var pending_load: Dictionary = {}
 ## on its own.
 static var pending_setup: GameSetup = null
 
+## This turn's battle replays are over and the map shows their results (see
+## _show_battles()). The turn's outcome - a colony knocked out, a win - is
+## only shown after.
+signal battles_shown
+
 ## Skip straight past turns where every unit is already busy when the turn
 ## starts (nobody needs orders). Turns where the player acts are never skipped.
 @export var auto_skip_turns := true
@@ -445,13 +450,18 @@ func _show_battles(reports: Array[Dictionary]) -> void:
 			u.release_return()
 	_reveal_battle_results()
 	turns.showing_battles = false
+	battles_shown.emit()
 	events.show_notices()
 
 
-## The replays are over: units show their real health and the dead fade out.
+## The replays are over: units show their real health and the dead fade out,
+## and blasted, demolished and stormed structures show as they are now (see
+## HexMap.show_as_before(), Player.hold_hub_health()).
 func _reveal_battle_results() -> void:
 	Unit.hold_battle_results = false
+	map.show_all_now()
 	for colony: Player in map.players.values():
+		colony.show_hub_health()
 		for u in colony.units:
 			u.reveal_battle_results()
 
@@ -493,6 +503,8 @@ func _involves_us(report: Dictionary) -> bool:
 ## Someone holds a majority of the control points (see
 ## TurnManager._winners()): say who won. Play can carry on.
 func _on_win_goal_reached(winners: Array[Player]) -> void:
+	if turns.showing_battles:
+		await battles_shown  # The replays that led to it come first.
 	targeting.cancel()
 	turns.paused = true  # Until the popup is closed.
 	var winner := winners[0]
@@ -529,6 +541,8 @@ func _on_win_goal_reached(winners: Array[Player]) -> void:
 ## Every colony knocked out collapses on every computer of a network game,
 ## the loser's included, so the games stay the same.
 func _on_colonies_eliminated(eliminated: Array[Player]) -> void:
+	if turns.showing_battles:
+		await battles_shown  # The replays that led to it (the assault, say) come first.
 	if local_player in eliminated:
 		var hub_destroyed := local_player.hub_taken
 		var by := Faction.get_display_name(local_player.last_attacker.id).to_lower() if local_player.last_attacker else "enemy"

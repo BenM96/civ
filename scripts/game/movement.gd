@@ -240,11 +240,13 @@ static func _keep_groups_together(units: Array[Unit]) -> void:
 		var lead := star.get_group_lead()
 		if lead == null or not moving.has(lead) or lead.engaged or not lead.is_in_world():
 			continue
+		if _is_besieging(lead):
+			continue  # Each besieger goes to its own post round the target.
 		var together: Array[Unit] = [lead]
 		if star != lead and star.hex == lead.hex:
 			together.append(star)
 		for m in star.player.battle_groups.get_members(star):
-			if m == lead or not moving.has(m) or m.hex != lead.hex or m.engaged or m.joining_group:
+			if m == lead or not moving.has(m) or m.hex != lead.hex or m.engaged or m.joining_group or _is_besieging(m):
 				continue
 			if m.state == lead.state and (m.state != Unit.State.RETURNING or m.return_hex() == lead.return_hex()):
 				together.append(m)  # Out on the mission with it, or heading home to the same place.
@@ -255,6 +257,12 @@ static func _keep_groups_together(units: Array[Unit]) -> void:
 				steps = mini(steps, m.count_reachable_steps(path))
 		for m in together:
 			m.set_path(path, steps)  # The whole route, but only as far as the slowest gets.
+
+
+## Whether `u` is at work on a siege (see SiegeMission): it keeps to its own
+## post, not its group's route.
+static func _is_besieging(u: Unit) -> bool:
+	return u.mission is SiegeMission and (u.mission as SiegeMission).phase == Mission.Phase.WORKING
 
 
 ## Moves `units`, tick by tick, adding any battles that break out.

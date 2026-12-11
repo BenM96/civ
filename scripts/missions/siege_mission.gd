@@ -5,12 +5,15 @@ extends Mission
 ##
 ## The unit walks towards the target and stops at the first tile next to it
 ## (its ring - see get_ring()); from then on it works there: every
-## BLAST_TURNS turns it sets off explosives, knocking 1 off the target's
-## health (like Demolish used to - each one shown in a replay, see
-## StructureStrikes), without going home in between. Once the target's
-## While besieging, the besiegers spread out evenly round the target (see
-## _spread()) - even onto tiles where its defenders stand, which starts a
-## fight there. Once the target's
+## BLAST_TURNS turns it sets off explosives, without going home in between:
+## first at the owner's belts round the target, one at a time, cutting it off
+## its network (see get_cut_belts()); once those are gone, at the target,
+## knocking 1 off its health (each blast shown in a replay, see
+## StructureStrikes).
+## Each besieger claims a post round the target as it arrives - the tile of
+## the ring with the fewest of us on it, so they spread out evenly (see
+## _pick_post()) - even onto tiles where its defenders stand, which starts a
+## fight there - and stays there. Once the target's
 ## health is 0 the besiegers storm it that turn (see Assaults): every one of
 ## our Infantry next to it goes in and fights everyone inside. If they win:
 ##   - an FOB or depot is ours (at 1 health), and the besiegers rebase into it;
@@ -150,6 +153,7 @@ func on_arrived() -> void:
 				and (u.mission as SiegeMission).phase == Phase.WORKING:
 			others += 1
 	_turns_worked = -(others % BLAST_TURNS)
+	_site = null  # Where it was heading; its post is picked next (_go_to_post()).
 	super()
 
 
@@ -173,8 +177,11 @@ func begin() -> void:
 	super()
 
 
-## Every BLAST_TURNS turns at its post, 1 off the target's health (down to
-## 0; then it waits to storm it - see Assaults).
+## Every BLAST_TURNS turns at its post, a blast: while the target still has
+## belts of its owner's next to it (get_cut_belts()), one of those is blown
+## up (rubble, cutting the target off its network) - the nearest; once
+## they're all gone, 1 off the target's health (down to 0; then it waits to
+## storm it - see Assaults).
 func work() -> void:
 	var reason := _check_target(unit.map, unit.player.id)
 	if reason != "":
@@ -186,9 +193,47 @@ func work() -> void:
 	if _turns_worked < BLAST_TURNS:
 		return
 	_turns_worked = 0
+	var belts := get_cut_belts(unit.map, target)
+	if not belts.is_empty():
+		var nearest: Vector2i = belts[0]
+		for h in belts:
+			if Hex.distance(unit.hex, h) < Hex.distance(unit.hex, nearest):
+				nearest = h
+		var belt_before := StructureStrikes.snapshot_belt(unit.map, nearest)
+		unit.map.show_as_before(nearest)  # The map shows it once its replay has played.
+		DemolitionBuildable.flatten(unit.map, nearest, unit.player.id)
+		StructureStrikes.record(unit.map, "demolish", nearest, unit, belt_before)
+		return
 	var before := StructureStrikes.snapshot(unit.map, target)
+	# The map shows the damage once its replay has played (see Game).
+	unit.map.show_as_before(target)
+	var hub := unit.map.get_player_at(target)
+	if hub:
+		hub.hold_hub_health()
 	blast(unit.map, target, unit.player)
 	StructureStrikes.record(unit.map, "demolish", target, unit, before)
+
+
+## The belts next to the hub, FOB or depot at `h` that its owner's network
+## reaches it by - conveyor belts of its owner's, on the tiles round it.
+## Besiegers blow these up first (see work()). Sorted, for the same order on
+## every computer.
+static func get_cut_belts(map: HexMap, h: Vector2i) -> Array[Vector2i]:
+	var owner := Faction.NONE
+	var hub := map.get_player_at(h)
+	if hub:
+		owner = hub.id
+	elif map.get_tile(h) != null:
+		owner = map.get_tile(h).structure_owner
+	var result: Array[Vector2i] = []
+	if owner == Faction.NONE:
+		return result
+	for n in Hex.neighbors(h):
+		var tile := map.get_tile(n)
+		if tile != null and tile.structure == Structure.Type.CONVEYOR and tile.structure_owner == owner:
+			result.append(n)
+	result.sort_custom(Hex.less)
+	return result
 
 
 ## `by` knocks 1 off the health of the hub, FOB or depot at `h` (never below
@@ -221,17 +266,20 @@ func is_besieging() -> bool:
 
 
 ## Each turn before anyone moves: on its way, it stops as soon as it's next
-## to the target and starts work there; once working, it spreads out (see
-## _spread()).
+## to the target and starts work there, claiming its post round the target
+## (see _pick_post()); once working, it goes to its post and stays there -
+## picking a new one only if it can't stand there any more.
 func prepare() -> void:
 	if phase == Phase.TRAVELLING and Hex.distance(unit.hex, target) == 1 and unit.hex in get_ring(unit.map, target, unit.player.id):
 		unit.set_destination(unit.hex)  # Stops here.
 		on_arrived()
+
+		_go_to_post()
 		return
 	if phase == Phase.TRAVELLING:
 		super()
 		return
-	_spread()
+	_go_to_post()
 
 
 ## The tiles round `h` that `faction`'s besiegers can stand on, in a fixed
@@ -250,36 +298,47 @@ static func get_ring(map: HexMap, h: Vector2i, faction: int) -> Array[Vector2i]:
 	return ring
 
 
-## Spreads our besiegers evenly round the target: if this one's tile has at
-## least 2 more of them than the emptiest tile of the ring, it walks to the
-## nearest such tile. Besiegers already on their way somewhere count where
-## they're going, so they spread one at a time, each seeing the others'
-## plans (see Player.start_units_turn()).
-func _spread() -> void:
+## Working: heads for its post (_site) if it isn't there, picking a new post
+## first if it has none or can't stand on it any more (see _pick_post()).
+## At its post it stays put.
+func _go_to_post() -> void:
 	var ring := get_ring(unit.map, target, unit.player.id)
-	if ring.size() < 2 or unit.has_destination():
+	if _site == null or not _site in ring or _posted_here(_site) == -1:
+		_site = _pick_post(ring)
+	if _site == null or unit.hex == _site:
 		return
-	var counts := {}
-	for h in ring:
-		counts[h] = 0
+	if not unit.has_destination() or unit.get_remaining_path().back() != _site:
+		unit.set_destination(_site)
+
+
+## Our besiegers of the same target already posted at `h` (not counting this
+## one), or -1 if `h` isn't on the ring.
+func _posted_here(h: Vector2i) -> int:
+	if not Hex.distance(h, target) == 1:
+		return -1
+	var count := 0
 	for u in unit.player.units:
-		if not u.mission is SiegeMission or (u.mission as SiegeMission).target != target \
-				or (u.mission as SiegeMission).phase != Phase.WORKING:
+		if u == unit or not u.mission is SiegeMission:
 			continue
-		var at: Vector2i = u.get_remaining_path().back() if u.has_destination() else u.hex
-		if counts.has(at):
-			counts[at] += 1
-	if not counts.has(unit.hex):
-		return
-	var fewest: int = counts.values().min()
-	if counts[unit.hex] < fewest + 2:
-		return
+		var other := u.mission as SiegeMission
+		if other.target == target and other.phase == Phase.WORKING and other._site == h:
+			count += 1
+	return count
+
+
+## The post round the target for this besieger: the tile of the ring the
+## fewest of our other besiegers are posted at - so they spread out evenly,
+## each claiming its own tile as it arrives - the nearest of those.
+func _pick_post(ring: Array[Vector2i]) -> Variant:
 	var best: Variant = null
+	var best_count := 0
 	for h in ring:
-		if counts[h] == fewest and (best == null or Hex.distance(unit.hex, h) < Hex.distance(unit.hex, best)):
+		var count := _posted_here(h)
+		if best == null or count < best_count \
+				or (count == best_count and Hex.distance(unit.hex, h) < Hex.distance(unit.hex, best)):
 			best = h
-	if best != null:
-		unit.set_destination(best)
+			best_count = count
+	return best
 
 
 func get_what() -> String:

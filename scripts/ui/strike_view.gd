@@ -436,6 +436,9 @@ func _draw_structure() -> void:
 		HubView.draw_shape(self, c, s, colour)
 	elif int(_report["structure"]) == Structure.Type.FOB:
 		FobBuildable.draw_shape(self, c, s, colour, true)
+	elif int(_report["structure"]) == Structure.Type.CONVEYOR:
+		_draw_belt(c, s, colour)
+		return  # One blast flattens it: no health bar.
 	else:
 		SupplyDepotBuildable.draw_shape(self, c, s, colour, true)
 	# Health bar.
@@ -448,6 +451,20 @@ func _draw_structure() -> void:
 	for i in range(1, int(max_health)):
 		var x := bar.position.x + bar.size.x * i / max_health
 		draw_line(Vector2(x, bar.position.y), Vector2(x, bar.end.y), Color(0, 0, 0, 0.6), 1.0)
+
+
+## A conveyor belt across the tile (one blown up in a siege): a dark band on
+## its foundation, with chevrons in its owner's colour.
+func _draw_belt(c: Vector2, s: float, colour: Color) -> void:
+	draw_rect(Rect2(c + Vector2(-0.62, -0.3) * s, Vector2(1.24, 0.6) * s), Color(0.42, 0.4, 0.38))
+	var band := Rect2(c + Vector2(-0.6, -0.17) * s, Vector2(1.2, 0.34) * s)
+	draw_rect(band, Color(0.16, 0.15, 0.15))
+	draw_rect(band, Color(0.05, 0.05, 0.05), false, 2.0)
+	for k in 4:
+		var x := band.position.x + band.size.x * (k + 0.5) / 4.0
+		var w := s * 0.08
+		draw_polyline(PackedVector2Array([Vector2(x - w, c.y - w * 1.3), Vector2(x + w * 0.6, c.y), Vector2(x - w, c.y + w * 1.3)]),
+			colour, maxf(s * 0.04, 2.0), true)
 
 
 ## A bundle of dynamite, its fuse fizzing.

@@ -98,10 +98,11 @@ func _draw() -> void:
 	draw_string(font, badge + Vector2(-tw / 2.0, baseline), text,
 		HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, Color.WHITE)
 	# Health bar along the bottom of the pad, once it's been damaged.
-	if player.hub_health < Player.HUB_MAX_HEALTH and not player.collapsed:
+	var health := player.get_shown_hub_health()
+	if health < Player.HUB_MAX_HEALTH and not player.collapsed:
 		var bar := Rect2(-size * 0.55, size * 0.5, size * 1.1, size * 0.13)
 		draw_rect(bar.grow(1.5), Color(0.05, 0.05, 0.05))
-		var share := float(player.hub_health) / Player.HUB_MAX_HEALTH
+		var share := float(health) / Player.HUB_MAX_HEALTH
 		var fill := Color(0.35, 0.85, 0.35) if share > 0.6 else (Color(1.0, 0.75, 0.2) if share > 0.3 else Color(1.0, 0.3, 0.25))
 		draw_rect(Rect2(bar.position, Vector2(bar.size.x * share, bar.size.y)), fill)
 		for i in range(1, Player.HUB_MAX_HEALTH):

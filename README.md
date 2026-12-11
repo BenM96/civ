@@ -244,12 +244,16 @@ FOB's QRF unit home.
 Hubs, FOBs and Supply Depots can't be demolished or captured: they're
 taken by **Siege** (Infantry, Assault, AT and Stinger Infantry). Each
 besieger walks to the target and starts work on the first tile next to it,
-without going home in between: every **3 turns** it sets off explosives,
-knocking 1 off the target's health (each blast has its own replay). Their
+without going home in between: every **3 turns** it sets off explosives -
+first at the owner's **conveyor belts** on the tiles round the target, one
+belt a blast (cutting it off its network), then, once those are gone, at the
+target itself, knocking 1 off its health. Each blast has its own replay. Their
 timers are staggered - each besieger that starts after another is a turn
-behind it - so the blasts go off in turn rather than all at once. While
-they work they spread out evenly round the target, even onto tiles where
-its defenders stand (which starts a fight). Bombers can still hit a base,
+behind it - so the blasts go off in turn rather than all at once. Each
+besieger claims a **post** round the target as it arrives - the tile with
+the fewest of your besiegers - and stays there (battle groups too), so they
+end up spread out evenly, even onto tiles where its defenders stand (which
+starts a fight). Bombers can still hit a base,
 but never take its last health.
 
 - **Nobody inside can leave** while besiegers are at their posts - not even
@@ -480,9 +484,11 @@ Civilian, Battle Groups, Ground and Air. Every tile has **Show** (centre the
 map on it) and **Recall**. A battle group is one tile with one Show and one
 Recall for the whole group; any of its units away from its star's tile get a
 bigger row of their own in it, with their own Show. The Battle Groups panel
-has the same Show and Recall for each group, shows where each group is
-based, and has a **Rebase** button: pick your hub or an FOB on the map and
-the group - star and every unit - is based there straight away, even while
+has the same Show and Recall for each group (Recall also takes a group off
+**QRF**), shows where each group is based, and has a **Rebase** button: pick
+your hub or an FOB on the map and the group - star and every unit - is based
+there straight away (the star is there at once; its units walk over, setting
+out straight away rather than waiting in the Airlock), even while
 some are healing or still on their way to it. Any rebase already given or
 under way is dropped; units at home walk over now, the rest once they're
 done. (Rebasing from Mission Briefing also turns round units still
@@ -499,16 +505,16 @@ out - at any time:
   elsewhere) and waits in its quarters. If the group is out, or has orders,
   it goes out with the group's next order; a group on QRF standby puts it on
   its QRF once it's home and healed.
-- **Joining while out** on a mission of its own, the unit finishes it, then
-  goes to the group's base. The group waits for it meanwhile: the star
-  can't take orders until it's home (and healed) with the rest.
+- **Joining while out** on a mission of its own, the unit drops it and
+  heads straight back to the group's base. The group waits for it
+  meanwhile: the star can't take orders until it's home (and healed) with
+  the rest.
 - **Leaving at home** takes it off the group's duty (its regroup or QRF) and
   sends it to Mission Briefing. If the last unit that can do QRF leaves, the
   group's QRF is called off.
-- **Leaving while the group is out**, the unit carries on with the group's
-  mission on its own and comes home when it's done (an escort of the star
-  just comes home). If it was the last unit on the group's mission, the
-  group breaks and comes home.
+- **Leaving while the group is out**, the unit drops the group's mission
+  and heads straight back to base. If it was the last unit on the group's
+  mission, the group breaks and comes home.
 
 A group's hurt units at an FOB heal
 in its Med Bay while a Builder is on Medic duty there (armour: repaired

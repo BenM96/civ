@@ -86,6 +86,7 @@ static func _storm(map: HexMap, target: Vector2i, player: Player, missions: Arra
 	report["units"].merge(Combat.describe_units(sheltering))
 	report["sheltering"] = sheltering.map(func(u: Unit) -> int: return u.id)
 	if report["won"]:
+		map.show_as_before(target)  # The map shows it taken once the replay has played.
 		if hub:
 			_take_hub(map, hub, player)
 		else:
@@ -113,7 +114,8 @@ static func _take_hub(map: HexMap, hub: Player, player: Player) -> void:
 	if not Terrain.is_foundation(map.get_tile(hub.hex).terrain):
 		map.set_terrain(hub.hex, Terrain.Type.FOUNDATION)
 	map.set_structure(hub.hex, Structure.Type.FOB, player.id)
-	hub.visible = false
+	# The hub stays drawn until the colony collapses, after the replay (see
+	# Player.collapse(), Game._on_colonies_eliminated()).
 
 
 ## The siege is won: every besieger's mission is done, and it's based at

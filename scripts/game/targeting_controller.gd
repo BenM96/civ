@@ -235,8 +235,15 @@ func update_hover_info() -> void:
 					info += "\n%s" % ("Takes it up here" if path.is_empty() else "Moves its base there: %d tiles, ~%s" % [path.size(), label])
 				else:
 					info += "\nRoute: %d tiles, ~%s (then returns home)" % [path.size(), label]
-			if not line and not mission.get_cost().is_empty():
-				info += "\nCost: %s" % Cost.format(mission.get_cost())
+			# A one-off build: the price here (by distance), not the trip, is
+			# what the map shows.
+			var build := mission as BuildMission
+			var cost := build.buildable.get_cost_at(game.local_player, hover_hex) if build and not line \
+				else mission.get_cost()
+			if build and not line and not cost.is_empty():
+				label = Cost.format(cost)
+			if not line and not cost.is_empty():
+				info += "\nCost: %s" % Cost.format(cost)
 			if kind == "build:" + FobBuildable.ID:
 				preview = [hover_hex]  # Just where it goes, not the Builder's walk.
 		else:
@@ -253,11 +260,14 @@ func update_hover_info() -> void:
 
 ## The range outlines to show round the tile being picked for order kind
 ## `kind` (see HexOverlay.set_ranges()): the QRF range (placing an FOB, or
-## picking where a unit stands by on QRF). [] for others. (Price bands are
-## outlined separately - see _update_price_bands().)
+## picking where a unit stands by on QRF), or the area a Patrol defends.
+## [] for others. (Price bands are outlined separately - see
+## _update_price_bands().)
 static func get_range_rings(order_kind: String) -> Array:
 	if order_kind == "build:" + FobBuildable.ID or order_kind == QrfMission.kind_name():
 		return [[QrfMission.RANGE, "QRF range (%d tiles)" % QrfMission.RANGE, Color(1.0, 0.75, 0.3)]]
+	if order_kind == PatrolMission.kind_name():
+		return [[PatrolMission.HUNT_RANGE, "Patrol area (%d tiles)" % PatrolMission.HUNT_RANGE, Color(1.0, 0.75, 0.3)]]
 	return []
 
 

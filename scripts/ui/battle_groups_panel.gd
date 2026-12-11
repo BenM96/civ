@@ -207,8 +207,13 @@ func _make_group_buttons(group: BattleGroupUnit) -> HBoxContainer:
 	for m in player.battle_groups.get_members(group):
 		if m.state == Unit.State.ON_MISSION and not m.is_garrisoned():
 			anyone_out = true
-	recall.disabled = not anyone_out
-	recall.tooltip_text = "Call the whole group home, wherever its units are." if anyone_out else "Nobody in %s is out." % group.display_name
+	var on_qrf := group.mission is QrfMission or player.battle_groups.get_members(group).any(
+		func(m: Unit) -> bool: return m.mission is QrfMission)
+	recall.disabled = not anyone_out and not on_qrf
+	if on_qrf:
+		recall.tooltip_text = "Take %s off QRF: units standing by stand down, and any out after enemies come home." % group.display_name
+	else:
+		recall.tooltip_text = "Call the whole group home, wherever its units are." if anyone_out else "Nobody in %s is out." % group.display_name
 	row.add_child(recall)
 	var rebase := UiStyle.make_button("Rebase", func() -> void:
 		hud.close_section()  # Out of the way, so the new base can be clicked on the map.

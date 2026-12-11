@@ -32,6 +32,15 @@ static func snapshot(map: HexMap, h: Vector2i) -> Dictionary:
 		"health": tile.structure_health, "max": FobBuildable.MAX_HEALTH}
 
 
+## A conveyor belt at `h` as a snapshot() - one hit flattens it - for a
+## besieger blowing up the belts round its target (SiegeMission), or {}.
+static func snapshot_belt(map: HexMap, h: Vector2i) -> Dictionary:
+	var tile := map.get_tile(h)
+	if tile == null or tile.structure != Structure.Type.CONVEYOR:
+		return {}
+	return {"hub": false, "structure": tile.structure, "owner": tile.structure_owner, "health": 1, "max": 1}
+
+
 ## `actor` just hit `h` (`kind`: "demolish" or "bomb"); `before` was
 ## snapshot() just before. Does nothing if it wasn't a hub, FOB or depot.
 static func record(map: HexMap, kind: String, h: Vector2i, actor: Unit, before: Dictionary) -> void:
@@ -90,8 +99,19 @@ static func _make_report(map: HexMap, first: Dictionary, actors: Array[Unit], he
 	var verb := "bombed" if first["kind"] == "bomb" else "demolished" if gone else "blasted"
 	var outcome := "destroyed" if gone else "%d/%d health left%s" % [health_after, before["max"],
 		" - they'll storm it" if health_after <= 0 else ""]
+	var units := Combat.describe_units(shown)
+	# An attacker further off (a besieger posted two tiles from the belt it
+	# blew up) is shown on the nearest tile of the replay's.
+	for u in actors:
+		if u.hex in hexes:
+			continue
+		var nearest: Vector2i = hexes[1] if hexes.size() > 1 else h
+		for n in hexes:
+			if n != h and Hex.distance(n, u.hex) < Hex.distance(nearest, u.hex):
+				nearest = n
+		units[u.id]["hex"] = nearest
 	return {
-		"kind": first["kind"], "core": core, "hexes": hexes, "units": Combat.describe_units(shown),
+		"kind": first["kind"], "core": core, "hexes": hexes, "units": units,
 		"events": [], "actors": actors.map(func(u: Unit) -> int: return u.id), "attacker": attacker,
 		"hub": before["hub"], "structure": before["structure"], "owner": before["owner"],
 		"health_before": before["health"], "health_after": health_after, "max": before["max"],

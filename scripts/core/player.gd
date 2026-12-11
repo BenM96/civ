@@ -208,6 +208,9 @@ var training: PlayerTraining
 var duties: UnitDuties
 ## Draws the hub (see HubView).
 var _hub_view: HubView
+## The hub health the map shows while a blast on it waits for its replay
+## (see hold_hub_health()), or -1 to show the real health. Looks only.
+var _shown_hub_health := -1
 ## The colony's battle groups (see BattleGroups). Their stars and units are
 ## in `units` like any other; this holds the rules.
 var battle_groups: BattleGroups
@@ -1114,6 +1117,25 @@ func get_initiative() -> int:
 	for tech in get_researched_techs():
 		initiative += tech.initiative_bonus
 	return initiative
+
+
+## Keeps the map showing the hub's health as it is now, whatever happens to
+## it, until show_hub_health() - so a blast shows once its replay has played.
+func hold_hub_health() -> void:
+	if _shown_hub_health < 0:
+		_shown_hub_health = hub_health
+
+
+## Shows the hub's real health again (see hold_hub_health()).
+func show_hub_health() -> void:
+	if _shown_hub_health >= 0:
+		_shown_hub_health = -1
+		redraw_hub()
+
+
+## The hub health the map shows (see hold_hub_health()).
+func get_shown_hub_health() -> int:
+	return _shown_hub_health if _shown_hub_health >= 0 else hub_health
 
 
 ## See SupplyNetwork.holds_winning_command_points().

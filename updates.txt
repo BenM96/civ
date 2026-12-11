@@ -5,3 +5,26 @@ on main menue an empty box appears when i hover over a button
 when auto opening huds with space have mission breifing be the laso one. In fact, move mission breifing tothe far left on the bottom buttons and have space/next open them right to left when needed
 
 electrum extractors to 0.1
+
+
+on build bridge preview show cost not build time
+
+when units return to base they can get stuck in airlock before player can move them. Can we have them skip that step and just return to base. So airlock is only units leaving the base
+
+on preview for patrole show the 3 hex ring it defends
+
+unit on patrol not returing to hub when I have put it into a  new battle group. I have no option to recall it either
+
+during a rebase the star doesn't need to move between bases, it can just teliport there
+
+allow recall to pull units off qrf. namely in the ballt group hud
+
+during a seige, units first destroy all belts connecting the structure, then move onto planting bombs.
+
+units in a battle group not surounding a seige, they are sticking together.
+
+Units keep moving in a seige, they should find their place and stay there rather than move every turn
+
+colerny destroyed showing before assualt animation.
+
+There are a number of issues revolving aound the fact comabat is resolved before the player sees it. Shall we update this so it is the otehr way round. The combat animations play and that hands the result over to the map, rahter than the other way round?

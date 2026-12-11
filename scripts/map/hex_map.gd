@@ -453,6 +453,11 @@ func show_now(h: Vector2i) -> void:
 	renderer.show_now(h)
 
 
+## Draws every tile as it really is again: this turn's replays are over.
+func show_all_now() -> void:
+	renderer.show_all_now()
+
+
 ## Draws one chunk's tiles onto it (HexMapChunk._draw() calls this).
 func draw_chunk(chunk: HexMapChunk) -> void:
 	renderer.draw_chunk(chunk)

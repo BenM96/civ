@@ -179,16 +179,14 @@ func get_join_refusal(unit: Unit, number: int) -> String:
 
 
 ## Puts `unit` in group `number` (out of any other), calling off whatever it
-## was about to do. Returns "" or why not.
+## was doing or about to do: out on the map, it drops its mission and heads
+## back to base, joining the group there. Returns "" or why not.
 func join(unit: Unit, number: int) -> String:
 	var refusal := get_join_refusal(unit, number)
 	if refusal != "":
 		return refusal
-	if unit.mission and unit.can_cancel_mission():
-		var called_off := unit.mission.get_description()
-		player.cancel_mission(unit)
-		player.unit_event.emit("%s's mission was called off (%s)" % [unit.display_name, called_off])
-	var out := unit.mission != null  # Out on a mission: finishes it first.
+	_call_off_mission(unit)
+	var out := unit.state == Unit.State.RETURNING  # Joins it once it's home.
 	unit.joining_group = out
 	var old := get_group_of(unit)
 	var group := get_group(number)
@@ -211,7 +209,7 @@ func join(unit: Unit, number: int) -> String:
 		elif unit.room_id != player.get_healing_room_for(unit).id:
 			unit.set_room(player.get_healing_room_for(unit).id)
 	player.unit_event.emit("%s joined %s%s" % [unit.display_name, group.display_name,
-		" - it joins it once its mission is over" if out else ""])
+		" - it's heading back to base to join it" if out else ""])
 	if old != null:
 		_after_leaving(old)
 	update_group(group)
@@ -226,24 +224,21 @@ func get_leave_refusal(unit: Unit) -> String:
 	return ""
 
 
-## Takes `unit` out of its group. At home it goes to Mission Briefing for
-## orders of its own (unless it's healing), off whatever group duty it was
-## waiting on (its regroup, or QRF standby). Out on the map, it drops the
-## group's mission and heads straight back to its base. Returns "" or why
+## Takes `unit` out of its group, calling off its mission: at home it goes to
+## Mission Briefing for orders of its own (unless it's healing), off whatever
+## group duty it was on (its regroup, or QRF standby). Out on the map, it
+## drops its mission and heads straight back to its base. Returns "" or why
 ## not.
 func leave(unit: Unit) -> String:
 	var refusal := get_leave_refusal(unit)
 	if refusal != "":
 		return refusal
 	var group := get_group_of(unit)
-	if unit.mission and unit.can_cancel_mission():
-		player.cancel_mission(unit)  # Off its group's regroup, or its QRF standby.
 	var quarters := player.get_quarters_for(unit)
 	unit.battle_group_id = 0
 	unit.joining_group = false
-	var out := unit.state == Unit.State.ON_MISSION and not unit.is_garrisoned()
-	if out:
-		unit.recall()  # Straight back to its base, off the group's mission.
+	_call_off_mission(unit)
+	var out := unit.state == Unit.State.RETURNING
 	if quarters and unit.room_id == quarters.id:
 		unit.set_room(MissionBriefingRoom.ID)
 	player.unit_event.emit("%s left %s%s" % [unit.display_name, group.display_name,
@@ -251,6 +246,23 @@ func leave(unit: Unit) -> String:
 	_after_leaving(group)
 	player.units_changed.emit()
 	return ""
+
+
+## `unit` is joining or leaving a group: whatever it's doing is called off,
+## repeats too. Not set out yet (or on standby at home): stood down there,
+## getting back what it was given. Out on the map: heads back to base.
+func _call_off_mission(unit: Unit) -> void:
+	unit.stop_repeats()
+	if unit.mission == null:
+		return
+	var called_off := unit.mission.get_description()
+	if unit.can_cancel_mission():
+		player.cancel_mission(unit)
+	elif unit.state == Unit.State.ON_MISSION:
+		unit.recall()
+	else:
+		return
+	player.unit_event.emit("%s's mission was called off (%s)" % [unit.display_name, called_off])
 
 
 ## A unit has just left `group`: the group goes if it's empty, has its orders
@@ -394,8 +406,13 @@ func give_mission(group: BattleGroupUnit, kind: String, target: Vector2i, repeat
 		if not player.assign_mission(u, m):
 			player.unit_event.emit("%s couldn't go with %s" % [u.display_name, group.display_name])
 	if kind == RebaseMission.kind_name():
-		group.base = target if target != player.hex else null  # The star comes home there.
-	player.assign_mission(group, own)
+		# The star needn't walk: it's at the new base at once, and the group
+		# regroups there as its units arrive.
+		group.base = target if target != player.hex else null
+		_move_star_home(group)
+		start_regroup(group)
+	else:
+		player.assign_mission(group, own)
 	for u in escorts:
 		if not player.assign_mission(u, EscortMission.new(group.id)):
 			player.unit_event.emit("%s couldn't go with %s" % [u.display_name, group.display_name])
@@ -452,14 +469,25 @@ func rebase_group(group: BattleGroupUnit, at: Vector2i) -> String:
 	for u in units:
 		u.base = new_base
 		u.then_duty = ""
+	# The star needn't walk: it's there at once (its units still walk).
+	if group.state == Unit.State.IN_HUB and group.mission == null and group.hex != at:
+		var room := group.room_id
+		_move_star_home(group)
+		group.set_room(room)
 	for u in units:
 		if u.state == Unit.State.IN_HUB and u.mission == null and u.hex != at and not u.is_injured() \
 				and u.refit_turns_left <= 0:
-			var m := RebaseMission.new(at)
-			if u.can_accept_mission(m):
-				player.assign_mission(u, m)
+			u.leave_for_home()  # Straight there, no Airlock.
 	player.unit_event.emit("%s is now based at %s" % [group.display_name, player.fobs.place_name(at)])
 	return ""
+
+
+## Puts `group`'s star at its base (Unit.base) straight away, without
+## walking - stars aren't units that fight, just the group's marker.
+func _move_star_home(group: BattleGroupUnit) -> void:
+	group.send_home()
+	group.global_position = player.map.hex_to_world(group.hex)
+	group.refresh_visibility()
 
 
 ## Calls off `group`'s orders and its units' (it hasn't left yet, or is at
@@ -471,18 +499,20 @@ func cancel(group: BattleGroupUnit) -> void:
 
 
 ## Recalls `group` and every one of its units out on the map (orders not
-## set out on yet are called off).
+## set out on yet are called off). A group on QRF comes off it: units on
+## standby are stood down where they are, ones out after enemies come home.
 func recall(group: BattleGroupUnit) -> void:
 	group.repeats_left = 0
 	if group.can_cancel_mission():
 		player.cancel_mission(group)  # Its units' orders too.
-		return
 	for u in get_members(group):
+		u.stop_repeats()
 		if u.mission and u.can_cancel_mission():
 			player.cancel_mission(u)
 		elif u.state == Unit.State.ON_MISSION:
 			u.recall()
-	group.recall()
+	if group.state == Unit.State.ON_MISSION:
+		group.recall()
 
 
 # --- Each turn ---------------------------------------------------------------
