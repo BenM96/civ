@@ -66,6 +66,10 @@ const SPECIALIST_COST := {ResourceDeposit.Type.ELECTRUM: 1}
 ## Shots fired one after another each time its turn comes round in a
 ## battle (armour fires twice - see Combat).
 @export var shots_per_turn := 1
+## What its shots look like in the battle replay (BattleView._draw_shot()):
+## "bullet" (one round), "spray" (a machine-gun burst), "shell" (one heavy
+## round) or "missile". Looks only. Flight times are BattleView's.
+@export var shot := "bullet"
 ## Flies instead of walking: goes out and comes home in a single jump each
 ## (see AirUnit), ignoring terrain.
 @export var flies := false

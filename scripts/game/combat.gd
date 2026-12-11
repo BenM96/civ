@@ -60,7 +60,7 @@ extends RefCounted
 ## there and every shot, in order - so the game can replay it (BattleView):
 ##   {"core": [Vector2i] (where enemies met), "hexes": [Vector2i] (the core
 ##    and every tile around it), "message": String,
-##    "units": {unit id: {"name", "type", "short", "silhouette", "unit_type", "faction",
+##    "units": {unit id: {"name", "type", "short", "silhouette", "shot", "unit_type", "faction",
 ##                        "color", "hex", "home",
 ##                        "hp", "max_hp"}},   # As they were before the battle.
 ##    "initiative": {faction: int} (each side's, before the battle),
@@ -252,6 +252,7 @@ static func describe_units(list: Array[Unit]) -> Dictionary:
 			"type": u.unit_name,
 			"short": u.get_short_label(),
 			"silhouette": u.silhouette,
+			"shot": u.shot,
 			"unit_type": u.unit_type,
 			"faction": u.player.id,
 			"color": u.body_color,

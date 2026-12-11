@@ -31,14 +31,7 @@ signal finished(skip_rest: bool)
 ## Seconds for each part of a shot at normal speed.
 const PULSE_TIME := 0.15
 const BULLET_TIME := 0.25
-## What each kind of unit (by name - the report's "type") fires in the
-## replay, if not a single "bullet" (see _draw_shot()). Looks only.
-const PROJECTILES := {
-	"Assault Infantry": "spray", "Anti-Aircraft Gun": "spray", "Fighter": "spray",
-	"Tank": "shell",
-	"Fighter Bomber": "missile", "Stinger Infantry": "missile",
-}
-## How long each kind of shot is in flight; others take BULLET_TIME.
+## How long each kind of shot (Unit.shot) is in flight; others take BULLET_TIME.
 const PROJECTILE_TIMES := {"spray": 0.4, "shell": 0.3, "missile": 0.5}
 const HIT_TIME := 0.3
 const FLEE_TIME := 0.7
@@ -60,7 +53,7 @@ const INITIATIVE_ICON_SIZE := 56.0
 const MARGIN_BOTTOM := 90.0
 const MARGIN_SIDE := 40.0
 ## What each kind of unit sounds like firing (see GameAudio).
-## The sound of each kind of shot (see PROJECTILES); a plain "bullet" sounds
+## The sound of each kind of shot (Unit.shot); a plain "bullet" sounds
 ## by the unit's class (SHOT_SOUNDS).
 const KIND_SOUNDS := {"spray": "shot_spray", "shell": "shot_cannon", "missile": "shot_missile"}
 const SHOT_SOUNDS := {
@@ -81,7 +74,7 @@ var _map: HexMap
 var _units := {}
 var _hex_size := 1.0
 var _origin := Vector2.ZERO
-## The shot in flight: {"from", "to", "t", "kind" (see PROJECTILES)}, or empty.
+## The shot in flight: {"from", "to", "t", "kind" (Unit.shot)}, or empty.
 var _bullet := {}
 ## Floating text: [{"text", "pos", "color", "t"}].
 var _popups: Array[Dictionary] = []
@@ -405,7 +398,7 @@ func _shoot(event: Dictionary) -> void:
 	if shooter["air"]:  # Turns to face its target.
 		shooter["heading"] = (_unit_pos(target) - _unit_pos(shooter)).angle() + PI / 2.0
 	# The shooter pulses (and fires)...
-	var kind: String = "bullet" if _assault else PROJECTILES.get(_report["units"][event["from"]]["type"], "bullet")  # Storming keeps plain bullets.
+	var kind: String = "bullet" if _assault else _report["units"][event["from"]].get("shot", "bullet")  # Storming keeps plain bullets.
 	_sound(KIND_SOUNDS[kind] if KIND_SOUNDS.has(kind) else SHOT_SOUNDS.get(int(_report["units"][event["from"]]["unit_type"]), "shot_rifle"))
 	await _animate(PULSE_TIME, func(t: float) -> void: shooter["scale"] = 1.0 + 0.3 * sin(t * PI))
 	# ...its shot flies (between them as they are now - they may be running)...
@@ -985,7 +978,7 @@ func _draw_unit(id: int, v: Dictionary) -> void:
 
 ## Flames licking up from a wreck at `pos` (about `r` across), with smoke
 ## rising off them. Flickers with the clock (see _process()).
-## A shot `t` (0..1) of the way from `from` to `to`, drawn by `kind` (see PROJECTILES):
+## A shot `t` (0..1) of the way from `from` to `to`, drawn by `kind` (Unit.shot):
 ##   "bullet"  - one round with a short tail.
 ##   "spray"   - a machine-gun burst: a string of small tracers, a little
 ##               scattered either side of the line.

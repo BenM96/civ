@@ -14,3 +14,4 @@ func _init() -> void:
 	#                    civilian, infantry, armour, air
 	damage = damage_vs(6, 6, 1, 10)
 	body_color = Color(0.7, 0.85, 1.0)
+	shot = "spray"
