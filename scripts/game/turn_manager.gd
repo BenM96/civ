@@ -60,8 +60,8 @@ signal battles_fought(reports: Array[Dictionary])
 ## Colonies with no units left and none in training. The game decides what
 ## happens (see remove_colony() and stop()).
 signal colonies_eliminated(eliminated: Array[Player])
-## The colony that has a linked command point on every control point (see
-## _winners()). Only ever happens once per game.
+## The team holding a majority of the control points with linked command
+## points (see _winners()). Only ever happens once per game.
 signal win_goal_reached(winners: Array[Player])
 
 ## Seconds to wait after units finish moving before the next skipped turn runs.
@@ -231,12 +231,13 @@ func resolve() -> void:
 	_skip_wait = 0.0
 
 
-## The team that wins this turn - the one whose colonies between them have a
-## command point on every control point, each linked to the hub of the
+## The team that wins this turn - the one whose colonies between them have
+## command points on a majority of the control points
+## (CommandPointBuildable.needed_to_win()), each linked to the hub of the
 ## colony that owns it (see Player.team) - as its colonies still in the
 ## game, or an empty array if no team has done it, or one already did
-## earlier in the game. (Only one team can own every control point, so
-## there are no ties.)
+## earlier in the game. (Only one team can hold a majority, so there are no
+## ties.)
 func _winners() -> Array[Player]:
 	var winners: Array[Player] = []
 	if win_goal_reached_already or map.control_points.is_empty():
@@ -244,8 +245,9 @@ func _winners() -> Array[Player]:
 	var teams := {}
 	for player in players:
 		teams[player.team] = true
+	var needed := CommandPointBuildable.needed_to_win(map.control_points.size())
 	for team: int in teams:
-		if _team_holds_every_control_point(team):
+		if _team_command_points(team) >= needed:
 			for player in players:
 				if player.team == team and not player.collapsed:
 					winners.append(player)
@@ -253,17 +255,18 @@ func _winners() -> Array[Player]:
 	return winners
 
 
-## Whether every control point has a command point owned by a colony on
+## How many control points have a command point owned by a colony on
 ## `team`, linked to that colony's hub.
-func _team_holds_every_control_point(team: int) -> bool:
+func _team_command_points(team: int) -> int:
+	var count := 0
 	for h in map.control_points:
 		var tile := map.get_tile(h)
 		if tile.structure != Structure.Type.COMMAND_POINT:
-			return false
+			continue
 		var owner: Player = map.players.get(tile.structure_owner)
-		if owner == null or owner.team != team or owner.collapsed or not owner.is_supply_connected(h):
-			return false
-	return true
+		if owner != null and owner.team == team and not owner.collapsed and owner.is_supply_connected(h):
+			count += 1
+	return count
 
 
 # --- Auto-skip -------------------------------------------------------------

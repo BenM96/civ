@@ -10,7 +10,7 @@ var hud: Hud
 var _turn_label: Label
 ## ResourceDeposit.Type -> Label
 var _inventory_labels: Dictionary = {}
-## "Command points: 1/5" - progress towards victory.
+## "1/3": command points held / needed to win - progress towards victory.
 var _command_points_label: Label
 var _initiative_label: Label
 var _hint_label: Label
@@ -45,7 +45,7 @@ func _init(p_hud: Hud) -> void:
 	_command_points_label.add_theme_color_override("font_color", Color(1.0, 0.82, 0.3))
 	_command_points_label.mouse_filter = Control.MOUSE_FILTER_PASS
 	_add_icon_item(top_row, TopBarIcon.new(TopBarIcon.Kind.COMMAND_POINT), _command_points_label,
-		"Command points you hold on the map's control points (gold-ringed tiles with a flag), linked to your hub by belts.\nHold every one at the end of a turn to win.")
+		"Command points you hold on the map's control points (gold-ringed tiles with a flag), linked to your hub by belts.\nHold a majority of them at the end of a turn to win.")
 	_initiative_label = Label.new()
 	_initiative_label.add_theme_font_size_override("font_size", 15)
 	_initiative_label.add_theme_color_override("font_color", Color(0.55, 0.85, 1.0))
@@ -138,7 +138,11 @@ func set_inventory(inventory: Dictionary, income: Dictionary = {}, gold_cap := -
 ## Progress towards victory: linked command points held of the map's
 ## control points - and our initiative (see Player.get_initiative()).
 func set_command_points(held: int, total: int, initiative: int) -> void:
-	_command_points_label.text = "%d/%d" % [held, total]
+	var needed := CommandPointBuildable.needed_to_win(total)
+	_command_points_label.text = "%d/%d" % [held, needed]
+	_command_points_label.tooltip_text = ("Command points you hold on the map's control points (gold-ringed tiles with a flag), linked to your hub by belts.\n" +
+		"Hold %d of the %d (a majority) at the end of a turn to win.") % [needed, total]
+	_set_icon_tooltip(_command_points_label)
 	_initiative_label.text = str(initiative)
 
 

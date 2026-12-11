@@ -3,7 +3,7 @@
 A turn-based colony strategy game on Mars, played on a hex map. You run one
 colony against computer-controlled rivals: gather resources, build a
 supply network, grow your workforce and race to be the first to hold a
-**command point on every control point** on the map.
+**command points on a majority of the control points** on the map.
 
 Made with [Godot 4.7](https://godotengine.org/).
 
@@ -48,7 +48,7 @@ icon then "5 (+1)" (hover over one for its name), then your command points
 
 ### Winning and losing
 
-- **Win:** be the first colony with a command point on every control point
+- **Win:** be the first colony with command points on a majority (more than half) of the control points
   at the end of a turn, each one linked to your hub by conveyor belts (see
   Control points). You can keep playing afterwards.
 - **Lose:** your colony has no units left and none in training, or your
@@ -118,7 +118,8 @@ The computer colonies go for control points once they reach their last phase
 Once you've researched **Forward Bases** (tier 2), a Builder can build an
 **FOB** - a small fort - on any open land tile it can walk to (not on a
 deposit, control point or hub, nor in another colony's territory - on one
-of its structures, or on or next to its hub). It needs **no belts or foundations**: the
+of its structures, or on or next to its hub), and not within 3 tiles of any
+FOB or hub (anyone's). It needs **no belts or foundations**: the
 Builder just walks there and builds it (built on one of your belts, it
 replaces the belt and still carries resources). The first costs 5
 Titanium + 5 Sediment, and every FOB you build adds 5 of each (losing one
@@ -772,7 +773,8 @@ fought:
    A side with 2 or more initiative above its opponent takes that many
    turns in a row at the start (2 above: 2 turns, 3 above: 3, and so on)
    before the sides alternate.
-2. Every unit fires once (armour twice in a row), at an enemy still in the
+2. Every unit fires once (armour twice in a row - the second shot at the
+   same enemy if the first didn't kill or break it), at an enemy still in the
    fight, picked at random from its preferred targets (see above). A unit hit to 0 HP dies at once; one hit leaving it at or below
    half its HP (5 or less) breaks and flees at once - even one that was
    already there, so a hurt unit fights on until it's hit again. Either way it's out of
@@ -908,11 +910,11 @@ extractors get that). For a steady income:
 
 1. Lay **foundations** from your hub out to a deposit, and on the deposit.
    Each costs Sediment by its distance from your hub - or from your nearest
-   **Supply Depot** linked to it (see below): 1 within 5 tiles, 5 within 10,
+   **Supply Depot** linked to it (see below): 1 within 5 tiles, 3 within 10,
    10 within 20 and 20 beyond - so far-off lines (like the ones to Electrum)
    are a big investment unless a depot is near.
 2. Build **conveyor belts** on the foundations, including on the deposit.
-   Each costs Titanium in the same distance bands (1, 5, 10 or 20).
+   Each costs Titanium in the same distance bands (1, 3, 10 or 20).
 3. Build an **extractor** on top of the belt on the deposit. It costs
    Titanium and Sediment, as much of each as a foundation or belt on its
    tile (1 + 1 near your hub, up to 20 + 20 far out). A Biomass
@@ -934,7 +936,7 @@ Once you've researched **Supply Depots** (tier 2), a Builder can build a
 point or hub, nor in another colony's territory; ordering one lays the belt line out to it, like an FOB). While
 it's linked to your hub by belts it's a **new start point for prices**: each
 foundation and belt costs by its distance to the nearest of your hub and your
-linked depots, in the same bands (1 within 5 tiles, 5 within 10, ...). So a
+linked depots, in the same bands (1 within 5 tiles, 3 within 10, ...). So a
 depot 10 tiles out makes the next 5 tiles cost 1 each instead of 10. Belts
 already built keep their price. When a depot is nearer a job than your hub,
 the line runs from the hub to the depot and on from there, and Builders
@@ -946,7 +948,7 @@ the hub every time.
 While you pick where to build anything priced by distance (a foundation,
 belt, extractor, bridge or command point) the price bands show on the map:
 one outline per band round your hub and linked depots together (merged,
-not a ring each), green within 5 tiles (1 each), yellow within 10 (5 each)
+not a ring each), green within 5 tiles (1 each), yellow within 10 (3 each)
 and orange within 20 (10 each; 20 beyond), with each tile's own price in
 small numbers at its bottom. Placing a depot shows them with the depot
 under the mouse counted in.
@@ -972,7 +974,7 @@ chasms: narrow, one-tile cracks in short broken stretches (there are no other
 impassable tiles). Every bit of open ground can be walked to without a bridge,
 so belt lines can always get round them; a bridge is a shortcut. A bridge
 costs Titanium and Sediment, as much of each as a foundation on its tile
-(1, 5, 10 or 20 of each by distance - see Building an economy).
+(1, 3, 10 or 20 of each by distance - see Building an economy).
 
 ### Fog of war
 

@@ -26,6 +26,8 @@ const COST_STEP := 5
 const MAX_HEALTH := 5
 ## Guards that come with every FOB built (not one captured).
 const FREE_GUARDS := 3
+## An FOB can't be built this close (in tiles) to another FOB or a hub.
+const MIN_SPACING := 3
 
 
 func _init() -> void:
@@ -79,7 +81,21 @@ func get_site_reason(map: HexMap, h: Vector2i) -> String:
 		return "can't build on a hub"
 	if tile.structure != Structure.Type.NONE and tile.structure != Structure.Type.CONVEYOR:
 		return "already has a %s" % Structure.get_display_name(tile.structure)
+	if is_too_close(map, h):
+		return "must be more than %d tiles from any FOB or hub" % MIN_SPACING
 	return ""
+
+
+## Whether `h` is within MIN_SPACING tiles of an FOB or hub (anyone's).
+static func is_too_close(map: HexMap, h: Vector2i) -> bool:
+	for faction in map.players:
+		if Hex.distance(map.players[faction].hex, h) <= MIN_SPACING:
+			return true
+	for n in Hex.within(h, MIN_SPACING):
+		var tile := map.get_tile(n)
+		if tile != null and tile.structure == Structure.Type.FOB:
+			return true
+	return false
 
 
 ## Not in another colony's territory (see HexMap.is_enemy_territory()).

@@ -10,7 +10,7 @@ func _init() -> void:
 		"Give a Builder Build Command Point in Mission Briefing and pick a control point: it lays " +
 		"the belts out and builds the command point on the end (10 Titanium and 10 Sediment). " +
 		"It only counts while it is linked to your hub by belts - its light shows green.\n\n" +
-		"Hold a linked command point on every control point, yours and every rival's, at the end " +
+		"Hold linked command points on a majority of the control points (more than half) at the end " +
 		"of a turn to win. Each one also gives +1 initiative, so your units fire first in battle. " +
 		"Enemy Infantry can capture or demolish them, so guard them well.")
 	unlocks = CommandPointBuildable.ID

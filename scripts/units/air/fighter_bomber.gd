@@ -12,5 +12,5 @@ func _init() -> void:
 	add_specialist_cost()
 	train_turns = 1
 	#                    civilian, infantry, armour, air
-	damage = damage_vs(6, 6, 10, 6)
+	damage = damage_vs(10, 10, 10, 6)
 	body_color = Color(0.6, 0.75, 0.8)

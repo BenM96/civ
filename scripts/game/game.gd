@@ -492,13 +492,15 @@ func _involves_us(report: Dictionary) -> bool:
 	return not map.is_fogged(core)
 
 
-## Someone holds every control point (see TurnManager._winners()): say who
-## won. Play can carry on.
+## Someone holds a majority of the control points (see
+## TurnManager._winners()): say who won. Play can carry on.
 func _on_win_goal_reached(winners: Array[Player]) -> void:
 	targeting.cancel()
 	turns.paused = true  # Until the popup is closed.
 	var winner := winners[0]
-	var goal := "a command point on all %d control points, every one linked to its hub" % map.control_points.size()
+	var total := map.control_points.size()
+	var goal := "command points on %d of the %d control points, every one linked to its hub" \
+		% [CommandPointBuildable.needed_to_win(total), total]
 	var title: String
 	var message: String
 	if local_player in winners:

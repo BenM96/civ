@@ -1,8 +1,9 @@
 class_name CommandPointBuildable
 extends Buildable
 ## A command post built on a control point (see HexMap.control_points). A
-## colony with a command point on every control point on the map, each one
-## linked to its hub by conveyor belts, wins (see TurnManager).
+## colony (or team) with command points on a majority of the map's control
+## points (needed_to_win()), each one linked to its hub by conveyor belts,
+## wins (see TurnManager).
 ##
 ## Built like an extractor: on top of one of our conveyor belts, which it
 ## replaces (and still carries resources like one). Ordering one also lays
@@ -12,6 +13,12 @@ extends Buildable
 const ID := "command_point"
 ## What it costs of each of Titanium and Sediment (Gold is only for units).
 const COST_EACH := 10
+
+
+## How many of the map's `control_points` a colony (or team) must hold to
+## win: a majority - more than half (2 of 2, 2 of 3, 3 of 4...).
+static func needed_to_win(control_points: int) -> int:
+	return int(control_points / 2.0) + 1
 
 
 func _init() -> void:

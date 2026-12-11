@@ -7,8 +7,8 @@ extends Button
 ##   NEXT     - a bouncing arch-shaped arrow: something wants your attention
 ##              (see Attention) - opens it;
 ##   SKIPPING - a pause sign: idle turns are being skipped - stop on this one;
-##   WAITING  - three dots: a network game is waiting for the others - take
-##              the turn back.
+##   WAITING  - a ticking clock: a network game is waiting for the other
+##              human players to end their turn - take the turn back.
 ## A short caption beside the circle names it too.
 
 enum Mode { END, NEXT, SKIPPING, WAITING }
@@ -45,9 +45,9 @@ func set_mode(new_mode: Mode, count := 0) -> void:
 
 
 func _process(delta: float) -> void:
-	if mode == Mode.NEXT and not disabled:
+	if (mode == Mode.NEXT or mode == Mode.WAITING) and not disabled:
 		_time += delta
-		queue_redraw()  # The arrow bounces.
+		queue_redraw()  # The arrow bounces; the clock's hand turns.
 
 
 ## Round: only clicks inside the circle (or on the caption) count.
@@ -83,8 +83,7 @@ func _draw() -> void:
 		Mode.SKIPPING:
 			_draw_pause(centre, r * 0.4, icon)
 		Mode.WAITING:
-			for i in 3:
-				draw_circle(centre + Vector2((i - 1) * r * 0.32, 0), r * 0.1, icon)
+			_draw_clock(centre, r * 0.48, icon)
 	var caption := _caption()
 	var font := get_theme_default_font()
 	var font_size := 16
@@ -108,6 +107,19 @@ func _caption() -> String:
 func _draw_play(c: Vector2, s: float, color: Color) -> void:
 	var pts := PackedVector2Array([c + Vector2(-s * 0.7, -s), c + Vector2(s * 1.05, 0), c + Vector2(-s * 0.7, s)])
 	draw_colored_polygon(pts, color)
+
+
+## A clock face whose minute hand goes round (once every 4 seconds): we're
+## waiting on other players.
+func _draw_clock(c: Vector2, s: float, color: Color) -> void:
+	var width := s * 0.14
+	draw_arc(c, s, 0, TAU, 48, color, width, true)
+	for i in 4:  # Ticks at 12, 3, 6 and 9.
+		var d := Vector2.UP.rotated(TAU * i / 4.0)
+		draw_line(c + d * s * 0.72, c + d * s * 0.88, color, width * 0.8, true)
+	draw_line(c, c + Vector2.UP.rotated(TAU / 3.0) * s * 0.42, color, width, true)  # Hour hand, at 4.
+	draw_line(c, c + Vector2.UP.rotated(_time * TAU / 4.0) * s * 0.7, color, width * 0.75, true)
+	draw_circle(c, width * 0.7, color)
 
 
 func _draw_pause(c: Vector2, s: float, color: Color) -> void:

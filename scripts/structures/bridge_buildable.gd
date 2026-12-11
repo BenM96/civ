@@ -15,7 +15,7 @@ func _init() -> void:
 	build_from_adjacent = true
 
 
-## x Titanium + x Sediment, x being what a foundation would cost here (1, 5,
+## x Titanium + x Sediment, x being what a foundation would cost here (1, 3,
 ## 10 or 20 by distance from the hub or a linked Supply Depot).
 func get_cost_at(player: Player, h: Vector2i) -> Dictionary:
 	if player == null:

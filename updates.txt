@@ -1,13 +1,13 @@
 Below are things I want to change. Read all of the items and lets make a plan to implement. When you are done and happy commit, merge and push.
 
-bug where is a player clicks a build target and then changes the mission it still does the old mission. if they change the mission change what the target is doing to it
+armour to target the same target twice if possible. give target the chance to break between shots.
 
-during  the combat animation have units break towards the tile they actually move to. When breaking don't let units break into tiles where the enermy is
+I have updated dmage values for units
 
-whe building a structure dependant on distance froma  hub or depot show those outlines on the map, be sure to merge structures together rathe than overlap.
+Fobs can't be built with 3 hexs of each other or a hub
 
-a demolish on a deposit didn't create rubble
+A player only needs the majority of command points to win a game
 
-increase electrum extractor speed to 0.2
+change the distance cost from 1,5,10,20 to 1,3,10,20. Where is this calulated/saved? Is it in a single location? It should be
 
-Make it so units can not 'rebase' to depots. They can only do the garison mission there but their home doesn't change. Set the garision mission duration to 40 turns.
+For multiplayer, if the players has ended turn and waiting on other human players then have the end turn button show a clock to show we are waiting on a human.

@@ -107,9 +107,11 @@ func count_linked_command_points() -> int:
 	return count
 
 
-## The win condition: a linked command point on every control point.
-func holds_every_control_point() -> bool:
-	return not player.map.control_points.is_empty() and count_linked_command_points() == player.map.control_points.size()
+## The win condition: linked command points on a majority of the control
+## points (CommandPointBuildable.needed_to_win()).
+func holds_winning_command_points() -> bool:
+	var total := player.map.control_points.size()
+	return total > 0 and count_linked_command_points() >= CommandPointBuildable.needed_to_win(total)
 
 
 ## Extractors linked to the hub that still have something to mine.

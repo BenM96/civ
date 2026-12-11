@@ -1116,9 +1116,9 @@ func get_initiative() -> int:
 	return initiative
 
 
-## See SupplyNetwork.holds_every_control_point().
-func holds_every_control_point() -> bool:
-	return network.holds_every_control_point()
+## See SupplyNetwork.holds_winning_command_points().
+func holds_winning_command_points() -> bool:
+	return network.holds_winning_command_points()
 
 
 ## Whether `other` is on our team (we count as our own ally).

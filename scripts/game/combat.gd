@@ -31,8 +31,9 @@ extends RefCounted
 ##      unit still in the fight, taking that much HP off it: the attacker's damage against
 ##      the target's unit type (Unit.damage, Unit.unit_type) - never at an
 ##      ally (a colony on the same team, Player.team). Armour takes
-##      two shots one after the other when its turn comes (each picking a
-##      target afresh - Unit.shots_per_turn).
+##      two shots one after the other when its turn comes (Unit.shots_per_turn):
+##      the second at the same target if it's still in the fight (each hit
+##      can break it - step 3), otherwise at a target picked afresh.
 ##      Targets: each unit prefers the type it does most damage to, and
 ##      shoots a random enemy of that type if there is one; otherwise the
 ##      next most damaged type, and so on. Civilians always come last, so
@@ -436,9 +437,12 @@ static func _take_turn(side: Variant, sides: Dictionary, order: Array, next: Dic
 	if i >= list.size():
 		return false
 	var attacker: Unit = list[i]
-	# Armour fires twice in a row (Unit.shots_per_turn).
+	# Armour fires twice in a row (Unit.shots_per_turn), at the same target
+	# again if it's still in the fight (each hit gives it its chance to break).
+	var last: Unit = null
 	for shot in attacker.shots_per_turn:
-		if not _fire(attacker, sides, order, side, rng, fled, events, unbreakable):
+		last = _fire(attacker, sides, order, side, rng, fled, events, unbreakable, last)
+		if last == null:
 			break
 	return true
 
@@ -456,10 +460,12 @@ static func opening_turns(initiative: Dictionary) -> int:
 
 
 ## `attacker` fires one shot at a random enemy still in the fight, of the
-## type it most prefers to shoot (see Unit.pick_preferred_targets()).
-## Returns false if there was nobody left to shoot.
+## type it most prefers to shoot (see Unit.pick_preferred_targets()) - or at
+## `again` (the unit its last shot hit) if that's still in the fight and it
+## can hurt it. Returns the unit shot, or null if there was nobody to shoot.
 static func _fire(attacker: Unit, sides: Dictionary, order: Array, side: Variant,
-		rng: RandomNumberGenerator, fled: Array[Unit], events: Array, unbreakable: Array[Unit] = []) -> bool:
+		rng: RandomNumberGenerator, fled: Array[Unit], events: Array, unbreakable: Array[Unit] = [],
+		again: Unit = null) -> Unit:
 	var targets: Array[Unit] = []
 	for other in order:
 		if attacker.player.is_ally(sides[other][0].player):  # Ourselves, or an ally.
@@ -474,9 +480,13 @@ static func _fire(attacker: Unit, sides: Dictionary, order: Array, side: Variant
 			hurtable.append(u)
 	targets = hurtable
 	if targets.is_empty():
-		return false
-	targets = attacker.pick_preferred_targets(targets)
-	var target := targets[rng.randi_range(0, targets.size() - 1)]
+		return null
+	var target: Unit
+	if again != null and again in targets:
+		target = again
+	else:
+		targets = attacker.pick_preferred_targets(targets)
+		target = targets[rng.randi_range(0, targets.size() - 1)]
 	var amount := attacker.get_damage_against(target)
 	if target.player != attacker.player:
 		attacker.player.damage_dealt += mini(amount, target.health)
@@ -489,7 +499,7 @@ static func _fire(attacker: Unit, sides: Dictionary, order: Array, side: Variant
 		fled.append(target)
 	events.append({"type": "shot", "from": attacker.id, "to": target.id,
 		"damage": amount, "hp": target.health, "result": result})
-	return true
+	return target
 
 
 ## Each side's initiative (faction -> int), for the replay.
