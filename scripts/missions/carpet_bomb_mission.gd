@@ -12,11 +12,11 @@ extends Mission
 ## (air_return()) and flies home to refit. So anyone on the tile, and anyone
 ## who walks onto it that turn, fights it before a bomb falls.
 ##
-## The bombs also do BOMB_DAMAGE to every enemy ground unit on the tile
+## The bombs also do BOMB_DAMAGE to every ground unit on the tile, ours and allies' too
 ## (not aircraft, nor anyone sheltering inside an FOB there), which can kill
 ## them; they don't break anyone.
 
-## Damage the bombs do to each enemy ground unit on the tile.
+## Damage the bombs do to each ground unit on the tile.
 const BOMB_DAMAGE := 4
 
 var target: Vector2i
@@ -38,7 +38,7 @@ static func create(_player: Player, _kind: String, p_target: Vector2i) -> Missio
 
 static func menu_choices(player: Player, unit: Unit) -> Array:
 	return [["carpet_bomb", "Carpet Bomb",
-		"Pick a tile with something man-made on it, or an enemy hub. Before anyone on the ground moves, flies straight there; if it comes through the battle, it flattens everything man-made on the tile (leaving rubble) or knocks 1 off the health of a hub, FOB or Supply Depot, then flies home that turn and refits for %d turns." % player.get_refit_turns(unit), true]]
+		"Pick a tile with something man-made on it, or an enemy hub. Before anyone on the ground moves, flies straight there; if it comes through the battle, it flattens everything man-made on the tile (leaving rubble) or knocks 1 off the health of a hub, FOB or Supply Depot, and does %d damage to every ground unit there (yours too), then flies home that turn and refits for %d turns." % [BOMB_DAMAGE, player.get_refit_turns(unit)], true]]
 
 
 static func needs_target(_player: Player, _kind: String) -> bool:
@@ -146,17 +146,18 @@ func air_return() -> void:
 	complete()
 
 
-## BOMB_DAMAGE to every enemy ground unit on the tile (lowest id first);
+## BOMB_DAMAGE to every ground unit on the tile (lowest id first);
 ## the dead are taken out. Returns the hits for the replay: [{"unit",
 ## "damage", "hp_before", "died"}].
 func _bomb_units() -> Array[Dictionary]:
 	var hits: Array[Dictionary] = []
 	var victims := unit.map.get_units_at(target).filter(func(u: Unit) -> bool:
-		return not u.flies and u.health > 0 and u.player != null and unit.player.is_enemy(u.player))
+		return not u.flies and u.health > 0)
 	victims.sort_custom(func(a: Unit, b: Unit) -> bool: return a.id < b.id)
 	for u: Unit in victims:
 		var hp_before := u.health
-		unit.player.damage_dealt += mini(BOMB_DAMAGE, u.health)
+		if u.player != null and unit.player.is_enemy(u.player):
+			unit.player.damage_dealt += mini(BOMB_DAMAGE, u.health)
 		u.take_damage(BOMB_DAMAGE)
 		hits.append({"unit": u, "damage": BOMB_DAMAGE, "hp_before": hp_before, "died": u.health <= 0})
 	for hit in hits:

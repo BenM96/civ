@@ -840,7 +840,7 @@ battles (when it's your structure or your units, or you can see it):
 - **Bombing**: the Bombers fly slowly over, each dropping a stick of bombs.
   A hub, FOB or depot loses health; anything else they hit (a belt, an
   extractor, a foundation) goes up in one big blast and is left as rubble
-  (a bridge falls into the chasm), drawn as the map draws it. Enemy units
+  (a bridge falls into the chasm), drawn as the map draws it. Units
   on the tile watch from its edge; their health bars drop as the bombs
   land, and any killed fade away.
 - **Storming** a hub, FOB or depot: the attackers stack up outside the door,
@@ -898,7 +898,7 @@ them. A bridge order goes to just the Builder you picked.
 | Rebase | Infantry, armour | Move the unit's base to one of your FOBs linked to the hub, or back to the hub (see FOBs) |
 | Sortie | Chopper, Fighter, Fighter Bomber | Fly straight to any tile but a hub and fight there (see below) |
 | Intercept | Chopper, Fighter, Fighter Bomber | Stand by in the Hangar and fly at enemy aircraft that come into your territory (see below) |
-| Carpet Bomb | Bomber | Fly to a tile and flatten everything man-made on it, or knock 1 health off an enemy hub, FOB or Supply Depot, in one turn; 4 damage to every enemy ground unit there (see below) |
+| Carpet Bomb | Bomber | Fly to a tile and flatten everything man-made on it, or knock 1 health off an enemy hub, FOB or Supply Depot, in one turn; 4 damage to every ground unit there (yours too) (see below) |
 
 **Aircraft.** Aircraft don't walk, and every flight takes one turn. Before
 anyone on the ground moves, each aircraft on a sortie or carpet bombing
@@ -932,8 +932,8 @@ on standby, in reserve for the next turn.
 enemy hub; if the Bomber comes through the battle there, it flattens
 everything man-made on the tile (leaving Rubble, or the Chasm for a bridge)
 or knocks 1 health off the hub, in the same turn. The bombs also do **4
-damage to every enemy ground unit on the tile** (not aircraft, nor units
-sheltering inside an FOB there), which can kill them. Anyone on the tile, or
+damage to every ground unit on the tile**, yours and allies' too (not aircraft, nor units
+sheltering inside an FOB there), which can kill them. Enemies on the tile, or
 who walks onto it that turn, fights the Bomber first: the bombs only fall if
 it comes through. A foundation can't go on
 Rubble: a Builder laying foundations (or belts over them) clears it first,
