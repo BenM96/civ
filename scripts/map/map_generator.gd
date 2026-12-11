@@ -21,8 +21,8 @@ const WORLD_TRIES := 20
 const START_DEPOSITS := [ResourceDeposit.Type.TITANIUM, ResourceDeposit.Type.TITANIUM,
 	ResourceDeposit.Type.SEDIMENT, ResourceDeposit.Type.SEDIMENT,
 	ResourceDeposit.Type.BIOMASS, ResourceDeposit.Type.GOLD]
-const START_RINGS := [2, 3, 3, 4, 4, 4]
-const START_RADIUS := 4
+const START_RINGS := [2, 3, 4, 4, 5, 5]
+const START_RADIUS := 5
 
 var map: HexMap
 ## How many colonies (hubs) the world is for, the player's included.
@@ -503,8 +503,8 @@ func _farther_than(h: Vector2i, spots: Array[Vector2i], distance: int) -> bool:
 
 ## Gives every colony exactly its START_DEPOSITS within START_RADIUS tiles
 ## of its hub - 2 Titanium, 2 Sediment, 1 Biomass and 1 Gold - and nothing
-## else there: one START_RINGS distance each (one 2 tiles away, two 3 away,
-## three 4 away; none right next to the hub, nor next to each other), which
+## else there: one START_RINGS distance each (one 2 tiles away, one 3 away,
+## two 4 away and two 5 away; none right next to the hub, nor next to each other), which
 ## resource goes where picked at random. Distances are walking distances (round
 ## chasms, no bridges), so none ends up just across a chasm from the hub.
 ## Each goes on a free open tile that far a walk away, on the resource's usual
@@ -538,6 +538,9 @@ func _add_deposit_at(spot: Vector2i, type: ResourceDeposit.Type, distance: int,
 		var tile := map.get_tile(h)
 		if tile == null or steps.get(h, -1) != distance or tile.deposit != null \
 				or not tile.is_passable() or h in hub_spots:
+			continue
+		# Not within another hub's START_RADIUS: that one gets just its own six.
+		if hub_spots.any(func(o: Vector2i) -> bool: return o != spot and Hex.distance(o, h) <= START_RADIUS):
 			continue
 		var crowded := Hex.neighbors(h).any(func(n: Vector2i) -> bool:
 			return map.get_tile(n) != null and map.get_tile(n).deposit != null)
