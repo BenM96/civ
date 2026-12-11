@@ -73,7 +73,7 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP  # Nothing reaches the map.
 	var title := Label.new()
 	var h: Vector2i = _report["core"][0]
-	var what := "%s's %s" % [Faction.get_display_name(_report["owner"]), StructureStrikes.name_of(_report)]
+	var what := StructureStrikes.owned_name(_report)
 	title.text = "%s %s at (%d, %d)" % ["Bombing run on" if _is_bombing() else "Demolition of", what, h.x, h.y]
 	var siege := _siege()
 	if not siege.is_empty():

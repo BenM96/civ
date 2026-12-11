@@ -3,7 +3,8 @@ extends RefCounted
 ## Hits on hubs, FOBs and Supply Depots this turn - besiegers blasting
 ## (SiegeMission) and Bombers bombing (CarpetBombMission) - and on other
 ## colonies' belts and extractors (blown up by besiegers, or demolished -
-## see snapshot_line()), kept on the
+## see snapshot_line()) and anything else a Bomber flattens
+## (snapshot_flattened()), kept on the
 ## map (HexMap.strikes) as they happen, then turned into a report each for
 ## the replay (StrikeView): every unit that hit the same structure the same
 ## way this turn shares one.
@@ -72,6 +73,23 @@ static func snapshot_line(map: HexMap, h: Vector2i, siege_target: Variant = null
 		"hexes": hexes, "area": snapshot_area(map, hexes), "siege": siege}
 
 
+## Anything else man-made on `h` a Bomber flattens (a belt, an extractor, a
+## foundation, a bridge...) as a snapshot() that one hit destroys, with the
+## tile and every tile round it as they look now ("hexes", "area" - as
+## snapshot_line()) and "name" (what's there, e.g. "Extractor and
+## Foundation"), or {} if there's nothing.
+static func snapshot_flattened(map: HexMap, h: Vector2i) -> Dictionary:
+	var tile := map.get_tile(h)
+	if tile == null or not DemolitionBuildable.is_man_made(tile):
+		return {}
+	var hexes: Array[Vector2i] = [h]
+	for n in Hex.neighbors(h):
+		if map.has_tile(n):
+			hexes.append(n)
+	return {"hub": false, "structure": tile.structure, "owner": tile.structure_owner, "health": 1, "max": 1,
+		"hexes": hexes, "area": snapshot_area(map, hexes), "siege": {}, "name": DemolitionBuildable.describe(tile)}
+
+
 ## `hexes` as the map draws them now, for a replay to draw later as they
 ## were: hex -> {"tile": a copy of the HexTile, "hub": the faction whose hub
 ## is there or Faction.NONE, "belt": ConveyorBuildable.belt_picture() if the
@@ -107,6 +125,13 @@ static func record(map: HexMap, kind: String, h: Vector2i, actor: Unit, before: 
 		health = after["health"]
 		gone = false
 	map.strikes.append({"kind": kind, "hex": h, "actor": actor, "before": before, "after": health, "gone": gone})
+
+
+## "Cyan colony's FOB", or just "Foundation" for something nobody owns.
+static func owned_name(info: Dictionary) -> String:
+	if int(info["owner"]) == Faction.NONE:
+		return name_of(info)
+	return "%s's %s" % [Faction.get_display_name(info["owner"]), name_of(info)]
 
 
 ## This turn's strikes (see the top of this file) as reports, in the order
@@ -152,8 +177,6 @@ static func _make_report(map: HexMap, first: Dictionary, actors: Array[Unit], he
 		shown.append(u)
 	var core: Array[Vector2i] = [h]
 	var attacker: int = actors[0].player.id
-	var what := name_of(before)
-	var owner_name := Faction.get_display_name(before["owner"])
 	var verb := "bombed" if first["kind"] == "bomb" else ("blown up" if not siege.is_empty() else "demolished") if gone else "blasted"
 	var outcome := "destroyed" if gone else "%d/%d health left%s" % [health_after, before["max"],
 		" - they'll storm it" if health_after <= 0 else ""]
@@ -174,14 +197,18 @@ static func _make_report(map: HexMap, first: Dictionary, actors: Array[Unit], he
 		"hub": before["hub"], "structure": before["structure"], "owner": before["owner"],
 		"health_before": before["health"], "health_after": health_after, "max": before["max"],
 		"destroyed": gone, "area": before.get("area", {}), "siege": siege,
-		"message": "%s's %s at (%d, %d)%s %s by %s: %s" % [owner_name, what, h.x, h.y,
+		"name": before.get("name", ""),
+		"message": "%s at (%d, %d)%s %s by %s: %s" % [owned_name(before), h.x, h.y,
 			"" if siege.is_empty() else " outside their besieged %s" % name_of(siege), verb,
 			Faction.get_display_name(attacker).to_lower(), outcome],
 	}
 
 
-## "Central Hub", "FOB" or "Supply Depot", for a snapshot() or report.
+## "Central Hub", "FOB" or "Supply Depot" (or what was bombed - see
+## snapshot_flattened()), for a snapshot() or report.
 static func name_of(info: Dictionary) -> String:
+	if info.get("name", "") != "":
+		return info["name"]
 	if info["hub"]:
 		return Player.HUB_NAME
 	return Structure.get_display_name(info["structure"])

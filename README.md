@@ -836,6 +836,9 @@ battles (when it's your structure or your units, or you can see it):
   siege it's shown as part of it: the besieged base with its health bar and
   every besieger at its post.
 - **Bombing**: the Bombers fly slowly over, each dropping a stick of bombs.
+  A hub, FOB or depot loses health; anything else they hit (a belt, an
+  extractor, a foundation, a bridge) goes up in one big blast and is left
+  as rubble, drawn as the map draws it.
 - **Storming** a hub, FOB or depot: the attackers stack up outside the door,
   blow it in and fight inside - the Unbreakable defenders marked with a
   shield - ending **Captured!** (a flag goes up in their colour) or

@@ -130,6 +130,8 @@ func air_return() -> void:
 	unit.map.show_as_before(target)
 	unit.reveal_when_leaving(target)
 	var before := StructureStrikes.snapshot(unit.map, target)
+	if before.is_empty():
+		before = StructureStrikes.snapshot_flattened(unit.map, target)  # Belts, extractors...
 	DemolitionBuildable.new().apply(unit.map, target, unit.player.id)
 	StructureStrikes.record(unit.map, "bomb", target, unit, before)  # For the replay.
 	complete()
