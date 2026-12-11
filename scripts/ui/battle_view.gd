@@ -72,6 +72,12 @@ const AIR_SPEED := 0.8
 const AIR_WRAP := 2.6
 const AIR_FADE := 0.7
 const AIR_IN_VIEW := 1.5
+## A broken aircraft in an air fight speeds up to this many times AIR_SPEED
+## (over BREAK_SPEED_UP seconds) and veers up to BREAK_VEER radians upwards,
+## away from the fight, until it's out of sight.
+const BREAK_SPEED := 1.7
+const BREAK_SPEED_UP := 1.2
+const BREAK_VEER := 0.3
 ## Where a Bomber lets each bomb go, in hexes along its line from the
 ## middle of the target (see _bomb_run()), and each bomb's fall in seconds.
 const BOMB_RELEASES := [-0.35, 0.0, 0.35]
@@ -644,6 +650,9 @@ func _process(delta: float) -> void:
 			var v: Dictionary = _units[id]
 			if not v.get("moving", false):
 				continue
+			if v.has("breaking"):
+				_break_away(id, v, delta)
+				continue
 			v["along"] += AIR_SPEED * delta
 			if v["along"] > AIR_WRAP:
 				if _leaving:
@@ -656,6 +665,22 @@ func _process(delta: float) -> void:
 			if v["flash"] <= 0.0:
 				v["heading"] = (_fly_dir[id] as Vector2).angle() + PI / 2.0
 	queue_redraw()
+
+
+## A broken aircraft in an air fight ("breaking": seconds since it broke)
+## carries on its way, veering a little upwards and speeding up, and fades
+## out as it leaves (no coming round again).
+func _break_away(id: int, v: Dictionary, delta: float) -> void:
+	v["breaking"] += delta
+	var dir: Vector2 = _fly_dir[id]
+	var share := minf(v["breaking"] / BREAK_SPEED_UP, 1.0)
+	var way := dir.rotated(BREAK_VEER * share * (-1.0 if dir.x > 0.0 else 1.0))  # Upwards.
+	v["offset"] += way * AIR_SPEED * lerpf(1.0, BREAK_SPEED, share) * _hex_size * delta
+	v["heading"] = way.angle() + PI / 2.0
+	var out := (v["offset"] as Vector2).length() / _hex_size
+	v["alpha"] = minf(v["alpha"], clampf((AIR_WRAP - out) / AIR_FADE, 0.0, 1.0))
+	if v["alpha"] <= 0.0:
+		v["moving"] = false
 
 
 ## The Bombers that came through drop their bombs as they next pass over the
@@ -818,6 +843,9 @@ func _shoot(event: Dictionary) -> void:
 			else:
 				await _die(event["to"])
 		"broken":
+			if _air_fight and target["air"]:
+				target["breaking"] = 0.0  # Just carries on out of it (see _process()).
+				return
 			_popup("Breaks!", event["to"], Color(1.0, 0.85, 0.4))
 			if _assault:
 				_flee(event["to"])  # Runs for the door while the shooting goes on.
@@ -828,7 +856,6 @@ func _shoot(event: Dictionary) -> void:
 ## Runs off the screen by the nearest edge.
 func _flee(id: int) -> void:
 	var v: Dictionary = _units[id]
-	v["moving"] = false  # An aircraft stops its pass and makes for home.
 	if _sally and id in _report["sallying"]:
 		await _run_back_in(id)  # The garrison breaks back into its base.
 		return

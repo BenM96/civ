@@ -854,7 +854,8 @@ battles (when it's your structure or your units, or you can see it):
   level across the screen, coming round again while still in the fight,
   shooting and being shot at as they go; the shots play out
   as usual - ground fire going up, aircraft shooting each other, the shot
-  down spinning in to burn - and the rest fly off at the end. A Bomber that
+  down spinning in to burn, one that breaks veering off and speeding away -
+  and the rest fly off at the end. A Bomber that
   came through drops its bombs as it passes over the tile, as soon as it's
   in and the units
   its bombs hit have done their part in the fight, then the fight carries
