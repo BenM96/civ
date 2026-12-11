@@ -1,6 +1,7 @@
 extends SceneTree
-## Plays a demo air fight replay (see BattleView's fly-past): our Bomber and
-## two Fighters over a Pink colony extractor guarded by Stinger Infantry, a
+## Plays a demo battle replay with aircraft (see BattleView's fly-past): our
+## Bomber, two Fighters, two Infantry and an AT Infantry at a Pink colony
+## extractor guarded by Stinger Infantry, a
 ## Tank, two Infantry and a Fighter. The fight is really fought (Combat),
 ## retried with new dice until some aircraft are shot down, someone breaks
 ## and the Bomber gets through to bomb; then the replay plays in a window.
@@ -65,6 +66,9 @@ func _initialize() -> void:
 		put.call(p, bomber, CarpetBombMission.new(site))
 		put.call(p, Fighter.new(), SortieMission.new(site))
 		put.call(p, Fighter.new(), SortieMission.new(site), 6)
+		put.call(p, Infantry.new(), MoveMission.new(site))
+		put.call(p, Infantry.new(), MoveMission.new(site))
+		put.call(p, AtInfantry.new(), MoveMission.new(site))
 		map.strikes.clear()
 		var reps := Combat.resolve(map, [[[site.x, site.y]]], attempt)
 		report = reps[0]

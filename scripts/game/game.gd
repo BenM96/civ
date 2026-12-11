@@ -534,7 +534,8 @@ static func group_by_place(reports: Array) -> Array:
 	return result
 
 
-## Each air fight (see BattleView.is_air_fight()) followed by its Bombers'
+## Each battle with aircraft in it (see BattleView.is_air_fight()) followed
+## by its Bombers'
 ## bombing run takes the run with it (as its "bombing"), so they play as
 ## one replay: the fight as the Bombers fly over, then their bombs.
 static func merge_bombing(reports: Array) -> Array:

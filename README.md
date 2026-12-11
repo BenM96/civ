@@ -846,10 +846,10 @@ battles (when it's your structure or your units, or you can see it):
   on the tile watch from its edge; their health bars drop as the bombs
   land, and any killed fade away. If anyone fought the Bombers there, it's
   all one fly-past replay (see Air fights below).
-- **Air fights**: a fight with no ground units on both sides (a Bomber's
-  run, a sortie at ground units, interceptors) has no normal battle screen.
-  It plays as a fly-past: the ground units stand on their tiles and the
-  aircraft fly in one at a time from the way of their base, each as it first
+- **Air fights**: a fight with aircraft in it (a Bomber's run, a sortie,
+  interceptors, or aircraft over a fight on the ground) plays as a
+  fly-past: the ground units stand on their tiles and fight there as in any
+  battle, and the aircraft fly in one at a time from the way of their base, each as it first
   shoots or is shot at (any that never do come in last), and keep flying
   level across the screen, coming round again while still in the fight,
   shooting and being shot at as they go; the shots play out

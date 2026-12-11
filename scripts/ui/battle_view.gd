@@ -21,9 +21,11 @@ extends Control
 ## in through the door, then the fight plays out as usual, and it ends with
 ## the structure Captured (a flag in the attacker's colour) or Held.
 ##
-## An air fight (see is_air_fight() - no ground units on both sides: a
-## Bomber's run, a sortie at ground units, interceptors) plays as a
-## fly-past: the ground units are on their tiles, and the aircraft fly in
+## A battle with aircraft in it (see is_air_fight() - a Bomber's run, a
+## sortie, interceptors, or aircraft over a fight on the ground) plays as a
+## fly-past: the ground units are on their tiles and fight there as in any
+## battle (running off when they break, falling when they die), and the
+## aircraft fly in
 ## one at a time from the way of their base, each as it first shoots or is
 ## shot at (any that never do come last), and keep flying across the screen,
 ## coming round again while they're still in the fight (see _process()),
@@ -166,11 +168,20 @@ var _rubble := false
 var _base_health := -1.0
 
 
-## Whether a battle report (see Combat) is an air fight: no more than one
-## colony has ground units in it, so the fighting is all with aircraft.
+## Whether a battle report (see Combat) has aircraft in it, so it plays as
+## a fly-past (see the top of this file) - not storming or a sally.
 static func is_air_fight(report: Dictionary) -> bool:
 	if report.get("kind", "battle") != "battle":
 		return false
+	for info: Dictionary in report["units"].values():
+		if int(info["unit_type"]) == Unit.UnitType.AIR:
+			return true
+	return false
+
+
+## Whether the fighting in a battle report is all with aircraft: no more than
+## one colony has ground units in it.
+static func is_all_air(report: Dictionary) -> bool:
 	var ground := {}
 	for info: Dictionary in report["units"].values():
 		if int(info["unit_type"]) != Unit.UnitType.AIR:
@@ -218,7 +229,7 @@ func _ready() -> void:
 	elif not _bombing.is_empty():
 		var at: Vector2i = _bombing["core"][0]
 		title.text = "Bombing run on %s at (%d, %d)" % [StructureStrikes.owned_name(_bombing), at.x, at.y]
-	elif _air_fight:
+	elif _air_fight and is_all_air(_report):
 		title.text = "Air battle at %s" % _hexes_text()
 	title.add_theme_font_size_override("font_size", 28)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
