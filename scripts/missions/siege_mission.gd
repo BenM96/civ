@@ -216,7 +216,7 @@ func work() -> void:
 		var belt_before := StructureStrikes.snapshot_line(unit.map, nearest, target)
 		unit.map.show_as_before(nearest)  # The map shows it once its replay has played.
 		DemolitionBuildable.flatten(unit.map, nearest, unit.player.id)
-		StructureStrikes.record(unit.map, "demolish", nearest, unit, belt_before)
+		StructureStrikes.record(unit.map, "demolish", nearest, _closest_besieger(nearest), belt_before)
 		return
 	var before := StructureStrikes.snapshot(unit.map, target)
 	# The map shows the damage once its replay has played (see Game).
@@ -226,6 +226,22 @@ func work() -> void:
 		hub.hold_hub_health()
 	blast(unit.map, target, unit.player)
 	StructureStrikes.record(unit.map, "demolish", target, unit, before)
+
+
+## Of our besiegers of this target whose siege has begun, the one nearest
+## `h` (lowest id on a tie; this one if none is nearer): it's the one shown
+## blowing up the belt there.
+func _closest_besieger(h: Vector2i) -> Unit:
+	var best := unit
+	for u in unit.player.units:
+		if not u.mission is SiegeMission or (u.mission as SiegeMission).target != target \
+				or not (u.mission as SiegeMission).is_besieging():
+			continue
+		var d := Hex.distance(u.hex, h)
+		var best_d := Hex.distance(best.hex, h)
+		if d < best_d or (d == best_d and u.id < best.id):
+			best = u
+	return best
 
 
 ## The belts next to the hub, FOB or depot at `h` that its owner's network
