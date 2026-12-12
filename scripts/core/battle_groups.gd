@@ -8,17 +8,21 @@ extends RefCounted
 ## Joining and leaving (the Battle Groups panel, via Orders): any ground
 ## military unit can be put in a group, or taken out, at any time (see
 ## get_join_refusal(), get_leave_refusal()):
+##   - a new group is always based at the hub (the player can rebase it
+##     from its HUD straight away);
 ##   - at home, joining calls off whatever it was about to do (refunded) and
 ##     it goes to the group's base (rebasing there if it's based elsewhere)
-##     to wait in its quarters; if the group is out (or has orders), it goes
-##     out with the group's next order - unless the group is out besieging,
-##     when it goes out to join the siege straight away;
-##   - out on a mission of its own, it finishes it, then goes to the group's
-##     base - the group waits for it before taking orders (it's one of
-##     the units its regroup waits for);
-##   - leaving a group that's out, it keeps the group's current mission as
-##     its own and comes home when it's done (if it was the last unit on the
-##     group's mission, the group breaks - see on_member_dropped()).
+##     to wait in its quarters; if the group is out on a mission, once it's
+##     there it goes out to escort the star for the rest of the mission (or,
+##     if the group is besieging and it can, joins the siege straight away),
+##     then comes home with it - see _join_mission();
+##   - out on a mission of its own, it's called back to the group's base -
+##     the group waits for it before taking orders (it's one of the units
+##     its regroup waits for) - and from there joins it as above;
+##   - leaving a group, whatever it's doing is called off and it's based at
+##     the hub: out on the map it heads back there, inside an FOB it walks
+##     there, and at the hub it goes to Mission Briefing (if it was the last
+##     unit on the group's mission, the group breaks - see _after_leaving()).
 ## A group's star appears with its first unit and goes with its last.
 ##
 ## Orders: units in a group never go to Mission Briefing - they wait in their
@@ -44,9 +48,10 @@ extends RefCounted
 ## quarters and the star to Mission Briefing (or it takes up its repeat
 ## order). Hurt units at home always go off to heal, whatever the group is
 ## doing. On QRF duty, a unit that's healed joins the group's QRF straight
-## away. Out on a siege, a unit that joins the group or is healed (home, with
-## nothing to do) goes out to join the siege; if the siege is over before it
-## gets there, it turns back (see _join_siege(), SiegeMission.reinforcing).
+## away. Out on any other mission, a unit that joins the group or is healed
+## (home, with nothing to do) goes out to escort the star, or to join the
+## siege; if the siege is over before it gets there, it turns back (see
+## _join_mission(), SiegeMission.reinforcing).
 ##
 ## Breaking: if every main unit on the mission breaks or dies, the group
 ## breaks - the star goes straight home (on_member_dropped()). If every unit
@@ -109,7 +114,8 @@ func is_editable(group: BattleGroupUnit) -> bool:
 
 
 ## Whether `group` is out on the map (or on its way home), rather than at
-## home - new units can join it then, and wait for it to come back.
+## home - new units can join it then (and go out to join it - see
+## _join_mission()).
 func is_away(group: BattleGroupUnit) -> bool:
 	return group != null and group.is_in_world() and not group.is_in_hub()
 
@@ -217,8 +223,8 @@ func join(unit: Unit, number: int) -> String:
 		group.set_group_number(number)
 		group.room_id = MissionBriefingRoom.ID
 		player.add_unit(group)
-		# A new group is based where its first unit is (not a depot: the hub then).
-		group.base = unit.base if not player.fobs.is_depot(unit.base) else null
+		# A new group is always based at the hub (it can be rebased from its HUD).
+		group.base = null
 		group.hex = group.home_hex()
 		group.global_position = player.map.hex_to_world(group.hex)
 	unit.battle_group_id = group.id
@@ -249,8 +255,8 @@ func get_leave_refusal(unit: Unit) -> String:
 ## Takes `unit` out of its group, calling off its mission: at home it goes to
 ## Mission Briefing for orders of its own (unless it's healing), off whatever
 ## group duty it was on (its regroup, or QRF standby). Out on the map, it
-## drops its mission and heads straight back to its base. Returns "" or why
-## not.
+## drops its mission and heads straight back. Either way it's based at the
+## hub from now on (one inside an FOB walks there). Returns "" or why not.
 func leave(unit: Unit) -> String:
 	var refusal := get_leave_refusal(unit)
 	if refusal != "":
@@ -260,11 +266,17 @@ func leave(unit: Unit) -> String:
 	unit.battle_group_id = 0
 	unit.joining_group = false
 	_call_off_mission(unit)
+	# Based at the hub from now on: out on the map it heads back there; inside
+	# an FOB it walks there once it's free (UnitDuties.return_to_bases()).
+	unit.base = null
+	unit.then_duty = ""
+	if unit.state == Unit.State.RETURNING:
+		unit.set_destination(unit.return_hex())
 	var out := unit.state == Unit.State.RETURNING
 	if quarters and unit.room_id == quarters.id:
 		unit.set_room(MissionBriefingRoom.ID)
 	player.unit_event.emit("%s left %s%s" % [unit.display_name, group.display_name,
-		" and is heading back to base" if out else ""])
+		" and is heading back to the hub" if out else (" and is heading to the hub" if unit.hex != player.hex else "")])
 	_after_leaving(group)
 	player.units_changed.emit()
 	return ""
@@ -596,7 +608,7 @@ func update_group(group: BattleGroupUnit) -> void:
 		_send_to_heal(u)
 	if group.mission is QrfMission and group.state == Unit.State.ON_MISSION:
 		_join_qrf(group)
-	_join_siege(group)
+	_join_mission(group)
 	if group.state != Unit.State.IN_HUB or group.mission != null:
 		return
 	if not group.regrouping:
@@ -659,20 +671,33 @@ func _join_qrf(group: BattleGroupUnit) -> void:
 			player.unit_event.emit("%s is back on QRF duty with %s" % [u.display_name, group.display_name])
 
 
-## Out besieging (see get_siege_target()): units home (wherever they're
-## based), healed and with nothing to do - just joined, or just healed - go
-## out to join the siege, as reinforcements (SiegeMission.reinforcing): they
-## turn back if the siege is over before they get there.
-func _join_siege(group: BattleGroupUnit) -> void:
-	var target: Variant = get_siege_target(group)
-	if target == null or player.is_regrouping():
+## Out on a mission: units home, healed and with nothing to do - just
+## joined, or just healed - go out to join it. Out besieging (see
+## get_siege_target()), units that can besiege join the siege wherever
+## they're based, as reinforcements (SiegeMission.reinforcing): they turn
+## back if the siege is over before they get there. Otherwise, once at the
+## group's base (a unit that just joined rebases there first), they go out
+## and escort the star for the rest of the mission, then come home with it.
+## Not on QRF (see _join_qrf()), Garrison, a Rebase or a Regroup.
+func _join_mission(group: BattleGroupUnit) -> void:
+	if group.state != Unit.State.ON_MISSION or not group.mission is BattleGroupMission or player.is_regrouping():
 		return
+	var kind := (group.mission as BattleGroupMission).group_kind
+	if kind == RebaseMission.kind_name() or kind == "regroup" or group.mission.result != Mission.Result.IN_PROGRESS:
+		return
+	var target: Variant = get_siege_target(group)
 	for u in get_members(group):
 		if u.state != Unit.State.IN_HUB or u.mission != null or u.refit_turns_left > 0 or u.is_injured():
 			continue
-		if not u.can_take(SiegeMission.kind_name()) or player.fobs.is_locked_in(u):
+		if u.joining_group or player.fobs.is_locked_in(u):
 			continue
-		var m := SiegeMission.new(target)
-		m.reinforcing = true
-		if player.assign_mission(u, m):
-			player.unit_event.emit("%s is heading out to join %s's siege" % [u.display_name, group.display_name])
+		if target != null and u.can_take(SiegeMission.kind_name()):
+			var m := SiegeMission.new(target)
+			m.reinforcing = true
+			if player.assign_mission(u, m):
+				player.unit_event.emit("%s is heading out to join %s's siege" % [u.display_name, group.display_name])
+			continue
+		if u.hex != u.home_hex():
+			continue  # Rebasing to the group's base first (see UnitDuties.return_to_bases()).
+		if player.assign_mission(u, EscortMission.new(group.id)):
+			player.unit_event.emit("%s is heading out to escort %s" % [u.display_name, group.display_name])

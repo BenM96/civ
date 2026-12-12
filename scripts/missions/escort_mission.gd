@@ -2,7 +2,9 @@ class_name EscortMission
 extends Mission
 ## Follow another unit of our colony (the "escortee") wherever it goes, so a
 ## fighter can guard a Builder or the Miner. The escortee must be at the hub when the order
-## is given - either still waiting for orders or about to set out.
+## is given - either still waiting for orders or about to set out - except
+## a battle group's star, which its own units can go out and join while it's
+## out on the group's mission (see BattleGroups._join_mission()).
 ##
 ## Each turn the escort heads for wherever the escortee is going this turn
 ## (the end of its path, or where it stands). Escorts set out after the
@@ -117,6 +119,8 @@ func get_invalid_reason(u: Unit) -> String:
 		return "no such unit to escort"
 	if e == u:
 		return "can't escort itself"
+	if e is BattleGroupUnit and u.battle_group_id == e.id:
+		return ""  # Its own group's star, even out on the group's mission (see BattleGroups._join_mission()).
 	if e.state != Unit.State.IN_HUB and e.state != Unit.State.DEPLOYING:
 		return "%s has already left the hub" % e.display_name
 	if e.mission is EscortMission:
@@ -145,6 +149,11 @@ func can_cancel_at_hub() -> bool:
 
 func begin() -> void:
 	_destination = unit.hex  # Its hub or FOB.
+	var e := _escortee()
+	if e and e.state != Unit.State.IN_HUB and e.state != Unit.State.DEPLOYING:
+		# Already out (a battle group's star, joined late): if it's heading
+		# home already, so are we.
+		_escortee_left = true
 	_follow()
 
 

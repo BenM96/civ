@@ -84,7 +84,7 @@ func fill() -> void:
 ## (taking a unit out of its group).
 func _make_pool() -> PanelContainer:
 	var box := _box(BOX_COLOR)
-	box.tooltip_text = "Ground military units that aren't in a battle group, at home or out. Drag one onto a group to put it in - it moves to the group's base if it's based elsewhere (once its mission is over, if it's out); drag a unit here from a group to take it out."
+	box.tooltip_text = "Ground military units that aren't in a battle group, at home or out. Drag one onto a group to put it in - it drops what it was doing and moves to the group's base, then, if the group is out, goes out to escort its star until the mission's over; drag a unit here from a group to take it out."
 	box.set_drag_forwarding(Callable(), _can_drop.bind(0), _drop.bind(0))
 	_boxes[0] = box
 	var column: VBoxContainer = box.get_child(0)
