@@ -126,9 +126,11 @@ func _make_group_box(number: int) -> PanelContainer:
 	column.add_child(_small_text(group.get_status_text()))
 	column.add_child(_small_text("Based at %s" % player.fobs.place_name(group.home_hex())))
 	column.add_child(_make_group_buttons(group))
-	var skip := _make_skip_healing_button(group)
-	skip.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	column.add_child(skip)
+	var skips := HBoxContainer.new()
+	skips.add_theme_constant_override("separation", 4)
+	skips.add_child(_make_skip_healing_button(group))
+	skips.add_child(_make_skip_regroup_button(group))
+	column.add_child(skips)
 	box.tooltip_text = "%s\n%s" % [group.display_name, group.get_status_text()]
 	if player.battle_groups.is_on_qrf_standby(group):
 		box.tooltip_text += "\nOn QRF standby: units can join it (going on its QRF once home and healed) or leave it (coming off QRF)."
@@ -248,6 +250,22 @@ func _make_skip_healing_button(group: BattleGroupUnit) -> Button:
 	b.disabled = healing.is_empty()
 	b.tooltip_text = ("%d unit(s) of %s leave the Med Bay or Garage now, still hurt, and get on with what they'd do once healed. Next time they come home hurt they're healed as usual." % [healing.size(), group.display_name]) \
 		if not healing.is_empty() else "Nobody in %s is waiting to be healed." % group.display_name
+	return b
+
+
+## Skip regroup: the group stops waiting for everyone to be home and healed;
+## its star goes to Mission Briefing, and its next order goes to the units
+## that are ready (see BattleGroups.skip_regroup()).
+func _make_skip_regroup_button(group: BattleGroupUnit) -> Button:
+	var refusal := player.battle_groups.get_skip_regroup_refusal(group)
+	var b := UiStyle.make_button("Skip regroup", func() -> void: hud.skip_regroup_requested.emit(group))
+	b.disabled = refusal != ""
+	if refusal == "":
+		var progress := player.get_regroup_progress(group)
+		b.tooltip_text = "Don't wait for the rest (%d/%d home and healed): %s goes to Mission Briefing now. Its next order goes to the units that are home, healed and free - it can only be given what they can do - and the others join it once they're free." % [
+			progress[0], progress[1], group.display_name]
+	else:
+		b.tooltip_text = "Can't skip the regroup: %s." % refusal
 	return b
 
 

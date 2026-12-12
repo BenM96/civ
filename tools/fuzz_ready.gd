@@ -12,7 +12,7 @@ extends SceneTree
 ##
 ## The orders go through Orders.submit(), like the HUD's: every mission each
 ## unit's Mission Briefing offers (aimed at hubs, bases, deposits and random
-## tiles), battle groups (join, leave, orders, rebase, recall, Regroup), room
+## tiles), battle groups (join, leave, orders, rebase, recall, Regroup, skip regroup), room
 ## drags, healing (skip, heal at hub, the healing queue), Air Command duties,
 ## training, buildings, research, sallies, FOB repairs, the hub's repair. Most
 ## are refused, as you'd expect clicking at random. The local colony starts
@@ -298,6 +298,8 @@ func _random_action() -> void:
 		_submit("recall %s" % any.display_name, Orders.recall(any))
 	elif roll < 67 and any:
 		_submit("cancel %s" % any.display_name, Orders.cancel_mission(any))
+	elif roll < 69 and star and star.regrouping:
+		_submit("skip regroup %s" % star.display_name, Orders.skip_regroup(star))
 	elif roll < 71 and star:
 		var at: Vector2i = _pick(p.fobs.get_bases() + [p.hex])
 		_submit("rebase %s to %s" % [star.display_name, at], Orders.rebase_group(star, at))
@@ -398,7 +400,7 @@ func _check_group(pl: Player, when: String, seen: Dictionary, star: BattleGroupU
 	var all_home := bg.is_everyone_home(star)
 	if _idle_home(star) and star.room_id != MissionBriefingRoom.ID and all_home and not pl.is_regrouping():
 		_flag(when, seen, "star_not_ready", pl, star, "every member home and healed but the star isn't in Mission Briefing (room %s)" % star.room_id)
-	if star.needs_orders() and not all_home:
+	if star.needs_orders() and not all_home and not star.regroup_skipped:
 		_flag(when, seen, "star_ready_early", pl, star, "star in Mission Briefing while %s" % bg.get_waiting_text(star))
 	if _idle_home(star) and star.room_id != MissionBriefingRoom.ID and not star.regrouping and not pl.is_regrouping():
 		_flag(when, seen, "star_limbo", pl, star, "star at home with no orders, not regrouping, not in Mission Briefing (room %s)" % star.room_id)
@@ -485,7 +487,8 @@ func _check_aircraft(pl: Player, when: String, seen: Dictionary, u: Unit) -> voi
 func _check_turn_start(pl: Player, seen: Dictionary, u: Unit) -> void:
 	if u.needs_orders() and u.repeats_left != 0 and not u is BattleGroupUnit:
 		var m := MissionRegistry.create(pl, u.last_mission_kind, u.repeat_target)
-		if m != null and pl.can_afford(m.get_cost()):
+		var siege_wait := m is RepairMission and pl.fobs.is_besieged((m as RepairMission).target)
+		if m != null and pl.can_afford(m.get_cost()) and not siege_wait:
 			_flag("start", seen, "repeat_not_given", pl, u, "%d repeat(s) of %s left, waiting in Mission Briefing" % [u.repeats_left, u.last_mission_kind])
 	if u.mission and u.mission.awaiting_payment and pl.can_afford(u.mission.get_cost()):
 		_flag("start", seen, "waiting_to_pay_affordable", pl, u, "waiting to pay %s for %s, which we have" % [Cost.format(u.mission.get_cost()), u.mission.get_kind()])

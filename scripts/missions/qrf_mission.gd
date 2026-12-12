@@ -1,7 +1,8 @@
 class_name QrfMission
 extends Mission
 ## Quick reaction force: stands by in the hub's QRF room and sets off to
-## fight any enemy unit, within RANGE tiles of its base, standing on one of
+## fight any enemy ground unit (aircraft are never chased), within RANGE
+## tiles of its base, standing on one of
 ## its colony's structures
 ## (extractors and conveyor belts - foundations and bridges belong to no one)
 ## or in its colony's territory: right next to its hub or any of its FOBs
@@ -75,7 +76,7 @@ static func create(_player: Player, _kind: String, target: Vector2i) -> Mission:
 
 static func menu_choices(_player: Player, _unit: Unit) -> Array:
 	return [["qrf", "QRF (quick reaction force)",
-		"Pick your hub or one of your FOBs: the unit goes there (based there from then on - see Rebase) and stands by - in the QRF room, or inside the FOB - until you drag it out or recall it. After everyone else has moved each turn, head for the nearest enemy on one of our extractors or belts, or next to our hub or an FOB, within %d tiles of its base; come back when they've gone." % RANGE + " Hurt, it goes to be healed and then back on duty.", true]]
+		"Pick your hub or one of your FOBs: the unit goes there (based there from then on - see Rebase) and stands by - in the QRF room, or inside the FOB - until you drag it out or recall it. After everyone else has moved each turn, head for the nearest enemy ground unit (never aircraft) on one of our extractors or belts, or next to our hub or an FOB, within %d tiles of its base; come back when they've gone." % RANGE + " Hurt, it goes to be healed and then back on duty.", true]]
 
 
 ## Pick where it stands by: the hub or an FOB.
@@ -247,7 +248,7 @@ func _nearest_intruder() -> Variant:
 	var best: Variant = null
 	var best_cost := 1 << 30
 	for enemy in map.get_units_in_world():
-		if unit.player.is_ally(enemy.player) or not enemy.fights:  # Ours, an ally's, or a Battle Group unit.
+		if unit.player.is_ally(enemy.player) or not enemy.fights or enemy.flies:  # Ours, an ally's, a Battle Group unit, or an aircraft (never chased).
 			continue
 		if Hex.distance(enemy.hex, base_hex()) > RANGE:
 			continue  # Too far from base.

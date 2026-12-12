@@ -81,6 +81,8 @@ func process_turn(player: Player) -> void:
 	for unit in player.get_units_in_room(id):
 		if unit.refit_turns_left <= 0 or unit.state != Unit.State.IN_HUB:
 			continue
+		if player.fobs.is_healing_off(player.hex):
+			continue  # The hub is on 0 health: refits wait (see Fobs.is_healing_off()).
 		unit.refit_turns_left -= 1
 		if unit.refit_turns_left > 0:
 			unit.state_changed.emit(unit)  # Show the new count.

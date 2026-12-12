@@ -16,6 +16,10 @@ var lost_structures: Array = []
 ## Enemy units we could see last we looked: unit id -> true. Only newly
 ## sighted ones get a banner (see _check_sightings()).
 var sighted: Dictionary = {}
+## Only the first MAX_SIGHTED_BANNERS sightings get an Enemy sighted banner;
+## after that they're only logged.
+const MAX_SIGHTED_BANNERS := 5
+var sighted_banners := 0
 ## Banners waiting for the battle replays to finish (see Notices).
 var pending_notices: Array[Dictionary] = []
 
@@ -88,7 +92,9 @@ func check_sightings(announce := true) -> void:
 	if newcomers.size() > 1:
 		who = "%d enemy units" % newcomers.size()
 		where = "- the nearest %s" % where
-	notify(Notices.Kind.ENEMY_SIGHTED, {"who": who, "where": where}, first.hex)
+	if sighted_banners < MAX_SIGHTED_BANNERS:
+		sighted_banners += 1
+		notify(Notices.Kind.ENEMY_SIGHTED, {"who": who, "where": where}, first.hex)
 	game.tutorials.on_event(Tutorials.ENEMY_SIGHTED)
 	game.hud.log_event("Enemy sighted: %s %s" % [who, where])
 
@@ -122,9 +128,7 @@ func show_notices() -> void:
 		if defender == game.local_player.id:
 			notify(Notices.Kind.HUB_ATTACKED, {"other": colony(attacker) if attacker >= 0 else "enemy", "left": left}, game.local_player.hex)
 		else:
-			var hub: Variant = game.map.players[defender].hex if game.map.players.has(defender) else null
-			notify(Notices.Kind.HUB_BREACHED, {"other": colony(defender), "left": left,
-				"cheer": "One more strike and they're finished!" if health == 1 else "Keep up the pressure!"}, hub)
+			game.hud.log_event("Our forces damaged the %s's hub: %s" % [colony(defender), left])  # No banner.
 	hub_hits = {}
 	if not lost_structures.is_empty():
 		var what: String

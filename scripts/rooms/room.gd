@@ -170,6 +170,8 @@ func get_healing_text(unit: Unit) -> String:
 	var position := get_healing_queue(player).find(unit)
 	if position < 0:
 		return ""
+	if player.fobs.is_healing_off(player.hex):
+		return Fobs.HEALING_OFF_TEXT
 	var slots := get_heal_slots(player)
 	if position < slots:
 		return "Healing - HP %d/%d (%s)" % [unit.health, unit.max_health, get_heal_rate_text(player)]
@@ -180,6 +182,8 @@ func get_healing_text(unit: Unit) -> String:
 ## to Mission Briefing (or, in a battle group, back to their quarters - see
 ## Player.get_ready_room()).
 func _heal_units(player: Player) -> void:
+	if player.fobs.is_healing_off(player.hex):
+		return  # The hub is on 0 health: no healing (see Fobs.is_healing_off()).
 	var queue := get_healing_queue(player)
 	var rate := get_heal_rate(player)
 	for i in mini(get_heal_slots(player), queue.size()):

@@ -16,16 +16,9 @@ extends RefCounted
 ## Several of the same kind in one turn are shown as one banner (the game
 ## gathers them up first - e.g. "3 enemy units...").
 
-enum Kind { HUB_BREACHED, HUB_ATTACKED, ENEMY_SIGHTED, STRUCTURE_LOST }
+enum Kind { HUB_ATTACKED, ENEMY_SIGHTED, STRUCTURE_LOST }
 
 const LIST := {
-	# Our Infantry or Bombers knocked health off a rival's hub.
-	# {other}: their colony, {left}: "4/10 health left", {cheer}: a closing line.
-	Kind.HUB_BREACHED: {
-		"good": true,
-		"title": "HUB BREACHED!",
-		"body": "Our forces tore into the {other}'s hub - {left}.\n{cheer}",
-	},
 	# Enemy Infantry or Bombers knocked health off our hub.
 	# {other}: their colony, {left}: "4/10 health left".
 	Kind.HUB_ATTACKED: {

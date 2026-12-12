@@ -20,6 +20,20 @@ func focus_on(world_pos: Vector2) -> void:
 	_clamp()
 
 
+## Glides to `world_pos` over about `seconds` (quicker for short hops), and
+## returns once it's there - e.g. to a battle before its replay opens.
+func glide_to(world_pos: Vector2, seconds := 0.45) -> void:
+	var from := position
+	var target := world_pos
+	var tween := create_tween()
+	var dist := from.distance_to(target) * zoom.x  # On screen.
+	var time := clampf(seconds * dist / 600.0, 0.15, seconds)
+	tween.tween_method(func(t: float) -> void:
+		position = from.lerp(target, t)
+		_clamp(), 0.0, 1.0, time).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	await tween.finished
+
+
 func set_bounds(rect: Rect2) -> void:
 	_bounds = rect
 	_clamp()

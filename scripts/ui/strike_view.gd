@@ -57,12 +57,25 @@ var _popups: Array[Dictionary] = []
 var _skip := false
 var _skip_rest := false
 var _footer: Label
+## Part of a run of replays in one place (see Hud.play_battle(),
+## BattleView.shown_area): the run's tiles, and what stands on those the
+## report doesn't cover. Empty for a replay on its own.
+var shown_area: Array = []
+var extra_tiles: Dictionary = {}
+## What's drawn on the tiles: the report's "area", plus extra_tiles.
+var _tiles := {}
 
 
 func setup(report: Dictionary, map: HexMap) -> void:
 	_report = report
 	_map = map
 	_health = float(report["health_before"])
+	_tiles = _area().duplicate()
+	var core: Vector2i = report["core"][0]
+	for h in extra_tiles:
+		# (The struck hub, FOB or depot is drawn by _draw_structure().)
+		if not _tiles.has(h) and (h != core or not _area().is_empty()):
+			_tiles[h] = extra_tiles[h]
 	for id in report["units"]:
 		var u: Dictionary = report["units"][id]
 		_units[id] = {"base": Vector2.ZERO, "offset": Vector2.ZERO, "alpha": 1.0, "radius": 20.0, "hp": float(u["hp"]),
@@ -154,6 +167,16 @@ func _siege() -> Dictionary:
 ## The tiles as they were, belts and all, or {} (see StructureStrikes).
 func _area() -> Dictionary:
 	return _report.get("area", {})
+
+
+## The tiles drawn: the report's - or, in a run of replays, the run's.
+func _hexes() -> Array:
+	return shown_area if not shown_area.is_empty() else _report["hexes"]
+
+
+## Where tiles `hexes` are drawn, on this view (see BattleView.get_area_rect()).
+func get_area_rect(hexes: Array) -> Rect2:
+	return BattleView.area_rect(hexes, _origin, _hex_size)
 
 
 ## Plays the whole replay, then emits `finished`.
@@ -364,13 +387,18 @@ func _wait(seconds: float) -> void:
 ## Fits the tiles between the title and the buttons, and stands each unit in
 ## its hex (round the edge of the structure's own tile, if it's on it).
 func _layout() -> void:
-	var hexes: Array = _report["hexes"]
+	var hexes: Array = _hexes()
 	var bounds := Rect2(Hex.to_pixel(hexes[0], 1.0), Vector2.ZERO)
 	for h: Vector2i in hexes:
 		for corner in Hex.corners(Hex.to_pixel(h, 1.0), 1.0):
 			bounds = bounds.expand(corner)
 	bounds = bounds.expand(Hex.to_pixel(hexes[0], 1.0) - Vector2(0, AIR_HEIGHT + 0.6))
-	var area := Rect2(MARGIN_SIDE, MARGIN_TOP, size.x - MARGIN_SIDE * 2, size.y - MARGIN_TOP - MARGIN_BOTTOM)
+	# In a run of replays the tiles sit just where the battles' do.
+	var top := MARGIN_TOP
+	if not shown_area.is_empty():
+		bounds = BattleView.run_bounds(shown_area)
+		top = BattleView.MARGIN_TOP
+	var area := Rect2(MARGIN_SIDE, top, size.x - MARGIN_SIDE * 2, size.y - top - MARGIN_BOTTOM)
 	if area.size.x <= 0 or area.size.y <= 0 or bounds.size.x <= 0:
 		return
 	_hex_size = minf(area.size.x / bounds.size.x, area.size.y / bounds.size.y)
@@ -427,10 +455,10 @@ func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), Color(0.05, 0.03, 0.03, 0.88))
 	var core: Vector2i = _report["core"][0]
 	for in_core in [false, true]:
-		for h: Vector2i in _report["hexes"]:
+		for h: Vector2i in _hexes():
 			if (h == core) != in_core:
 				continue
-			var tile: HexTile = _area()[h]["tile"] if _area().has(h) else (_map.get_tile(h) if _map else null)
+			var tile: HexTile = _tiles[h]["tile"] if _tiles.has(h) else (_map.get_tile(h) if _map else null)
 			var color := Terrain.get_color(tile.terrain) if tile else Color(0.82, 0.42, 0.2)
 			if in_core and _rubble:
 				color = Terrain.get_color(Terrain.Type.RUBBLE)
@@ -439,8 +467,8 @@ func _draw() -> void:
 			var outline := corners.duplicate()
 			outline.append(corners[0])
 			draw_polyline(outline, Color(1.0, 0.8, 0.35) if in_core else color.darkened(0.45), 4.0 if in_core else 3.0, true)
-	if not _area().is_empty():
-		ReplayMap.draw_area(self, _map, _area(), _origin + _shake, _hex_size, [core] if _rubble else [])
+	if not _tiles.is_empty():
+		ReplayMap.draw_area(self, _map, _tiles, _origin + _shake, _hex_size, [core] if _rubble else [])
 		var siege := _siege()
 		if not siege.is_empty():
 			_draw_health_bar(_hex_center(siege["hex"]) + _shake, float(siege["health"]), float(siege["max"]))

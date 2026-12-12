@@ -74,9 +74,11 @@ func on_left_click() -> void:
 		game.hud.show_fob(game.local_player, hover_hex)  # An FOB or Supply Depot.
 	else:
 		game.hud.hide_hub()
-		var ours := _our_units_at(hover_hex)
-		if not ours.is_empty():
-			game.hud.show_unit_popup(game.local_player, ours)
+	# Our units out on the map there - on our hub or a base too (passing
+	# through, or just back), alongside its panel - get their box.
+	var ours := _our_units_at(hover_hex)
+	if not ours.is_empty():
+		game.hud.show_unit_popup(game.local_player, ours)
 
 
 ## Our units out on the map at `h` (not inside an FOB), for the unit popup.

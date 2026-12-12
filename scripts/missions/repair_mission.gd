@@ -79,7 +79,21 @@ func get_invalid_reason(u: Unit) -> String:
 	var tile := u.map.get_tile(target)
 	if tile == null or not DemolitionBuildable.has_health(tile) or tile.structure_owner != u.player.id:
 		return "pick one of your FOBs or Supply Depots"
+	if u.player.fobs.is_besieged(target):
+		return "it's under siege - Builders wait until the siege is lifted"
 	return super(u)
+
+
+## Builders keep away from a siege: if the FOB or depot comes under siege
+## while one is on the way (or working), it turns back - and goes again
+## once the siege is lifted (see UnitDuties.repeat_orders()).
+func prepare() -> void:
+	if unit.player.fobs.is_besieged(target):
+		if unit.repeats_left == 0:
+			unit.set_repeats(target, 1)
+		fail("%s came under siege - back once it's lifted" % unit.player.fobs.place_name(target))
+		return
+	super()
 
 
 ## Done a repair: if the FOB or depot still isn't back to full, the Builder

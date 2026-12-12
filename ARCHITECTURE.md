@@ -168,6 +168,10 @@ Game._ready()
   battle groups, aircraft, Builders and regroups left stuck. Run it (a few
   seeds) after changing any of these rules:
   `godot --headless --path . -s res://tools/fuzz_ready.gd -- seed=1 turns=200`.
+  To watch replays as the game shows them, `tools/battle_run_demo.gd`
+  (windowed: `godot --path . -s res://tools/battle_run_demo.gd`) lets the AI
+  play every colony and shows the first turns with several replays in one
+  place.
 * If auto-skip is on and `Attention` reports nothing waiting, nobody is
   in enemy territory, and something is under way, `_process()` ends the
   turn by itself.
@@ -195,7 +199,9 @@ them:
 ```
 turn_started      → HUD turn/inventory, TurnEvents.update_fog() and check_sightings(), queue notices
 battles_fought    → _show_battles(): hold results on the map, wait for moves to animate,
-					camera to each battle we were in, Hud.play_battle() (BattleView), reveal results
+					replays in one place split into runs (Game.split_runs()); for each run the camera
+					glides there and the first replay grows out of the map, then each plays in turn in
+					the run's one area with no break (Hud.play_battle(): BattleView / StrikeView), reveal results
 					→ then the starvation popup → then the notice banners
 unit_starved      → popup (after the replays)
 colonies_eliminated → game over, or collapse the rival (+ popup if we killed its hub)

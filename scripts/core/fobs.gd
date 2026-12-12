@@ -172,6 +172,21 @@ func get_health(h: Vector2i) -> int:
 	return player.map.get_tile(h).structure_health
 
 
+## Whether our hub (at `h` = our hub's hex) or our FOB or depot at `h` is
+## on 0 health: nobody is healed or repaired there - Med Bay, Garage,
+## Workshop, Guard Room, refits - until it's repaired.
+func is_healing_off(h: Vector2i) -> bool:
+	if h == player.hex:
+		return player.hub_health <= 0
+	var tile := player.map.get_tile(h)
+	return tile != null and tile.structure_owner == player.id and DemolitionBuildable.has_health(tile) \
+		and tile.structure_health <= 0
+
+
+## Shown instead of a healing queue place while is_healing_off().
+const HEALING_OFF_TEXT := "No healing - this base is on 0 health"
+
+
 ## `attacker` blasted (besieging) or bombed part of our FOB or Supply Depot
 ## at `h`: 1 health off, never below `floor_health`. At 0 it's still standing,
 ## but the besiegers storm it (see Assaults). Returns the health left.
@@ -499,7 +514,8 @@ func is_repair_requested(h: Vector2i) -> bool:
 ## idle Builder (waiting in Mission Briefing, with nothing of its own to
 ## repeat, not stood down) on Repair - which goes on until it's fully
 ## repaired (see RepairMission) - if we can pay. Requests for bases we've
-## lost are dropped.
+## lost are dropped. Builders keep away from a besieged base: they go once
+## the siege is lifted.
 func send_repairers() -> void:
 	var keys := repair_requests.keys()
 	keys.sort_custom(Hex.less)
@@ -507,7 +523,7 @@ func send_repairers() -> void:
 		if not h in get_bases():
 			repair_requests.erase(h)
 			continue
-		if get_health(h) >= FobBuildable.MAX_HEALTH or _being_repaired(h):
+		if get_health(h) >= FobBuildable.MAX_HEALTH or _being_repaired(h) or is_besieged(h):
 			continue
 		if not player.can_afford(FobRepairBuildable.COST):
 			return  # Waits until we can pay.
@@ -654,7 +670,9 @@ func update_guards() -> void:
 		for g in get_guards(h):
 			settle_guard(g)
 		var queue := get_guard_queue(h)
-		if not queue.is_empty():
+		if not queue.is_empty() and is_healing_off(h):
+			pass  # On 0 health: no healing (see is_healing_off()).
+		elif not queue.is_empty():
 			var guard := queue[0]
 			guard.heal_turns += 1
 			if guard.heal_turns >= GUARD_HEAL_TURNS:
@@ -789,6 +807,8 @@ func get_healing_text(unit: Unit) -> String:
 	var position := get_healing_queue(unit.hex, armour).find(unit)
 	if position < 0:
 		return ""
+	if is_healing_off(unit.hex):
+		return HEALING_OFF_TEXT
 	var slots := get_repair_slots(unit.hex) if armour else get_heal_slots(unit.hex)
 	if position < slots:
 		return "%s - HP %d/%d (+%d a turn)" % ["Being repaired" if armour else "Healing", unit.health, unit.max_health, get_heal_rate()]
@@ -826,6 +846,8 @@ func heal_all() -> void:
 						and u.state == Unit.State.IN_HUB and u.room_id != room:
 					u.set_room(room)
 		_send_untreated_to_hub(h)
+		if is_healing_off(h):
+			continue  # On 0 health: no healing here (see is_healing_off()).
 		for armour in [false, true]:
 			var queue := get_healing_queue(h, armour)
 			var slots := get_repair_slots(h) if armour else get_heal_slots(h)

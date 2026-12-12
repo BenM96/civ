@@ -36,10 +36,11 @@ extends RefCounted
 ## star gets the QRF mission too and picks which intruder they all go after
 ## (QrfMission.react()), so the group moves as one.
 ##
-## Coming home: when the main units are done the star comes home, its
 ## Out on the map the group moves as one (Movement._keep_groups_together()):
 ## everyone with the star walks its lead's route at the slowest one's pace.
+## The escorts set out with the main units, the same turn.
 ##
+## Coming home: when the main units are done the star comes home, its
 ## escorts with it, and the group regroups - the same Regroup as the whole
 ## army's (see Player's Regroup section), just for its own units: they stand
 ## by in the QRF room defending the hub, hurt ones go off to heal and come
@@ -52,6 +53,9 @@ extends RefCounted
 ## (home, with nothing to do) goes out to escort the star, or to join the
 ## siege; if the siege is over before it gets there, it turns back (see
 ## _join_mission(), SiegeMission.reinforcing).
+## Skip regroup (skip_regroup()): the player needn't wait - the star goes to
+## Mission Briefing as long as one unit is home, healed and free, and its
+## next order goes only to those units; the others join it once free.
 ##
 ## Breaking: if every main unit on the mission breaks or dies, the group
 ## breaks - the star goes straight home (on_member_dropped()). If every unit
@@ -101,6 +105,66 @@ func get_members(group: BattleGroupUnit) -> Array[Unit]:
 		if u.battle_group_id == group.id:
 			result.append(u)
 	return result
+
+
+## The units in `group` its next order goes to: all of them - or, after a
+## skipped regroup (see skip_regroup()), only those home, healed and free.
+func get_ready_members(group: BattleGroupUnit) -> Array[Unit]:
+	var members := get_members(group)
+	if group == null or not group.regroup_skipped:
+		return members
+	var result: Array[Unit] = []
+	for u in members:
+		if _is_ready_now(u):
+			result.append(u)
+	return result
+
+
+## Whether group member `u` is home, healed and free for an order: waiting in
+## its quarters, or on its group's Regroup.
+func _is_ready_now(u: Unit) -> bool:
+	if u.joining_group or not player.is_regrouped(u):
+		return false
+	if u.mission == null:
+		return u.state == Unit.State.IN_HUB
+	# On Regroup it stands by at its base (on a mission there).
+	return u.mission is RegroupMission and (u.mission as RegroupMission).group_id == u.battle_group_id
+
+
+## Why `group` can't skip its regroup now, or "".
+func get_skip_regroup_refusal(group: BattleGroupUnit) -> String:
+	if group == null:
+		return "no such battle group"
+	if group.state != Unit.State.IN_HUB or group.mission != null or not group.regrouping:
+		return "%s isn't regrouping" % group.display_name
+	if player.is_regrouping():
+		return "the whole army is regrouping (Regroup button) - that decides when everyone's ready"
+	if not get_members(group).any(_is_ready_now):
+		return "none of %s's units is home, healed and free yet" % group.display_name
+	return ""
+
+
+## Skip regroup (the Battle Groups panel): `group` stops waiting for
+## everyone to be home and healed. Its units that are come off Regroup to
+## their quarters, and its star goes to Mission Briefing for orders - which
+## go only to those units (get_ready_members()): it can take only what they
+## can do. The rest carry on coming home or healing, and once free join the
+## group's mission as escorts (see _join_mission()) or its QRF. Returns ""
+## or why not.
+func skip_regroup(group: BattleGroupUnit) -> String:
+	var reason := get_skip_regroup_refusal(group)
+	if reason != "":
+		return reason
+	for u in get_members(group):
+		if u.mission is RegroupMission and _is_ready_now(u) and u.can_cancel_mission():
+			player.cancel_mission(u)
+			u.set_room(player.get_ready_room(u))
+	group.regrouping = false
+	group.regroup_skipped = true
+	group.set_room(MissionBriefingRoom.ID)
+	player.unit_event.emit("%s skipped its regroup and is ready for orders in Mission Briefing (%d unit(s) ready)" % [
+		group.display_name, get_ready_members(group).size()])
+	return ""
 
 
 ## Units that could join a group: ground military units.
@@ -350,7 +414,7 @@ func _dissolve_if_empty(group: BattleGroupUnit) -> bool:
 func get_mission_refusal(group: BattleGroupUnit, kind: String, target: Vector2i, then_duty := "") -> String:
 	var total := {}
 	var main := 0
-	for u in get_members(group):
+	for u in get_ready_members(group):
 		if not u.can_take(kind) or u.joining_group:
 			continue
 		main += 1
@@ -422,7 +486,7 @@ func give_mission(group: BattleGroupUnit, kind: String, target: Vector2i, repeat
 	# The main units first (so the star's order reads as theirs), then the
 	# star, then the escorts (who need the star's order to follow it).
 	var escorts: Array[Unit] = []
-	for u in get_members(group):
+	for u in get_ready_members(group):
 		if u.joining_group:
 			continue  # Finishing a mission of its own first.
 		if not _free_for_order(u, kind, target):
@@ -440,6 +504,7 @@ func give_mission(group: BattleGroupUnit, kind: String, target: Vector2i, repeat
 		if not player.assign_mission(u, m):
 			player.unit_event.emit("%s couldn't go with %s" % [u.display_name, group.display_name])
 	group.regrouping = false  # (A Rebase starts a new one, below.)
+	group.regroup_skipped = false  # The order is given: the rest join it as escorts once free (see _join_mission()).
 	if kind == RebaseMission.kind_name():
 		# The star needn't walk: it's at the new base at once, and the group
 		# regroups there as its units arrive.
@@ -589,6 +654,7 @@ func update() -> void:
 ## everyone is home and healed.
 func start_regroup(group: BattleGroupUnit) -> void:
 	group.regrouping = true
+	group.regroup_skipped = false
 	group.wait_turns_left = 0
 	if group.state == Unit.State.IN_HUB and group.mission == null:
 		var quarters := player.get_quarters_for(group)
@@ -621,7 +687,8 @@ func update_group(group: BattleGroupUnit) -> void:
 	if not group.regrouping:
 		# Home from an order - or a star left waiting outside Mission Briefing
 		# with no regroup going (once, a Rebase did that): regroup.
-		if group.room_id != MissionBriefingRoom.ID or not is_everyone_home(group):
+		# (Its regroup skipped, it waits there for orders all the same.)
+		if group.room_id != MissionBriefingRoom.ID or (not is_everyone_home(group) and not group.regroup_skipped):
 			start_regroup(group)
 		else:
 			return

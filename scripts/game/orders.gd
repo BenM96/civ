@@ -49,6 +49,9 @@ extends RefCounted
 ##   {"order": "rebase_group", "unit": id, "at": [x, y]}   bases a battle group (its
 ##       star and every member) at the hub or an FOB straight away, wherever
 ##       they are (see BattleGroups.rebase_group())
+##   {"order": "skip_regroup", "unit": id}   a battle group (its star) stops
+##       waiting for its regroup: ready for orders now, given to the units
+##       that are home, healed and free (see BattleGroups.skip_regroup())
 ##   {"order": "skip_healing", "unit": id}   a hurt unit in a Med Bay or Garage
 ##       leaves it unhealed (see Player.skip_healing())
 ##   {"order": "debug_resources"}   TESTING ONLY - remove before release
@@ -178,6 +181,12 @@ static func request_repair(at: Vector2i, on: bool) -> Dictionary:
 ## Takes hurt `unit` out of its Med Bay or Garage before it's healed.
 static func skip_healing(unit: Unit) -> Dictionary:
 	return {"order": "skip_healing", "unit": unit.id}
+
+
+## Battle group `group` stops waiting for its regroup (see
+## BattleGroups.skip_regroup()).
+static func skip_regroup(group: Unit) -> Dictionary:
+	return {"order": "skip_regroup", "unit": group.id}
 
 
 ## Bases battle group `group` at `at` (the hub or an FOB) straight away.
@@ -331,6 +340,11 @@ func _carry_out(faction: int, order: Dictionary) -> String:
 			if unit == null:
 				return "no such unit"
 			return player.skip_healing(unit)
+		"skip_regroup":
+			var group := _own_unit(player, order) as BattleGroupUnit
+			if group == null:
+				return "no such battle group"
+			return player.battle_groups.skip_regroup(group)
 		"rebase_group":
 			var group := _own_unit(player, order) as BattleGroupUnit
 			if group == null:

@@ -139,7 +139,9 @@ func _initialize() -> void:
 		print(merged[0]["bombing"]["message"])
 	print(report["message"])
 	if shots_dir == "":
-		await game.hud.play_battle(merged[0], map)
+		await game.camera.glide_to(map.hex_to_world(site))
+		await create_timer(Game.BATTLE_LOOK_TIME).timeout
+		await game.hud.play_battle(merged[0], map, [], {}, true)
 		quit()
 		return
 	game.hud.play_battle(merged[0], map)

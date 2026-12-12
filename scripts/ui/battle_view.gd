@@ -148,6 +148,13 @@ var _sally := false
 ## draws them when the replay opens (see StructureStrikes.snapshot_battle(),
 ## ReplayMap).
 var _area := {}
+## Part of a run of replays in one place (see Hud.play_battle()): every
+## tile shown in the run, so each replay of it draws the same area laid out
+## the same way; and what stands on the tiles this replay's own snapshot
+## doesn't cover (as the run's other replays saw them). Empty for a replay
+## on its own.
+var shown_area: Array = []
+var extra_tiles: Dictionary = {}
 
 ## An air fight, played as a fly-past (see the top of this file).
 var _air_fight := false
@@ -196,6 +203,10 @@ func setup(report: Dictionary, map: HexMap) -> void:
 		_area = report["tiles"]
 	elif map:
 		_area = StructureStrikes.snapshot_battle(map, report)
+	_area = _area.duplicate()
+	for h in extra_tiles:
+		if not _area.has(h):
+			_area[h] = extra_tiles[h]
 	_air_fight = is_air_fight(report)
 	_bombing = report.get("bombing", {}) if _air_fight else {}
 	if not _bombing.is_empty():
@@ -362,6 +373,8 @@ func play() -> void:
 ## The tiles drawn: the battle's - or, for an assault seen from outside,
 ## the structure's tile and every tile around it.
 func _shown_hexes() -> Array:
+	if not shown_area.is_empty():
+		return shown_area  # The whole run's area (it takes in the structure's neighbours).
 	if not _exterior:
 		return _report["hexes"]
 	var core: Vector2i = _report["core"][0]
@@ -1100,13 +1113,16 @@ func _layout() -> void:
 		return
 	var hexes: Array = _shown_hexes()
 	var bounds := Rect2(Hex.to_pixel(hexes[0], 1.0), Vector2.ZERO)
-	for h: Vector2i in hexes:
-		for corner in Hex.corners(Hex.to_pixel(h, 1.0), 1.0):
-			bounds = bounds.expand(corner)
-	# Room for aircraft flying above their hexes.
-	for id in _report["units"]:
-		if _units[id]["air"]:
-			bounds = bounds.expand(Hex.to_pixel(_report["units"][id]["hex"], 1.0) - Vector2(0, AIR_HEIGHT + 0.45))
+	if not shown_area.is_empty():
+		bounds = run_bounds(shown_area)  # The same for every replay of the run.
+	else:
+		for h: Vector2i in hexes:
+			for corner in Hex.corners(Hex.to_pixel(h, 1.0), 1.0):
+				bounds = bounds.expand(corner)
+		# Room for aircraft flying above their hexes.
+		for id in _report["units"]:
+			if _units[id]["air"]:
+				bounds = bounds.expand(Hex.to_pixel(_report["units"][id]["hex"], 1.0) - Vector2(0, AIR_HEIGHT + 0.45))
 	var area := Rect2(MARGIN_SIDE, MARGIN_TOP, size.x - MARGIN_SIDE * 2, size.y - MARGIN_TOP - MARGIN_BOTTOM)
 	if area.size.x <= 0 or area.size.y <= 0 or bounds.size.x <= 0:
 		return
@@ -1244,6 +1260,32 @@ func _aim_aircraft() -> void:
 
 func _hex_center(h: Vector2i) -> Vector2:
 	return _origin + Hex.to_pixel(h, 1.0) * _hex_size
+
+
+## The bounds (in hex sizes) of a run's tiles `hexes`, with room above each
+## for aircraft - shared by every replay in the run (BattleView and
+## StrikeView), so the tiles stay put as one replay follows another.
+static func run_bounds(hexes: Array) -> Rect2:
+	var bounds := Rect2(Hex.to_pixel(hexes[0], 1.0), Vector2.ZERO)
+	for h: Vector2i in hexes:
+		for corner in Hex.corners(Hex.to_pixel(h, 1.0), 1.0):
+			bounds = bounds.expand(corner)
+		bounds = bounds.expand(Hex.to_pixel(h, 1.0) - Vector2(0, AIR_HEIGHT + 0.6))
+	return bounds
+
+
+## Where tiles `hexes` are drawn, on this view (for zooming in from the map
+## - see Hud.play_battle()).
+func get_area_rect(hexes: Array) -> Rect2:
+	return area_rect(hexes, _origin, _hex_size)
+
+
+static func area_rect(hexes: Array, origin: Vector2, hex_size: float) -> Rect2:
+	var rect := Rect2(origin + Hex.to_pixel(hexes[0], 1.0) * hex_size, Vector2.ZERO)
+	for h: Vector2i in hexes:
+		for corner in Hex.corners(Hex.to_pixel(h, 1.0), 1.0):
+			rect = rect.expand(origin + corner * hex_size)
+	return rect
 
 
 func _unit_pos(v: Dictionary) -> Vector2:

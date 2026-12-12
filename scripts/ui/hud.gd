@@ -63,6 +63,8 @@ signal heal_at_hub_requested(unit: Unit)
 ## Take a hurt unit out of its Med Bay or Garage unhealed (see
 ## Player.skip_healing()).
 signal skip_healing_requested(unit: Unit)
+## A battle group stops waiting for its regroup (see BattleGroups.skip_regroup()).
+signal skip_regroup_requested(group: Unit)
 ## Repair 1 of the hub's health (see Player.repair_hub()).
 signal repair_hub_requested
 ## Emitted when the section panel closes.
@@ -336,7 +338,13 @@ func is_popup_open() -> bool:
 ## finish. Returns true if the player chose to skip every remaining battle.
 ## Assaults play as battles too (BattleView); bombing and demolition of
 ## hubs, FOBs and depots have their own replay (StrikeView).
-func play_battle(report: Dictionary, map: HexMap) -> bool:
+## Replays in one place play as a run (see Game._show_battles()): `area` is
+## every tile of the run and `tiles` what stands on those this report's
+## snapshot doesn't cover, so each replay of the run draws the same area the
+## same way, and the next takes over the screen the moment one ends - it
+## looks like one replay. `zoom`: it opens by growing out of where its tiles
+## are on the map (the first of a run).
+func play_battle(report: Dictionary, map: HexMap, area: Array = [], tiles: Dictionary = {}, zoom := false) -> bool:
 	close_section()
 	var kind: String = report.get("kind", "battle")
 	var view: Control
@@ -344,14 +352,50 @@ func play_battle(report: Dictionary, map: HexMap) -> bool:
 		view = StrikeView.new()
 	else:
 		view = BattleView.new()
+	view.set("shown_area", area)
+	view.set("extra_tiles", tiles)
 	view.call("setup", report, map)
 	view.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	if zoom:
+		view.modulate.a = 0.0  # Until it's laid out, to grow out of the map.
 	add_child(view)
 	popups.raise_popup()  # Game over / winner stays on top.
+	if zoom:
+		await _zoom_in(view, map, area if not area.is_empty() else report["hexes"])
 	view.call("play")
 	var skip_rest: bool = await Signal(view, "finished")
+	remove_child(view)  # Gone at once, so the next of a run takes over cleanly.
 	view.queue_free()
 	return skip_rest
+
+
+## How long a replay takes to grow out of the map.
+const ZOOM_IN_TIME := 0.55
+
+
+## Grows `view` from where tiles `hexes` are on the map to filling the
+## screen, fading in as it goes.
+func _zoom_in(view: Control, map: HexMap, hexes: Array) -> void:
+	await get_tree().process_frame  # Laid out at full size first.
+	var to: Rect2 = view.call("get_area_rect", hexes)
+	var xf := get_viewport().get_canvas_transform()
+	var from := Rect2(xf * map.hex_to_world(hexes[0]), Vector2.ZERO)
+	for h: Vector2i in hexes:
+		for corner in Hex.corners(map.hex_to_world(h), map.hex_size * map.global_scale.x):
+			from = from.expand(xf * corner)
+	if to.size.x <= 1.0 or from.size.x <= 1.0:
+		view.modulate.a = 1.0
+		return
+	var s := from.size.x / to.size.x
+	view.pivot_offset = to.get_center()
+	view.scale = Vector2(s, s)
+	view.position = from.get_center() - to.get_center()
+	var tween := view.create_tween().set_parallel().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	tween.tween_property(view, "scale", Vector2.ONE, ZOOM_IN_TIME)
+	tween.tween_property(view, "position", Vector2.ZERO, ZOOM_IN_TIME)
+	tween.tween_property(view, "modulate:a", 1.0, ZOOM_IN_TIME * 0.6)
+	await tween.finished
+	view.pivot_offset = Vector2.ZERO
 
 
 ## What to show in the info box (bottom right) while the mouse is over the

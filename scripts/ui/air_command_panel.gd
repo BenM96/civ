@@ -7,7 +7,7 @@ extends CentralHubPanel
 ## Aircraft live in the Hangar and never go to Mission Briefing. On
 ## Intercept they stand by to go after enemy aircraft in our territory (see
 ## InterceptMission); on Standby they wait for orders. Either way they can
-## fly a Sortie (Carpet Bomb for a Bomber): its button, then a tile on the
+## fly a Sortie (Carpet Bomb for a Bomber - its button says Bomb): its button, then a tile on the
 ## map (hud.mission_requested). After every flight an aircraft refits, then
 ## goes back to Intercept or Standby, whichever it was on. Dragging one to
 ## Refitting sends it to refit now (repairing it fully). New aircraft start
@@ -22,7 +22,7 @@ const ZONES := [AirUnit.INTERCEPT, AirUnit.STANDBY, UnitDuties.REFIT]
 const ZONE_NAMES := {AirUnit.INTERCEPT: "Intercept", AirUnit.STANDBY: "Standby", UnitDuties.REFIT: "Refitting"}
 const ZONE_TIPS := {
 	AirUnit.INTERCEPT: "Stand by in the Hangar to go after enemy aircraft that come onto our structures or onto or next to our hub - one more of ours than there are of theirs; the rest stay in reserve. Bombers can't intercept.",
-	AirUnit.STANDBY: "Wait in the Hangar for a Sortie.",
+	AirUnit.STANDBY: "Wait in the Hangar for a Sortie (or a Bomb run).",
 	UnitDuties.REFIT: "Refitting in the Hangar after a flight, which repairs them fully. Drag an aircraft here to refit it now. When done they go back to Intercept or Standby, whichever they were on.",
 }
 
@@ -64,7 +64,7 @@ func fill() -> void:
 	if hangar == null or not player.is_room_open(hangar):
 		add_note("Build a Hangar to train aircraft (Research: %s)." % player.get_room_lock_text(hangar) if hangar else "Build a Hangar to train aircraft.")
 		return
-	var note := UiStyle.note("Drag aircraft between the boxes. Sortie, then click a tile.")
+	var note := UiStyle.note("Drag aircraft between the boxes. Sortie (Bomb for a Bomber), then click a tile.")
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	note.custom_minimum_size.x = panel_width - 16
 	add(note)
@@ -116,7 +116,7 @@ func _make_zone(zone: String, units: Array) -> PanelContainer:
 	return box
 
 
-## An aircraft's small tile: its type and its Sortie button when it's free to
+## An aircraft's small tile: its type and its Sortie (Bomb) button when it's free to
 ## fly - or how long it has left refitting, Cancel for a flight it hasn't set
 ## out on, or Show while it's out. Drags to another place.
 func _make_aircraft_card(u: Unit, zone: String) -> PanelContainer:
@@ -139,7 +139,7 @@ func _make_aircraft_card(u: Unit, zone: String) -> PanelContainer:
 	lines.add_child(name_label)
 	var kind := "carpet_bomb" if u.can_take("carpet_bomb") else "sortie"
 	if _sortie_refusal(u) == "":
-		var sortie := UiStyle.make_button("Sortie", func() -> void: hud.mission_requested.emit(u, kind, 1))
+		var sortie := UiStyle.make_button("Bomb" if kind == "carpet_bomb" else "Sortie", func() -> void: hud.mission_requested.emit(u, kind, 1))
 		sortie.tooltip_text = MissionRegistry.target_hint(player, kind).capitalize() + ": click this, then the tile on the map." \
 			+ (" It comes off Intercept for the flight, and goes back on after refitting." if zone == AirUnit.INTERCEPT else "")
 		lines.add_child(sortie)

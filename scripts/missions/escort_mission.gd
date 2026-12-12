@@ -124,10 +124,14 @@ func get_invalid_reason(u: Unit) -> String:
 	if e == u:
 		return "can't escort itself"
 	if e is BattleGroupUnit and u.battle_group_id == e.id:
-		# Its own group's star, out on the group's mission (see
-		# BattleGroups._join_mission()) - but not as the group's own order,
-		# which would have the group following itself.
-		return "" if e.state == Unit.State.ON_MISSION else "a battle group can't escort its own star"
+		# Its own group's star, out on (or setting out on) the group's
+		# mission - the escorts of BattleGroups.give_mission(), which leave
+		# with it, or one joining later (see BattleGroups._join_mission()) -
+		# but not as the group's own order, which would have the group
+		# following itself.
+		var own_order := e.mission is BattleGroupMission and (e.mission as BattleGroupMission).group_kind == "escort:%d" % e.id
+		var going := e.state == Unit.State.ON_MISSION or (e.state == Unit.State.DEPLOYING and e.mission is BattleGroupMission)
+		return "" if going and not own_order else "a battle group can't escort its own star"
 	if e.state != Unit.State.IN_HUB and e.state != Unit.State.DEPLOYING:
 		return "%s has already left the hub" % e.display_name
 	if e.mission is EscortMission or (e.mission is BattleGroupMission and (e.mission as BattleGroupMission).group_kind.begins_with("escort:")):

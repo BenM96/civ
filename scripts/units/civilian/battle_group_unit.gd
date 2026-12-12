@@ -26,6 +26,11 @@ var group_number := 0
 ## Mission Briefing. (Waiting there by choice - Wait in Mission Briefing, or
 ## dragged in - is just being off duty, like any unit.)
 var regrouping := false
+## The player skipped its regroup (see BattleGroups.skip_regroup()): its star
+## waits in Mission Briefing though not everyone is home and healed, and its
+## next order goes to the units that are (BattleGroups.get_ready_members()).
+## Cleared by that order, or a new regroup.
+var regroup_skipped := false
 
 
 func _init() -> void:
@@ -50,11 +55,12 @@ func set_group_number(number: int) -> void:
 
 
 ## Any mission one of its units can do - except Regroup, which is for the
-## whole army rather than a group.
+## whole army rather than a group. After a skipped regroup, only the units
+## home, healed and free count (see BattleGroups.get_ready_members()).
 func can_take(kind: String) -> bool:
 	if kind == "regroup" or player == null:
 		return false
-	for u in player.battle_groups.get_members(self):
+	for u in player.battle_groups.get_ready_members(self):
 		if u.can_take(kind):
 			return true
 	return false
@@ -102,6 +108,7 @@ func to_dict() -> Dictionary:
 	var data := super()
 	data["group_number"] = group_number
 	data["regrouping"] = regrouping
+	data["regroup_skipped"] = regroup_skipped
 	return data
 
 
@@ -109,6 +116,7 @@ func load_dict(data: Dictionary) -> void:
 	super(data)
 	set_group_number(int(data["group_number"]))
 	regrouping = bool(data["regrouping"])
+	regroup_skipped = bool(data["regroup_skipped"])
 
 
 ## A five-pointed star around `c`, its points `r` out (and its inner

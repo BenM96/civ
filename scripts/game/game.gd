@@ -217,6 +217,11 @@ func _ready() -> void:
 		if reason != "":
 			hud.log_event("Can't send %s to the hub: %s" % [unit.display_name, reason])
 		hud.refresh())
+	hud.skip_regroup_requested.connect(func(group: Unit) -> void:
+		var reason := submit(Orders.skip_regroup(group))
+		if reason != "":
+			hud.log_event("Can't skip %s's regroup: %s" % [group.display_name, reason])
+		hud.refresh())
 	hud.skip_healing_requested.connect(func(unit: Unit) -> void:
 		var reason := submit(Orders.skip_healing(unit))
 		if reason != "":
@@ -449,14 +454,21 @@ func _show_battles(reports: Array[Dictionary]) -> void:
 	Unit.hold_air_return = true
 	await _moves_shown(MAX_MOVE_WAIT)
 	var skipping := false
-	for report: Dictionary in ours:
+	for run: Array in split_runs(ours):
+		var area := _run_area(run) if run.size() > 1 else []
 		if not skipping and not _game_over:
-			var center := Vector2.ZERO
-			for h: Vector2i in report["core"]:
-				center += map.hex_to_world(h)
-			camera.focus_on(center / report["core"].size())
-			skipping = await hud.play_battle(report, map)
-		_log_report(report)  # After its replay (or once skipped).
+			# Over to where it happened on the map, then it grows into the replay.
+			var shown: Array = area if not area.is_empty() else run[0]["hexes"]
+			var bounds := Rect2(map.hex_to_world(shown[0]), Vector2.ZERO)
+			for h: Vector2i in shown:
+				bounds = bounds.expand(map.hex_to_world(h))
+			await camera.glide_to(bounds.get_center())
+			await get_tree().create_timer(BATTLE_LOOK_TIME).timeout
+		for i in run.size():
+			var report: Dictionary = run[i]
+			if not skipping and not _game_over:
+				skipping = await hud.play_battle(report, map, area, _run_tiles(run, i, area), i == 0)
+			_log_report(report)  # After its replay (or once skipped).
 	Unit.hold_air_return = false
 	for colony: Player in map.players.values():
 		for u in colony.units:
@@ -531,6 +543,82 @@ static func group_by_place(reports: Array) -> Array:
 	var result: Array = []
 	for group: Array in groups:
 		result.append_array(group)
+	return result
+
+
+## How long the camera rests on a battle's place before its replay grows out
+## of the map.
+const BATTLE_LOOK_TIME := 0.3
+
+
+## Replays (in replay order - see group_by_place()) split into runs: each
+## run the replays in a row that happened in one place (see _same_place()),
+## which play as one - one area on the screen, one after another, without
+## closing in between (see Hud.play_battle()).
+static func split_runs(reports: Array) -> Array:
+	var runs: Array = []
+	for report: Dictionary in reports:
+		if not runs.is_empty() and (runs.back() as Array).any(func(other: Dictionary) -> bool: return _same_place(other, report)):
+			(runs.back() as Array).append(report)
+		else:
+			runs.append([report])
+	return runs
+
+
+## Every tile a run of replays shows: each one's tiles and the tiles round
+## where it happened.
+func _run_area(run: Array) -> Array:
+	var area: Array = []
+	for report: Dictionary in run:
+		var parts: Array = [report]
+		if report.has("bombing"):
+			parts.append(report["bombing"])
+		for part: Dictionary in parts:
+			for h: Vector2i in part["hexes"] + Hex.neighbors(part["core"][0]):
+				if map.has_tile(h) and not h in area:
+					area.append(h)
+	return area
+
+
+## What stands on the run's tiles that replay `index` has no snapshot of:
+## as the latest replay before it with one saw them, else the first after
+## it, else as the map has them now (see StructureStrikes.snapshot_area()).
+func _run_tiles(run: Array, index: int, area: Array) -> Dictionary:
+	var result := {}
+	if area.is_empty():
+		return result
+	var own := _snapshot_of(run[index])
+	var order: Array = []
+	for j in range(index - 1, -1, -1):
+		order.append(j)
+	for j in range(index + 1, run.size()):
+		order.append(j)
+	var missing: Array[Vector2i] = []
+	for h: Vector2i in area:
+		if own.has(h):
+			continue
+		for j: int in order:
+			var other := _snapshot_of(run[j])
+			if other.has(h):
+				result[h] = other[h]
+				break
+		if not result.has(h):
+			missing.append(h)
+	var now := StructureStrikes.snapshot_area(map, missing)
+	for h in now:
+		result[h] = now[h]
+	return result
+
+
+## A replay's own snapshot of its tiles: a battle's "tiles", a strike's
+## "area" (with a bombing run's), or {}.
+static func _snapshot_of(report: Dictionary) -> Dictionary:
+	var result: Dictionary = report.get("tiles", report.get("area", {})).duplicate()
+	if report.has("bombing"):
+		var bombed: Dictionary = report["bombing"].get("area", {})
+		for h in bombed:
+			if not result.has(h):
+				result[h] = bombed[h]
 	return result
 
 

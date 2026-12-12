@@ -28,6 +28,12 @@ func _init(p_player: Player) -> void:
 ## between them (see LineBuildMission).
 func start_builder_group(kind: String, target: Vector2i, more: int) -> void:
 	builder_group_order = {"kind": kind, "target": [target.x, target.y], "repeats": more}
+	# A new group job is a fresh order for everyone waiting in Mission
+	# Briefing - including Builders stood down earlier (e.g. taken off
+	# Medic or Mechanic duty, or recalled from an earlier job).
+	for u in player.units:
+		if u is Builder and u.needs_orders() and u.repeats_left == 0:
+			u.stood_down = false
 	_join_builder_group()
 
 
@@ -380,6 +386,8 @@ func repeat_orders() -> void:
 		var m := MissionRegistry.create(player, u.last_mission_kind, u.repeat_target)
 		if m != null and m.is_valid_for(u) and not player.can_afford(m.get_cost()):
 			continue  # Waits until it can afford it.
+		if m is RepairMission and player.fobs.is_besieged((m as RepairMission).target):
+			continue  # Waits until the siege is lifted.
 		var reason := "it isn't a mission any more" if m == null else Orders.get_invalid_reason(player, u, m)
 		var more := u.repeats_left
 		if reason == "" and not player.assign_mission(u, m):
