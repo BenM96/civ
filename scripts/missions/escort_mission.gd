@@ -18,6 +18,10 @@ extends Mission
 ## escortee has no more repeats of its order, nor do we. Fails if the
 ## escortee is lost.
 ##
+## Nobody escorts a unit on a duty inside a base (a Miner on Research, a
+## Builder on Medic or Mechanic duty - see works_in_base()), nor a Guard: the
+## order is refused, and an escort whose escortee takes up such a duty ends.
+##
 ## Escorting a battle group's star while the group besieges a target (its
 ## lead's SiegeMission has begun), it doesn't stand with the star but takes
 ## a post of its own round the target, spreading out with the besiegers (see
@@ -120,18 +124,31 @@ func get_invalid_reason(u: Unit) -> String:
 	if e == u:
 		return "can't escort itself"
 	if e is BattleGroupUnit and u.battle_group_id == e.id:
-		return ""  # Its own group's star, even out on the group's mission (see BattleGroups._join_mission()).
+		# Its own group's star, out on the group's mission (see
+		# BattleGroups._join_mission()) - but not as the group's own order,
+		# which would have the group following itself.
+		return "" if e.state == Unit.State.ON_MISSION else "a battle group can't escort its own star"
 	if e.state != Unit.State.IN_HUB and e.state != Unit.State.DEPLOYING:
 		return "%s has already left the hub" % e.display_name
-	if e.mission is EscortMission:
-		return "can't escort an escort"
+	if e.mission is EscortMission or (e.mission is BattleGroupMission and (e.mission as BattleGroupMission).group_kind.begins_with("escort:")):
+		return "can't escort an escort"  # (Two battle groups escorting each other would follow each other round for ever.)
 	if e.battle_group_id != 0:
 		return "%s moves with its battle group" % e.display_name
 	if e.flies:
 		return "can't escort an aircraft"
+	if e is GuardUnit:
+		return "Guards keep to their own duty at their base - there's nowhere to escort them"
+	if works_in_base(e):
+		return "%s is on %s, working inside a base - there's nothing to escort" % [e.display_name, e.mission.get_display_name()]
 	if e.mission and e.mission.get_move_phase() != MovePhase.NORMAL:
 		return "can't escort a unit on QRF duty"
 	return ""
+
+
+## Whether `e` is on a duty it does inside a base - a Miner on Research, a
+## Builder on Medic or Mechanic duty - so there's no reason to escort it.
+static func works_in_base(e: Unit) -> bool:
+	return e.mission is ResearchMission or e.mission is MedicMission  # (MechanicMission is a MedicMission.)
 
 
 ## Sets out after the escortee (which may itself follow someone, e.g. a
@@ -168,6 +185,11 @@ func _follow() -> void:
 		fail("%s was lost" % _who())
 		return
 	_who()  # Remember its name in case it's lost later.
+	if works_in_base(e):
+		# Put on a duty inside a base since we set out: nothing to escort.
+		unit.stop_repeats()
+		complete()
+		return
 	if e.is_in_world() and e.state == Unit.State.ON_MISSION:
 		_escortee_left = true
 	elif _escortee_left:

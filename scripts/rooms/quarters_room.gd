@@ -100,5 +100,5 @@ func process_turn(player: Player) -> void:
 		if unit.wait_turns_left > 0:
 			unit.state_changed.emit(unit)  # Show the new count.
 			continue
-		unit.set_room(MissionBriefingRoom.ID)
+		unit.set_room(player.get_ready_room(unit))  # A battle group's unit stays in its quarters: its group gives its orders.
 		player.unit_event.emit("%s is back from off duty and ready for orders" % unit.display_name)

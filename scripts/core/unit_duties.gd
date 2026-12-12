@@ -249,8 +249,10 @@ func is_regrouping(group: BattleGroupUnit = null) -> bool:
 ## the FOB it's based at - see Unit.base) and at full health (a hurt unit
 ## with nowhere to heal - no Med Bay or Garage yet - counts as healed), and
 ## not refitting or out on some other job. Units just given an order
-## (waiting to set out) count too - but not ones setting off to heal at the
-## hub (HealAtHubMission).
+## (waiting to set out) count too, and so do ones waiting at home on an order
+## they can be called off there (Unit.can_cancel_mission() - an escort whose
+## escortee hasn't left, or works at home): otherwise the regroup could wait
+## on them for ever. Not ones setting off to heal at the hub (HealAtHubMission).
 func is_regrouped(unit: Unit) -> bool:
 	if not unit.is_garrisoned() or unit.hex != unit.home_hex() or unit.refit_turns_left > 0:
 		return false
@@ -258,7 +260,8 @@ func is_regrouped(unit: Unit) -> bool:
 		return false  # Off to the hub to heal: not back until it's done.
 	if player.needs_healing(unit):
 		return false  # Still to heal (hurt with nowhere to heal it counts as healed).
-	return unit.mission == null or unit.mission is QrfMission or unit.mission is GuardMission or unit.state == Unit.State.DEPLOYING
+	return unit.mission == null or unit.mission is QrfMission or unit.mission is GuardMission \
+		or unit.state == Unit.State.DEPLOYING or unit.can_cancel_mission()
 
 
 ## How many of the regrouping units (the army's, or one battle group's) are
@@ -331,6 +334,8 @@ func _join_regroup() -> void:
 	for u in player.units:
 		var waiting := u.needs_orders() or (u.battle_group_id != 0 and u.state == Unit.State.IN_HUB \
 			and u.mission == null and u.refit_turns_left <= 0 and not player.needs_healing(u))
+		if u.hex != u.home_hex():
+			continue  # Away from its base (healed at the hub, say): walks back first (return_to_bases()) - the regroup only counts it there.
 		if waiting and u.can_take("regroup"):
 			var m := RegroupMission.new()
 			if u.can_accept_mission(m) and player.assign_mission(u, m):
@@ -395,15 +400,21 @@ func repeat_orders() -> void:
 ## based elsewhere - walk back to their base, setting off straight away
 ## (no mission, so no wait in the Airlock - see Unit.leave_for_home()). Last
 ## in repeat_orders(), so a duty they're taking up (QRF, Regroup), which
-## stands by at their base anyway, comes first.
+## stands by at their base anyway, comes first. Units waiting at an FOB or
+## depot that isn't their base go whatever room they're in (nothing there
+## treats them). And units walking home that are already standing there
+## (their base just moved to where they are) are home (Unit.arrive_if_home()).
 func return_to_bases() -> void:
 	for u in player.units:
+		if u.arrive_if_home():
+			continue  # Walking home and already there: its home just changed to where it stands.
 		if u.state != Unit.State.IN_HUB or u.mission != null or u.hex == u.home_hex():
 			continue
 		if u.rejoin_mission != null or u.repeats_left != 0 or u.refit_turns_left > 0:
 			continue
-		if u.room_id != player.get_ready_room(u) or u.return_hex() != u.home_hex():
-			continue  # Healing, or off duty: not yet.
+		var at_hub := u.hex == player.hex
+		if at_hub and (u.room_id != player.get_ready_room(u) or u.return_hex() != u.home_hex()):
+			continue  # Healing, or off duty: not yet. (At an FOB or depot that isn't its base nothing treats it, whatever room it's in: it goes.)
 		if u.is_injured() and u.hex == player.hex and player.get_healing_room_for(u) != null:
 			continue  # Still being healed here: a battle group's armour waits in the Garage, which is also where it's repaired.
 		if player.fobs.is_locked_in(u):

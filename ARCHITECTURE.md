@@ -160,9 +160,14 @@ Game._ready()
   (`UnitDuties.return_to_bases()`). These never give a unit waiting in
   Mission Briefing an order; rules that do (repeats, duties, Builder jobs)
   run only in the Hub step. "Still to heal" everywhere is
-  `Player.needs_healing()`. `tools/fuzz_ready.gd` plays random player
-  actions and checks nothing is left stuck - run it after changing any of
-  these rules.
+  `Player.needs_healing()`. A battle group's units always share its base
+  (`BattleGroups.update_group()` puts them back on it), and a unit walking
+  home that's already standing there arrives (`Unit.arrive_if_home()`).
+  `tools/fuzz_ready.gd` plays a whole game - the AIs for real, our colony
+  with random orders of every kind - and checks every colony for units,
+  battle groups, aircraft, Builders and regroups left stuck. Run it (a few
+  seeds) after changing any of these rules:
+  `godot --headless --path . -s res://tools/fuzz_ready.gd -- seed=1 turns=200`.
 * If auto-skip is on and `Attention` reports nothing waiting, nobody is
   in enemy territory, and something is under way, `_process()` ends the
   turn by itself.
@@ -179,7 +184,7 @@ Game._ready()
 | 6 | Work | `Player.units_work()` → `Unit.do_work()` → `Mission.work()` | Units that didn't move this turn build, harvest, demolish or capture |
 | 7 | Production | `Player.produce()` | Extractors deliver, Research adds Electrum, buildings produce |
 | 8 | Hub | `Player.run_hub()` | Research finishes, buildings finish, training moves on, `Room.process_turn()` (heal, refit, wait timers), FOB healing, Guard Rooms (`Fobs.update_guards()`: Guards heal, new ones arrive), the army's regroup check, battle groups (`BattleGroups.update()`: their own regroups), `repeat_orders()` (duties are taken up again from `Unit.rejoin_mission`, regroup joins, repeats, builder group), then `settle()` |
-| 9 | Starvation | `Player.starve()` | Biomass production below zero: one unit dies (seeded RNG) |
+| 9 | Starvation | `Player.starve()` | Biomass production below zero: one unit dies (seeded RNG); a colony that lost or hurt a unit settles again (`Player.settle()`) |
 | 10 | Victory | `_winners()`, `Player.is_wiped_out()` | Control-point win, eliminations |
 | 11 | Next turn | `Player.finish_turn()` | Network recalculated, `turn += 1`, `Attention.new_turn()` |
 

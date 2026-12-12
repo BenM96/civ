@@ -700,8 +700,21 @@ func start_turn() -> void:
 	_check_mission_end()
 	if state == State.RETURNING and flies:
 		fly_to(player.hex)  # Normally home already (see return_from_air()).
+	elif arrive_if_home():
+		pass
 	elif state == State.RETURNING and (not has_destination() or _path.back() != return_hex()):
 		set_destination(return_hex())  # Home may have changed (healed, base lost); if cut off, try again next turn.
+
+
+## A unit walking home that's already standing there - home changed under
+## it, e.g. its base moved to the hub as it passed through - is home (a
+## path to where it stands would be empty, so it would never arrive).
+## Returns whether it arrived. See also UnitDuties.return_to_bases().
+func arrive_if_home() -> bool:
+	if state != State.RETURNING or flies or hex != return_hex():
+		return false
+	_arrive_home()
+	return true
 
 
 ## Ordered out from its hub, FOB or depot while it's besieged: it stays in

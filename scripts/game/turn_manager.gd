@@ -217,6 +217,7 @@ func resolve() -> void:
 		var report := player.economy.starve(rng)
 		if not report.is_empty():
 			starvations.append([player, report])
+			player.settle()  # A unit hurt or lost: e.g. its battle group isn't all home and healed any more.
 
 	# 10. Victory
 	var winners := _winners()

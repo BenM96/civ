@@ -113,8 +113,31 @@ func get_invalid_reason(u: Unit) -> String:
 	return ""
 
 
+func prepare() -> void:
+	if _base_gone():
+		return
+	super()
+
+
 ## There: it's based here now, and done - so it's home straight away.
 func on_arrived() -> void:
+	if _base_gone():
+		return
 	unit.base = target if target != unit.player.hex else null
 	complete()
+
+
+## Its new base was destroyed or captured before it got there: the rebase
+## fails, any duty it was posted there for with it, and it heads home - to
+## its battle group's base if it's in one (the group itself was based there
+## straight away, and is back at the hub now - see Fobs.check_bases()).
+func _base_gone() -> bool:
+	if unit.player.fobs.is_valid_base(target):
+		return false
+	unit.then_duty = ""
+	var group := unit.player.battle_groups.get_group_of(unit)
+	if group:
+		unit.base = group.base
+	fail("%s is gone" % _place_name())
+	return true
 

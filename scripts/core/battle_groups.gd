@@ -605,6 +605,13 @@ func update_group(group: BattleGroupUnit) -> void:
 	for u in get_members(group):
 		if u.get_rejoin_kind() != "regroup":
 			u.rejoin_mission = null  # The group decides what they do next.
+		if u.base != group.base:
+			# Always based with its group - e.g. one whose own Rebase to the
+			# group's new base was called off, or that broke and ran home on
+			# the way: it walks there once it's free (see
+			# UnitDuties.return_to_bases()).
+			u.base = group.base
+		_drop_stale_escort(group, u)
 		_send_to_heal(u)
 	if group.mission is QrfMission and group.state == Unit.State.ON_MISSION:
 		_join_qrf(group)
@@ -635,6 +642,18 @@ func update_group(group: BattleGroupUnit) -> void:
 			player.unit_event.emit("%s is home, healed and ready for orders in Mission Briefing" % group.display_name)
 
 
+## A unit sent out to escort its star (it joined while the group was out - see
+## _join_mission()) that hasn't left by the time the group is home with no
+## orders has nothing to escort: it's called off and the unit stays home.
+func _drop_stale_escort(group: BattleGroupUnit, u: Unit) -> void:
+	if group.state != Unit.State.IN_HUB or group.mission != null:
+		return
+	if not u.mission is EscortMission or (u.mission as EscortMission).escortee_id != group.id or not u.can_cancel_mission():
+		return
+	if player.cancel_mission(u):
+		player.unit_event.emit("%s stays home: %s is back already" % [u.display_name, group.display_name])
+
+
 ## A hurt unit of a group waiting at home (with nothing to do) goes off to be
 ## healed: in the hub, to its healing room; inside the group's FOB, to the
 ## FOB's Med Bay while a Medic is there (armour: its Workshop, while a
@@ -649,6 +668,8 @@ func _send_to_heal(unit: Unit) -> void:
 			unit.set_room(room)
 			player.unit_event.emit("%s is hurt and went to the %s at %s" % [unit.display_name, Fobs.get_room_name(room), player.fobs.place_name(unit.hex)])
 		return
+	if unit.hex != player.hex:
+		return  # Waiting somewhere that isn't its base (its base just changed): it walks home first (see UnitDuties.return_to_bases()).
 	var healer := player.get_healing_room_for(unit)
 	if healer and unit.room_id != healer.id:
 		unit.set_room(healer.id)
