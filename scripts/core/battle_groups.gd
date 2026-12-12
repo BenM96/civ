@@ -509,7 +509,7 @@ func rebase_group(group: BattleGroupUnit, at: Vector2i) -> String:
 		_move_star_home(group)
 		group.set_room(room)
 	for u in units:
-		if u.state == Unit.State.IN_HUB and u.mission == null and u.hex != at and not u.is_injured() \
+		if u.state == Unit.State.IN_HUB and u.mission == null and u.hex != at and not player.needs_healing(u) \
 				and u.refit_turns_left <= 0:
 			u.leave_for_home()  # Straight there, no Airlock.
 	player.unit_event.emit("%s is now based at %s" % [group.display_name, player.fobs.place_name(at)])
@@ -662,7 +662,7 @@ func _join_qrf(group: BattleGroupUnit) -> void:
 	for u in get_members(group):
 		if not u.is_garrisoned() or u.mission != null or u.state != Unit.State.IN_HUB:
 			continue
-		if u.is_injured() and player.get_healing_room_for(u) != null:
+		if player.needs_healing(u):
 			continue
 		if not u.can_take(QrfMission.kind_name()):
 			continue
@@ -687,7 +687,7 @@ func _join_mission(group: BattleGroupUnit) -> void:
 		return
 	var target: Variant = get_siege_target(group)
 	for u in get_members(group):
-		if u.state != Unit.State.IN_HUB or u.mission != null or u.refit_turns_left > 0 or u.is_injured():
+		if u.state != Unit.State.IN_HUB or u.mission != null or u.refit_turns_left > 0 or player.needs_healing(u):
 			continue
 		if u.joining_group or player.fobs.is_locked_in(u):
 			continue

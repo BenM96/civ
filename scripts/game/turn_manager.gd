@@ -28,7 +28,8 @@ extends Node
 ##                    progresses and the hub rooms work on their units
 ##                    (the Med Bay and Garage heal, the Hangar refits), and
 ##                    units back in Mission Briefing with a repeating order
-##                    are given it again.
+##                    are given it again; then everything settles (see
+##                    Player.settle(), which also runs after every order).
 ##   9. Starvation  - a colony whose biomass production is below zero (it
 ##                    makes less than its units eat) has one unit lose 1 HP:
 ##                    the most injured first, Builders and the Miner last;

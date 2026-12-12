@@ -256,7 +256,7 @@ func is_regrouped(unit: Unit) -> bool:
 		return false
 	if unit.mission is HealAtHubMission:
 		return false  # Off to the hub to heal: not back until it's done.
-	if unit.is_injured() and (player.fobs.heals(unit) or player.get_healing_room_for(unit) != null):
+	if player.needs_healing(unit):
 		return false  # Still to heal (hurt with nowhere to heal it counts as healed).
 	return unit.mission == null or unit.mission is QrfMission or unit.mission is GuardMission or unit.state == Unit.State.DEPLOYING
 
@@ -330,7 +330,7 @@ func _join_regroup() -> void:
 		return
 	for u in player.units:
 		var waiting := u.needs_orders() or (u.battle_group_id != 0 and u.state == Unit.State.IN_HUB \
-			and u.mission == null and u.refit_turns_left <= 0 and not (u.is_injured() and player.get_healing_room_for(u) != null))
+			and u.mission == null and u.refit_turns_left <= 0 and not player.needs_healing(u))
 		if waiting and u.can_take("regroup"):
 			var m := RegroupMission.new()
 			if u.can_accept_mission(m) and player.assign_mission(u, m):

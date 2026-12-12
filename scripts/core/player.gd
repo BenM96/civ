@@ -190,6 +190,10 @@ const BASE_BUILDER_LIMIT := 1
 ## (see get_refit_turns()).
 const REFIT_TURNS_PER_HP := 2
 
+## The most times settle() runs its rules before giving up (each round can
+## set off the next - a unit healed, so its group is ready...).
+const SETTLE_ROUNDS := 5
+
 ## The hub's rooms (see Room). Every unit in the hub is in one of them.
 var rooms: Array[Room] = Room.create_all()
 
@@ -1251,6 +1255,51 @@ func run_hub() -> void:
 	check_regroup()
 	battle_groups.update()
 	repeat_orders()
+	settle()  # Whatever the orders just handed out led to.
+
+
+## Settling: after anything changes our units - an order (see
+## Orders.submit()) or the Hub step - the rules that follow from it are run
+## straight away, rather than waiting for the next Hub step, until nothing
+## more changes:
+##   - the army's regroup ends once everyone is home and healed
+##     (check_regroup());
+##   - battle groups sort themselves out (BattleGroups.update()): hurt
+##     units off to heal, units joining their group's QRF or mission, its
+##     regroup, and its star to Mission Briefing once everyone's ready;
+##   - units at home somewhere other than their base set off for it
+##     (UnitDuties.return_to_bases()).
+## None of these gives a unit waiting in Mission Briefing an order (the only
+## one they move is a unit whose base has just changed, walking there - e.g.
+## one taken out of a battle group inside an FOB). The rules that do (repeat
+## orders, duties taken up again, Builder jobs, Guards - see
+## repeat_orders()) run only in the Hub step, so they never take a unit the
+## player is about to give orders to.
+func settle() -> void:
+	for i in SETTLE_ROUNDS:
+		var before := _settle_signature()
+		check_regroup()
+		battle_groups.update()
+		duties.return_to_bases()
+		if _settle_signature() == before:
+			return
+
+
+## What settle() can change, to tell when it's done.
+func _settle_signature() -> int:
+	var parts := [regroup_active]
+	for u in units:
+		parts.append([u.id, u.state, u.room_id, u.mission.get_kind() if u.mission else "", u.base,
+			u.battle_group_id, (u as BattleGroupUnit).regrouping if u is BattleGroupUnit else false])
+	return hash(parts)
+
+
+## Whether hurt `unit` still has healing to do: it's hurt, and its FOB or
+## the hub would heal it (not if it skipped healing, or there's nowhere to
+## heal it). The one test of "healed enough to go" for regroups, battle
+## groups and the rest.
+func needs_healing(unit: Unit) -> bool:
+	return unit.is_injured() and (fobs.heals(unit) or get_healing_room_for(unit) != null)
 
 
 ## See UnitDuties.start_builder_group().

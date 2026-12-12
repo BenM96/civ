@@ -216,6 +216,9 @@ const GUARD_REFUSAL := "Guards follow their own standing orders - the only order
 func submit(faction: int, order: Dictionary) -> String:
 	var reason := _carry_out(faction, order)
 	if reason == "":
+		var player := get_player(faction)
+		if player and not player.collapsed:
+			player.settle()  # What follows from it happens now, not at the end of the turn.
 		carried_out.emit(faction, order)
 	return reason
 
