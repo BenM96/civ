@@ -6,10 +6,11 @@ extends Camera2D
 @export var zoom_factor := 1.15
 @export var min_zoom := 0.35
 @export var max_zoom := 2.5
-## The longest frame the keyboard pan moves for. A frame that takes longer
-## (the game was busy) moves the camera this much instead of jumping it the
-## whole way, so panning stays smooth.
-const MAX_PAN_STEP_SECONDS := 1.0 / 30.0
+## The longest frame the keyboard pan moves for. The pan moves with the real
+## frame time, so its speed stays steady when some frames are slow (e.g. while
+## a turn auto-plays); only a real stall (loading, a long freeze) is cut short
+## so the camera doesn't leap across the map.
+const MAX_PAN_STEP_SECONDS := 0.1
 
 var _bounds := Rect2()
 var _dragging := false
