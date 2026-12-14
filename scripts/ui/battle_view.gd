@@ -223,6 +223,8 @@ func setup(report: Dictionary, map: HexMap) -> void:
 			"heading": 0.0, "burning": false}
 	_assault = report.get("kind", "battle") == "assault"
 	_sally = report.get("kind", "battle") == "sally"
+	if _assault:
+		_start_outside()
 	var shots: int = report["events"].size()
 	_speed = clampf(float(MAX_SHOTS_AT_FULL_TIME) / maxf(shots, 1.0), 0.35, 1.0)
 
@@ -385,16 +387,24 @@ func _shown_hexes() -> Array:
 	return hexes
 
 
-## An assault, from outside: the structure on its tile and the attackers
-## around it; they walk up to it from where they stood, like Infantry going
-## to lay dynamite (see StrikeView), and gather at its door. Then it cuts
-## inside (_storm_in()). Anyone inside an FOB isn't seen out here.
-func _walk_up() -> void:
+## An assault is seen from outside from its very first frame (set up
+## before it's first laid out or drawn), so the room it cuts to never
+## shows early: the defenders on the structure's tile are inside, unseen.
+func _start_outside() -> void:
 	_exterior = true
 	var core: Vector2i = _report["core"][0]
 	for id in _units:
 		if _report["units"][id]["hex"] == core:
 			_units[id]["alpha"] = 0.0  # Inside.
+
+
+## An assault, from outside: the structure on its tile and the attackers
+## around it; they walk up to it from where they stood, like Infantry going
+## to lay dynamite (see StrikeView), and gather at its door. Then it cuts
+## inside (_storm_in()). Anyone inside an FOB isn't seen out here.
+func _walk_up() -> void:
+	_start_outside()
+	var core: Vector2i = _report["core"][0]
 	_layout()
 	var c := _hex_center(core)
 	var attackers := _side_ids(int(_report["attacker"]))
@@ -906,7 +916,9 @@ func _shoot(event: Dictionary) -> void:
 	if shooter["air"]:  # Turns to face its target.
 		shooter["heading"] = (_unit_pos(target) - _unit_pos(shooter)).angle() + PI / 2.0
 	# The shooter pulses (and fires)...
-	var kind: String = "bullet" if _assault else _report["units"][event["from"]].get("shot", "bullet")  # Storming keeps plain bullets.
+	var kind: String = _report["units"][event["from"]].get("shot", "bullet")
+	if _assault and kind != "spray":
+		kind = "bullet"  # Storming is small arms: bullets, or a burst from those that spray.
 	_sound(KIND_SOUNDS.get(kind, "shot_rifle"))
 	await _animate(PULSE_TIME, func(t: float) -> void: shooter["scale"] = 1.0 + 0.3 * sin(t * PI))
 	# ...its shot flies (between them as they are now - they may be running)...

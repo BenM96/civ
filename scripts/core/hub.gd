@@ -2,8 +2,8 @@ class_name Hub
 extends RefCounted
 ## A colony's central hub as a base with health (Player.hub), like its FOBs
 ## (see Fobs): enemy Infantry demolish it from next door and Bombers bomb it,
-## 1 health at a time (see DemolitionBuildable); at 0 the colony is knocked
-## out (Player.is_wiped_out()). The colony can repair it, 1 health a turn for
+## 1 health at a time (see DemolitionBuildable); at 0 it can be stormed, which
+## knocks the colony out (Player.is_wiped_out()). The colony can repair it, 1 health a turn for
 ## REPAIR_COST. Drawn by HubView; Player passes calls on to it.
 
 ## What the hub is called on the map.

@@ -257,3 +257,39 @@ Suggested next steps
 - Make takeovers commit once the assault has started, then retest tk.
 - Make tk the game's AI (it is all in separate version folders now, so
   base is untouched until you decide).
+
+
+ROUNDS 12-14 (December 2026): tk_army, hop, tk_army_e
+=====================================================
+Each round: 4 games of up to 1500 turns, 5 colonies, seats rotated.
+Figures are per colony at the end (collapsed colonies count as 0).
+
+Round 12 - versions=hop,tk,base,hop,tk (seeds 2001-2004)
+Version  Games  Extractors  Units  Collapsed
+tk         8       27        42     0 of 8
+base       4       27        43     0 of 4
+hop        8       14        26     1 of 8
+
+Round 13 - versions=tk_army,tk,hop,tk,tk_army (seeds 3001-3004)
+Version  Games  Extractors  Units  Damage  Collapsed
+tk_army    8       31        49     1330    1 of 8
+tk         8       17        31      560    1 of 8
+hop        4        8        17      780    1 of 4
+
+Round 14 - versions=tk_army_e,tk_army,tk,tk_army_e,tk_army (seeds 4001-4004)
+Version    Games  Extractors  Units  Collapsed
+tk_army      8       27        44     1 of 8
+tk           4       17        36     0 of 4
+tk_army_e    8       12        24     3 of 8
+
+Conclusions
+1. tk_army (tk + units before buildings once it has a Barracks and a Med
+   Bay, an even mix of every unit it can train, and raiding whenever its
+   army is at full health) beat tk in both rounds it played: about 29
+   extractors and 46 units against tk's 17 and 33. It is the game's AI now.
+2. Depot hopping (hop: take the cost-1 band, then a depot in the cost-3
+   band covering the most deposits, repeat) grew far slower than tk's
+   regions (FOB, then depot, then extractors).
+3. Electrum counting 4 in a region and ignoring deposits of a resource
+   with 30+ in store (tk_army_e) made tk_army weaker: fewer extractors,
+   and 3 of 8 colonies collapsed.

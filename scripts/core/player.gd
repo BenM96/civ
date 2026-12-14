@@ -88,8 +88,7 @@ var hex: Vector2i
 
 var map: HexMap
 
-## Eliminated (lost every unit with none in training, or its hub was
-## stormed - see hub_taken): no turns, its hub left standing as a ruin (or
+## Eliminated (its hub was stormed - see hub_taken): no turns, its hub left standing as a ruin (or
 ## gone), only the Guards in its FOBs and depots left (see collapse()).
 var collapsed := false
 ## Its hub was stormed by besiegers (see Assaults): it's knocked out, and the
@@ -1364,10 +1363,11 @@ func repeat_orders() -> void:
 	duties.repeat_orders()
 
 
-## Out of the game (see TurnManager): the hub knocked out (no health left),
-## or no units left and none in training.
+## Out of the game (see TurnManager): its hub stormed. Losing every unit
+## isn't the end: a Miner costs nothing to train, so it can always start
+## again.
 func is_wiped_out() -> bool:
-	return hub_taken or (units.is_empty() and training_queue.is_empty())
+	return hub_taken
 
 
 # --- Hub health --------------------------------------------------------------

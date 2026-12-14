@@ -549,9 +549,51 @@ func belt_owner(h: Vector2i) -> int:
 	return player.id if player else Faction.NONE
 
 
-## Belts only link up with the same faction's belts, extractors and hub.
+## Belts only link up with the same faction's belts, extractors and hub -
+## and abandoned ones (Faction.NONE) with abandoned ones and the ruin of a
+## collapsed colony's hub (see is_abandoned_belt()).
 func connects_belt(h: Vector2i, owner_faction: int) -> bool:
+	if owner_faction == Faction.NONE:
+		return is_abandoned_belt(h)
 	return has_tile(h) and belt_owner(h) == owner_faction
+
+
+## A collapsed colony's belt or extractor (left to nobody - see
+## Player.collapse()), or its ruined hub: drawn greyed out, still linked up
+## as they were.
+func is_abandoned_belt(h: Vector2i) -> bool:
+	var tile := get_tile(h)
+	if tile == null:
+		return false
+	if Structure.carries_resources(tile.structure):
+		return tile.structure_owner == Faction.NONE
+	var player := get_player_at(h)
+	return player != null and player.collapsed
+
+
+## No belt links drawn on a tile (see drawn_belt_owner()).
+const NO_BELT := -2
+
+
+## Whose belt links the map draws on `h`: a faction's, Faction.NONE for
+## abandoned ones (see is_abandoned_belt()), or NO_BELT. Belts and
+## extractors always draw (linking to whatever's next to them); a hub only
+## its half of its links to belts.
+func drawn_belt_owner(h: Vector2i) -> int:
+	var tile := get_tile(h)
+	if tile == null:
+		return NO_BELT
+	if is_abandoned_belt(h):
+		if Structure.carries_resources(tile.structure) or Hex.neighbors(h).any(func(n: Vector2i) -> bool:
+				return get_tile(n) != null and Structure.carries_resources(get_tile(n).structure) and is_abandoned_belt(n)):
+			return Faction.NONE
+		return NO_BELT
+	var owner_faction := belt_owner(h)
+	if owner_faction == Faction.NONE:
+		return NO_BELT
+	if Structure.carries_resources(tile.structure) or has_belt_neighbour(h, owner_faction):
+		return owner_faction
+	return NO_BELT
 
 
 func has_belt_neighbour(h: Vector2i, owner_faction: int) -> bool:

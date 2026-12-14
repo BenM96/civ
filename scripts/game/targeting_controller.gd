@@ -82,11 +82,20 @@ func on_left_click() -> void:
 
 
 ## Our units out on the map at `h` (not inside an FOB), for the unit popup.
+## On our hub or one of our bases, only those standing on it, not in it:
+## passing through on the way somewhere (on the way home to another base,
+## say, or still walking to their mission). Those inside are in its panel.
 func _our_units_at(h: Vector2i) -> Array[Unit]:
 	var result: Array[Unit] = []
+	var tile := game.map.get_tile(h)
+	var base := h == game.local_player.hex \
+			or (tile != null and Fobs.is_base_type(tile.structure) and tile.structure_owner == game.local_player.id)
 	for u in game.map.get_units_at(h):
-		if u.player == game.local_player:
-			result.append(u)
+		if u.player != game.local_player:
+			continue
+		if base and not (u.state == Unit.State.RETURNING or u.has_destination()):
+			continue  # In it, not just on it.
+		result.append(u)
 	return result
 
 

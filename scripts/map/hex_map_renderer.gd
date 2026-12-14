@@ -218,12 +218,11 @@ func _draw_features(hexes: Array[Vector2i]) -> void:
 				_draw_rubble_on_deposit(Hex.to_pixel(h, map.hex_size))
 	# Belt links, then extractor rigs on top of their deposits.
 	for h in hexes:
-		var owner_faction := map.belt_owner(h)
-		if owner_faction == Faction.NONE:
-			continue
 		# Belts and extractors always draw (linking to whatever's next to them,
-		# hub included); a hub tile only draws its half of links to belts.
-		if Structure.carries_resources(map.tiles[h].structure) or map.has_belt_neighbour(h, owner_faction):
+		# hub included); a hub tile only draws its half of links to belts. A
+		# collapsed colony's stay, greyed out (see HexMap.drawn_belt_owner()).
+		var owner_faction := map.drawn_belt_owner(h)
+		if owner_faction != HexMap.NO_BELT:
 			ConveyorBuildable.draw_belt_links(_canvas, map, h, owner_faction)
 	for h in hexes:
 		if map.tiles[h].structure == Structure.Type.EXTRACTOR:

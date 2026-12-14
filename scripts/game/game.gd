@@ -649,7 +649,8 @@ static func merge_bombing(reports: Array) -> Array:
 ## A replay's result in the event log (and its bombing run's - see
 ## merge_bombing()).
 func _log_report(report: Dictionary) -> void:
-	hud.log_event(report["message"])
+	for message: String in report.get("messages", [report["message"]]):  # Several demolitions in one replay.
+		hud.log_event(message)
 	if report.has("bombing"):
 		hud.log_event(report["bombing"]["message"])
 
@@ -735,8 +736,8 @@ func _on_win_goal_reached(winners: Array[Player]) -> void:
 	hud.show_winner(title, message, color)
 
 
-## Losing every unit (with none in training), or the hub's health, knocks a
-## colony out, and it collapses. For the local player that's a loss (even if
+## Having its hub stormed knocks a colony out, and it collapses (losing every
+## unit doesn't - see Player.is_wiped_out()). For the local player that's a loss (even if
 ## others went on the same turn). For any other colony there's a triumphant
 ## popup if our Infantry knocked its hub out; once only the local player's
 ## team is left, they win.
@@ -746,40 +747,30 @@ func _on_colonies_eliminated(eliminated: Array[Player]) -> void:
 	if turns.showing_battles:
 		await battles_shown  # The replays that led to it (the assault, say) come first.
 	if local_player in eliminated:
-		var hub_destroyed := local_player.hub_taken
 		var by := Faction.get_display_name(local_player.last_attacker.id).to_lower() if local_player.last_attacker else "enemy"
 		for colony in eliminated:
 			turns.remove_colony(colony)
 			colony.collapse()
-		if hub_destroyed:
-			camera.focus_on(local_player.global_position)
-			_end_game("Hub Stormed",
-				"The %s's Infantry have stormed your hub (turn %d) - it's their FOB now. Your colony is lost." % [by, turns.turn],
-				Color(1.0, 0.25, 0.2))
-			hud.log_event("Your hub has been stormed - your colony is lost.")
-		else:
-			_end_game("Colony Lost",
-				"Your colony has no units left (turn %d)." % turns.turn,
-				Color(1.0, 0.4, 0.35))
-			hud.log_event("Your last unit is gone - your colony is lost.")
+		camera.focus_on(local_player.global_position)
+		_end_game("Hub Stormed",
+			"The %s's Infantry have stormed your hub (turn %d) - it's their FOB now. Your colony is lost." % [by, turns.turn],
+			Color(1.0, 0.25, 0.2))
+		hud.log_event("Your hub has been stormed - your colony is lost.")
 		return
 	for colony in eliminated:
 		turns.remove_colony(colony)
 		colony.collapse()
 		var colony_name := Faction.get_display_name(colony.id).to_lower()
-		if colony.hub_taken:
-			var by := colony.last_attacker
-			if by == local_player:
-				hud.log_event("We stormed the %s's hub - it has collapsed, and the hub is our FOB now!" % colony_name)
-				events.hub_hits.erase("%d:%d" % [local_player.id, colony.id])  # The popup says it all.
-				turns.paused = true  # Until the popup is closed.
-				camera.focus_on(colony.global_position)
-				hud.show_colony_destroyed(colony_name)
-			else:
-				hud.log_event("The %s's hub was stormed%s - it has collapsed." % [colony_name,
-					" by the %s" % Faction.get_display_name(by.id).to_lower() if by else ""])
+		var by := colony.last_attacker
+		if by == local_player:
+			hud.log_event("We stormed the %s's hub - it has collapsed, and the hub is our FOB now!" % colony_name)
+			events.hub_hits.erase("%d:%d" % [local_player.id, colony.id])  # The popup says it all.
+			turns.paused = true  # Until the popup is closed.
+			camera.focus_on(colony.global_position)
+			hud.show_colony_destroyed(colony_name)
 		else:
-			hud.log_event("The %s has lost every unit and collapsed." % colony_name)
+			hud.log_event("The %s's hub was stormed%s - it has collapsed." % [colony_name,
+				" by the %s" % Faction.get_display_name(by.id).to_lower() if by else ""])
 	if local_player in turns.players and turns.players.all(local_player.is_ally):
 		_end_game("Victory",
 			"Every rival colony has collapsed. Mars is yours (turn %d)." % turns.turn,

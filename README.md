@@ -60,13 +60,13 @@ icon then "5 (+1)" (hover over one for its name), then your command points
 - **Win:** be the first colony with command points on a majority (more than half) of the control points
   at the end of a turn, each one linked to your hub by conveyor belts (see
   Control points). You can keep playing afterwards.
-- **Lose:** your colony has no units left and none in training, or your
-  hub is stormed (see Sieges).
-- A rival that loses all its units (with none in training) or its hub
-  collapses. Its units vanish - except the Guards inside its FOBs and
+- **Lose:** your hub is stormed (see Sieges). Losing every unit doesn't
+  knock you out: you can always train a Miner and start again.
+- A rival whose hub is stormed collapses. Its units vanish - except the Guards inside its FOBs and
   Supply Depots, which stay there on duty, so those still have to be
   besieged to take them. Its other structures are left to nobody (no
-  longer anyone's territory, so units on them don't stop Skip idle turns). Outlast every rival and you also win.
+  longer anyone's territory, so units on them don't stop Skip idle turns);
+  its belts stay on the map, greyed out and linked as they were. Outlast every rival and you also win.
 
 ### Teams
 
@@ -826,7 +826,7 @@ shot, on its tiles as the map shows them - belts, extractors, FOBs and all. Each
 Anti-Aircraft Guns and Fighters a machine-gun spray, Tanks a big shell,
 Fighter Bombers and Stinger Infantry missiles, and everyone else a single
 bullet (looks only - it doesn't change the damage; storming a hub, FOB or
-depot shows plain bullets). The top of the screen shows each side's initiative (highest fires
+depot shows bullets, or a spray from those that have one). The top of the screen shows each side's initiative (highest fires
 first). **Skip** jumps to the end of one battle; **Skip all battles** (or
 **Space**) skips the rest for that turn at once. Replays are grouped by
 place: whatever happened on the same tiles plays together, in the order it
@@ -879,7 +879,10 @@ battles (when it's your structure or your units, or you can see it):
   set it off (by walking into the siege), they walk into view first; then
   the garrison bursts out of it one at a time as each joins the fight.
 Every unit that did the same thing to the same structure that turn is in
-one replay, and anyone else standing nearby watches.
+one replay, and anyone else standing nearby watches. Belts and extractors
+one colony blows up close together (2 tiles apart or less, or round the same
+besieged base) play as one replay: everyone runs to their own target and
+they all go up at once.
 
 ### Missions
 

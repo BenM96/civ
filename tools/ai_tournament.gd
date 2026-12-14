@@ -55,7 +55,6 @@ func _initialize() -> void:
 		winners = w.map(func(p: Player) -> int: return p.id)
 		stopped = true)
 	game.tutorials.set_enabled(false)
-	game.alerts.hurt_alerts_off = true
 	game.add_ai(game.local_player)
 	print("seats: ", game.players.map(func(p: Player) -> String: return "%d:%s" % [p.id, p.ai_version]))
 

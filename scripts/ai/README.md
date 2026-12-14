@@ -5,8 +5,8 @@ person: it only gives orders through `Orders`, pays the same costs, and its
 units walk out and back on their own. Its dice are seeded from the map seed,
 the turn and the colony, so the same game always plays out the same way.
 
-The game uses the **`tk`** AI (`AiVersions.GAME_AI`). It came out best in
-the tests below.
+The game uses the **`tk_army`** AI (`AiVersions.GAME_AI`): `tk` (below)
+with a different army. It came out best in the tests below.
 
 ## The base AI (`scripts/ai/`)
 
@@ -55,7 +55,7 @@ To make a new version:
 
 To change which AI the game uses, set `AiVersions.GAME_AI`.
 
-### The `tk` AI (the game's AI)
+### The `tk` AI
 
 `tk` is built from these layers:
 
@@ -100,6 +100,46 @@ To change which AI the game uses, set `AiVersions.GAME_AI`.
    - Every 25 turns it checks that its army can still win; if not, it
      drops the area rather than leave the army waiting.
 
+### The `tk_army` AI (the game's AI), and `hop` and `tk_army_e`
+
+`tk_army` is `tk` with a different army:
+
+- **Army before buildings.** Once it has a Barracks and a Med Bay, it
+  trains (or saves for) its next unit before ordering hub buildings.
+- **An even mix.** It trains the unit it has fewest of, among every
+  fighting unit it can train (saving up if need be).
+- **Raids when healthy.** If `tk`'s raid rule sent nobody, and every land
+  fighting unit it has is at full health (so nothing is threatening it),
+  the party at home (at least 2, with Infantry) raids anyway: the target
+  with the fewest defenders. Not while gathering for a takeover.
+
+`hop` is `tk_army` with a different way of growing:
+
+- **Depot hopping instead of regions.** It takes every deposit within the
+  cheapest price band of the hub or one of its depots (build distance 5 or
+  less, where foundations and belts cost 1), cheapest first. With none
+  left there, it puts a Supply Depot on a tile in the next band (distance
+  6–10, cost 3) where it brings the most deposits into the cheap band, then
+  takes those and hops on again. Hops keep 7 tiles from rival hubs. It
+  doesn't open regions with an FOB first. A takeover's captured area still
+  gets its depot and links the `exp_open` way.
+- **Electrum counts as 4 deposits** when choosing a hop.
+- **Enough is enough.** With 30 or more of a resource in store, it doesn't
+  want that resource's deposits, near or far.
+
+`tk_army_e` is `tk_army` with two of `hop`'s ideas but `tk`'s regions:
+Electrum counts as 4 deposits when it picks a region, and with 30 or more
+of a resource in store it doesn't want that resource's deposits.
+
+These came from a game where a `tk` AI trained 4 soldiers in 400 turns: it
+saved Titanium for a Garage at 0.4 Titanium a turn while 65 Sediment sat
+unused, and never raided because every target had more defenders nearby.
+
+In testing (rounds 12–14 in `ai_test_results.txt`) `tk_army` beat `tk`
+clearly: about 29 extractors and 46 units at the end, against 17 and 33.
+`hop` grew far slower (14 extractors, 26 units), and so did `tk_army_e`
+(12 extractors, 24 units, 3 of 8 colonies collapsed), so neither is used.
+
 ## Testing AIs against each other (`tools/ai_tournament.gd`)
 
 `tools/ai_tournament.gd` plays one game, headless, between AI versions. All
@@ -132,7 +172,8 @@ across its games. Lower is better.
 
 ## What the testing found
 
-These are 11 rounds (45 games), with `base` in every round as the control.
+These are the first 11 rounds (45 games), with `base` in every round as the
+control. Rounds 12–14 (`tk_army`, `hop`, `tk_army_e`) are above.
 Round by round results are in `ai_test_results.txt` in the project folder.
 
 | Version | Games | Avg rank | Extractors | Units | Collapsed |

@@ -119,8 +119,8 @@ static func snapshot_area(map: HexMap, hexes: Array[Vector2i]) -> Dictionary:
 		copy.control_point = tile.control_point
 		var hub := map.get_player_at(h)
 		var belt := {}
-		var owner := map.belt_owner(h)
-		if owner != Faction.NONE and (Structure.carries_resources(tile.structure) or map.has_belt_neighbour(h, owner)):
+		var owner := map.drawn_belt_owner(h)
+		if owner != HexMap.NO_BELT:
 			belt = ConveyorBuildable.belt_picture(map, h, owner)
 		area[h] = {"tile": copy, "hub": hub.id if hub else Faction.NONE, "belt": belt}
 	return area
@@ -172,7 +172,79 @@ static func reports(map: HexMap) -> Array[Dictionary]:
 	for i in result.size():
 		var group: Dictionary = by_key[result[i]["key"]]
 		result[i] = _make_report(map, group["first"], group["actors"], group["after"], group["gone"], group["hits"])
+	return merge_demolitions(result)
+
+
+## How close (in tiles) belts and extractors one colony blows up in a turn
+## must be to share a replay (see merge_demolitions()).
+const SAME_AREA := 2
+
+
+## Belts and extractors one colony blew up close together this turn
+## (within SAME_AREA of another, or round the same besieged base) are one
+## replay: every unit runs up to its own target, and they all go up at once.
+## The merged report has every target in "core" and "targets" (hex -> the
+## ids of the units that blew it up), and each one's own message in
+## "messages"; the rest as the first one's, with the tiles, units and
+## snapshots of them all (the earliest snapshot of a tile wins, so it shows
+## as it was before any of them went up).
+static func merge_demolitions(reports: Array[Dictionary]) -> Array[Dictionary]:
+	var result: Array[Dictionary] = []
+	for report in reports:
+		var merged := false
+		if _is_line_demolition(report):
+			for other in result:
+				if _is_line_demolition(other) and _same_area(other, report):
+					_absorb(other, report)
+					merged = true
+					break
+		if not merged:
+			if _is_line_demolition(report):
+				report["targets"] = {report["core"][0]: report["actors"].duplicate()}
+				report["messages"] = [report["message"]]
+			result.append(report)
 	return result
+
+
+static func _is_line_demolition(report: Dictionary) -> bool:
+	return report["kind"] == "demolish" and report["destroyed"] and not report["area"].is_empty() \
+			and int(report["max"]) == 1
+
+
+static func _same_area(a: Dictionary, b: Dictionary) -> bool:
+	if a["attacker"] != b["attacker"]:
+		return false
+	if not a["siege"].is_empty() and not b["siege"].is_empty() and a["siege"]["hex"] == b["siege"]["hex"]:
+		return true
+	for x: Vector2i in a["core"]:
+		for y: Vector2i in b["core"]:
+			if Hex.distance(x, y) <= SAME_AREA:
+				return true
+	return false
+
+
+## Folds line demolition `other` into `into` (see merge_demolitions()).
+static func _absorb(into: Dictionary, other: Dictionary) -> void:
+	var h: Vector2i = other["core"][0]
+	into["core"].append(h)
+	into["targets"][h] = other["actors"].duplicate()
+	for x: Vector2i in other["hexes"]:
+		if not x in into["hexes"]:
+			into["hexes"].append(x)
+	for x in other["area"]:
+		if not into["area"].has(x):
+			into["area"][x] = other["area"][x]
+	for id in other["units"]:
+		# A unit that blew this one up stands where this replay put it.
+		if not into["units"].has(id) or id in other["actors"]:
+			into["units"][id] = other["units"][id]
+	for id: int in other["actors"]:
+		if not id in into["actors"]:
+			into["actors"].append(id)
+	if into["siege"].is_empty():
+		into["siege"] = other["siege"]
+	into["messages"].append(other["message"])
+	into["message"] = "\n".join(into["messages"])
 
 
 static func _make_report(map: HexMap, first: Dictionary, actors: Array[Unit], health_after: int, gone: bool,

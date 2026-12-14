@@ -1,18 +1,24 @@
 Below are things I want to change. Read all of the items and lets make a plan to implement. When you are done and happy commit, merge and 
 
-change movement so units that have at least a little movement left can move onto the enxt tile. there is a problem where untis get caught at the end of a road by persuers
+when I click on the hub it is showing all the units in it. This should only happen if a unit is 'on' a structure not 'in' it. Forexample if a units is returning home and happens to end it's turn staning on a hub or depot
 
-In the main menue, when the player clicks single players lets have a sub menue
+a colony no longer colapses when it has no units as they could always make a miner
 
-At the top is custom game what goes to the current game setup
+when a colony colapses it looks like their belts dissapear. update the visuals so this sin't the case
 
-But lets also add:
-	1v1
-	1v2
-	1v3
-	1v4
-	1v5
-	1v2v2v2v2
-	1v3v3v3
-	
-	
+is the number of sediment deposits the saem as titainium?
+
+in the assult animation allow the spary slug instead of the default slug if the unit has it
+
+in the game just gone/saved. The AI was very passive, it didn't once try to raid me and didn't get any armour units.
+
+When evaluating when to raid does it try to compare entire colony strength insead of just a fob or hub?
+I think even if it knows it can't win it should still try to raid if all its units are full health and it is no under atack
+
+For the AI lets put more weight on electrum, it counts as 4 deposits when deciding what area to expan into.
+
+Lets try a new method for the ai expantion, when it has all of the depoits within range 5 (1 cost) it then places a depot on a 3 cost tile that covers the most depoits. It then gets those depoits and repeats.
+
+for the destry animation, both in and out of a seige, if multiple units are destroying in the same map area play this at the same time.
+
+Between the destry animation and the assault animation the romm that is going to be assulted pops up for a split second before going back to the outside view. fix it

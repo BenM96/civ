@@ -9,7 +9,10 @@ extends Control
 ##     dropping a stick of bombs on it as it passes over.
 ## Then the structure's health bar drops, or it's flattened to rubble.
 ## Everyone else on those tiles stands by and watches. Every unit that hit
-## it this turn is in the same replay.
+## it this turn is in the same replay - and belts and extractors one colony
+## blew up close together are one replay too (in a siege or not - see
+## StructureStrikes.merge_demolitions()): each unit runs to its own, and
+## they all go up at once.
 ##
 ## Everything comes from the report, so this only draws - the damage is
 ## already done by the time it plays.
@@ -87,7 +90,11 @@ func _ready() -> void:
 	var title := Label.new()
 	var h: Vector2i = _report["core"][0]
 	var what := StructureStrikes.owned_name(_report)
+	var several: int = _report["core"].size()  # Blown up at once (see StructureStrikes.merge_demolitions()).
 	title.text = "%s %s at (%d, %d)" % ["Bombing run on" if _is_bombing() else "Demolition of", what, h.x, h.y]
+	if several > 1:
+		title.text = "Demolition of %d of %s's belts and extractors" % [several,
+			Faction.get_display_name(_report["owner"])]
 	var siege := _siege()
 	if not siege.is_empty():
 		var at: Vector2i = siege["hex"]
@@ -103,7 +110,10 @@ func _ready() -> void:
 	sub.text = "%s - %d %s" % [Faction.get_display_name(_report["attacker"]), count,
 		("Bomber" if count == 1 else "Bombers") if _is_bombing() else ("unit" if count == 1 else "units")]
 	if not siege.is_empty():
-		sub.text += " blowing up the %s at (%d, %d) first" % [StructureStrikes.name_of(_report).to_lower(), h.x, h.y]
+		if several > 1:
+			sub.text += " blowing up %d belts and extractors round it first" % several
+		else:
+			sub.text += " blowing up the %s at (%d, %d) first" % [StructureStrikes.name_of(_report).to_lower(), h.x, h.y]
 	sub.add_theme_font_size_override("font_size", 18)
 	sub.add_theme_color_override("font_color", Faction.get_color(_report["attacker"]))
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -199,16 +209,22 @@ func play() -> void:
 ## The Infantry run up, lay their charges, run back to where they stood and
 ## the fuses burn down.
 func _demolition() -> void:
-	var c := _structure_center()
 	var actors: Array = _report["actors"]
 	var plants := {}
-	for i in actors.size():
-		var v: Dictionary = _units[actors[i]]
-		var away: Vector2 = v["base"] - c
-		var dir := away.normalized() if away.length() > 1.0 else Vector2.from_angle(PI * (0.2 + 0.6 * i / maxf(actors.size(), 1.0)))
-		# Round the structure, side by side if they came from the same way.
-		dir = dir.rotated((i - (actors.size() - 1) / 2.0) * 0.5)
-		plants[actors[i]] = [c + dir * _hex_size * 0.55 - v["base"], c + dir * _hex_size * 0.36]
+	# Several targets blown up at once (see StructureStrikes.merge_demolitions()):
+	# each unit runs to its own.
+	var targets: Dictionary = _report.get("targets", {_report["core"][0]: actors})
+	for target: Vector2i in targets:
+		var c := _hex_center(target)
+		var crew: Array = targets[target]
+		for i in crew.size():
+			var v: Dictionary = _units[crew[i]]
+			var away: Vector2 = v["base"] - c
+			var dir := away.normalized() if away.length() > 1.0 else Vector2.from_angle(PI * (0.2 + 0.6 * i / maxf(crew.size(), 1.0)))
+			# Round the structure, side by side if they came from the same way.
+			dir = dir.rotated((i - (crew.size() - 1) / 2.0) * 0.5)
+			plants[crew[i]] = [c + dir * _hex_size * 0.55 - v["base"], c + dir * _hex_size * 0.36]
+	actors = actors.filter(func(id: int) -> bool: return plants.has(id))
 	_sound("flee")
 	await _animate(RUN_TIME, func(t: float) -> void:
 		for id in actors:
@@ -281,22 +297,30 @@ func _blow_up() -> void:
 	_charges.clear()
 	var destroyed: bool = _report["destroyed"]
 	_sound("big_blast")
-	var blast := {"pos": c, "t": 0.0, "size": 1.6 if destroyed else 1.0}
-	_blasts.append(blast)
 	var before := float(_report["health_before"])
 	var after := float(_report["health_after"])
 	var lost := int(before - after)
-	_popup("-%d" % lost if not destroyed else "Destroyed!", c + Vector2(0, -_hex_size * 0.7), Color(1.0, 0.35, 0.3))
+	# Every target goes up at once (more than one - see
+	# StructureStrikes.merge_demolitions()).
+	var blasts: Array[Dictionary] = []
+	for h: Vector2i in _report["core"]:
+		var at := _hex_center(h)
+		var blast := {"pos": at, "t": 0.0, "size": 1.6 if destroyed else 1.0}
+		_blasts.append(blast)
+		blasts.append(blast)
+		_popup("-%d" % lost if not destroyed else "Destroyed!", at + Vector2(0, -_hex_size * 0.7), Color(1.0, 0.35, 0.3))
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 7
 	await _animate(BLAST_TIME, func(t: float) -> void:
-		blast["t"] = t
+		for blast in blasts:
+			blast["t"] = t
 		var strength := (1.0 - t) * _hex_size * 0.06
 		_shake = Vector2(rng.randf_range(-1, 1), rng.randf_range(-1, 1)) * strength
 		_health = lerpf(before, after, minf(t * 2.0, 1.0))
 		if destroyed and t > 0.35:
 			_rubble = true)
-	_blasts.erase(blast)
+	for blast in blasts:
+		_blasts.erase(blast)
 	_shake = Vector2.ZERO
 	await _bomb_hits()
 	if not destroyed:
@@ -403,7 +427,7 @@ func _layout() -> void:
 		return
 	_hex_size = minf(area.size.x / bounds.size.x, area.size.y / bounds.size.y)
 	_origin = area.get_center() - bounds.get_center() * _hex_size
-	var core: Vector2i = _report["core"][0]
+	var cores: Array = _report["core"]
 	var by_hex := {}
 	var flying: Array = []
 	for id in _report["units"]:
@@ -418,7 +442,7 @@ func _layout() -> void:
 		var ids: Array = by_hex[h]
 		ids.sort()
 		var center := _hex_center(h)
-		if h == core:  # On the structure's own tile: along its front edge.
+		if h in cores:  # On the structure's own tile: along its front edge.
 			var radius := minf(_hex_size * 0.12, 30.0)
 			for i in ids.size():
 				var v: Dictionary = _units[ids[i]]
@@ -453,10 +477,10 @@ func _structure_center() -> Vector2:
 
 func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), Color(0.05, 0.03, 0.03, 0.88))
-	var core: Vector2i = _report["core"][0]
+	var cores: Array = _report["core"]
 	for in_core in [false, true]:
 		for h: Vector2i in _hexes():
-			if (h == core) != in_core:
+			if (h in cores) != in_core:
 				continue
 			var tile: HexTile = _tiles[h]["tile"] if _tiles.has(h) else (_map.get_tile(h) if _map else null)
 			var color := Terrain.get_color(tile.terrain) if tile else Color(0.82, 0.42, 0.2)
@@ -468,7 +492,7 @@ func _draw() -> void:
 			outline.append(corners[0])
 			draw_polyline(outline, Color(1.0, 0.8, 0.35) if in_core else color.darkened(0.45), 4.0 if in_core else 3.0, true)
 	if not _tiles.is_empty():
-		ReplayMap.draw_area(self, _map, _tiles, _origin + _shake, _hex_size, [core] if _rubble else [])
+		ReplayMap.draw_area(self, _map, _tiles, _origin + _shake, _hex_size, cores if _rubble else [])
 		var siege := _siege()
 		if not siege.is_empty():
 			_draw_health_bar(_hex_center(siege["hex"]) + _shake, float(siege["health"]), float(siege["max"]))
