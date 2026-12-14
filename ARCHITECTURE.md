@@ -10,7 +10,8 @@ the code that does it lives.
 ## 1. The scene
 
 There are two scenes. The game opens on `scenes/main_menu.tscn` (`MainMenu`,
-`scripts/ui/main_menu.gd`): the title, then the game setup screen (map size,
+`scripts/ui/main_menu.gd`): the title, then the Single player menu (ready-made
+games from `GameSetup.PRESETS`, or Custom game: the game setup screen - map size,
 and each colony's colour and team). Start game puts the choices in a
 `GameSetup` (`scripts/game/game_setup.gd`), hands it over in the static
 `Game.pending_setup` and switches to `scenes/main.tscn`, the game itself,

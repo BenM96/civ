@@ -907,9 +907,10 @@ func get_remaining_path() -> Array[Vector2i]:
 ## foundation step (cost 1) lands one tick after the last, open ground (cost 3)
 ## three ticks after. A unit counts as on its old tile until it lands.
 ##
-## A unit may only enter a tile it has enough movement left for - except
-## that a unit with full movement can always take one step, so nothing ever
-## gets stuck in front of a tile that costs more than its whole allowance.
+## A unit with any movement left may take its next step, however much the
+## tile costs: it lands on the last tick at the latest. So a unit coming off
+## the end of a road with 1 point left still steps onto the open ground
+## beyond, instead of waiting there a turn for whoever is chasing it.
 func get_next_step_tick() -> int:
 	if engaged or _path.is_empty() or not is_in_world():
 		return -1
@@ -1078,9 +1079,10 @@ func estimate_turns(path: Array[Vector2i]) -> int:
 	return turns
 
 
-## Whether a unit with `mp` movement left may enter a tile costing `step`.
-func _can_enter(step: int, mp: int) -> bool:
-	return mp > 0 and (step <= mp or mp == get_max_movement())
+## Whether a unit with `mp` movement left may enter a tile costing `step`:
+## any movement left at all will do (see get_next_step_tick()).
+func _can_enter(_step: int, mp: int) -> bool:
+	return mp > 0
 
 
 # --- Presentation ----------------------------------------------------------

@@ -1,8 +1,9 @@
 class_name MainMenu
 extends Control
 ## The first screen: the title, Single player, Multiplayer (see
-## MultiplayerMenu) and Load game. Single player opens the
-## game setup screen - the map size, and a list of the colonies with each
+## MultiplayerMenu) and Load game. Single player opens its own menu: the
+## ready-made games (GameSetup.PRESETS, which start at once) and Custom game,
+## the game setup screen - the map size, and a list of the colonies with each
 ## one's colour and team - and Start game hands that setup to Game (see
 ## GameSetup, Game.pending_setup) and switches to the game scene.
 ##
@@ -75,7 +76,7 @@ func show_title_screen() -> void:
 	subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_panel.add_child(subtitle)
 	_panel.add_child(_spacer(12))
-	var single := UiStyle.make_button("Single player", show_setup_screen)
+	var single := UiStyle.make_button("Single player", show_single_player_screen)
 	single.custom_minimum_size = Vector2(260, 44)
 	_panel.add_child(single)
 	var network := UiStyle.make_button("Multiplayer", multiplayer_menu.show_start)
@@ -92,11 +93,61 @@ func show_title_screen() -> void:
 	_panel.add_child(GameMenu.volume_row("Sound effects", GameAudio.get_sfx_volume(), GameAudio.set_sfx_volume))
 
 
+## The Single player menu: Custom game (the setup screen), then the
+## ready-made games (GameSetup.PRESETS), which start straight away.
+func show_single_player_screen() -> void:
+	_clear()
+	var heading := UiStyle.heading("Single player")
+	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_panel.add_child(heading)
+	_panel.add_child(_spacer(8))
+	var custom := UiStyle.make_button("Custom game", show_setup_screen)
+	custom.custom_minimum_size = Vector2(260, 44)
+	custom.tooltip_text = "Pick the map size and every colony's colour and team."
+	_panel.add_child(custom)
+	_panel.add_child(_spacer(8))
+	var note := UiStyle.note("Quick start: you against allied AI teams")
+	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_panel.add_child(note)
+	for preset_name: String in GameSetup.PRESETS:
+		var team_sizes: Array = GameSetup.PRESETS[preset_name]
+		var b := UiStyle.make_button(preset_name, _start_preset.bind(team_sizes))
+		b.custom_minimum_size = Vector2(260, 36)
+		b.tooltip_text = _preset_tooltip(team_sizes)
+		_panel.add_child(b)
+	_panel.add_child(_spacer(8))
+	_panel.add_child(UiStyle.make_button("Back", show_title_screen))
+
+
+## Starts a ready-made game, keeping the tutorial tips choice.
+func _start_preset(team_sizes: Array) -> void:
+	var tips := setup.tutorial_tips
+	setup = GameSetup.preset(team_sizes)
+	setup.tutorial_tips = tips
+	start_game()
+
+
+## e.g. "You alone against 4 teams of 2 AIs, on a Huge map."
+static func _preset_tooltip(team_sizes: Array) -> String:
+	var total := 0
+	for n: int in team_sizes:
+		total += n
+	var size := MapSize.label(GameSetup.map_size_for(total))
+	var enemies := team_sizes.size() - 1
+	var per_team: int = team_sizes[1]
+	var against := ""
+	if enemies == 1:
+		against = "1 AI" if per_team == 1 else "%d allied AIs" % per_team
+	else:
+		against = "%d teams of %d AIs" % [enemies, per_team]
+	return "You alone against %s, on a %s map." % [against, size]
+
+
 ## The game setup screen, rebuilt from `setup` after every change.
 func show_setup_screen() -> void:
 	_list_scroll = _scroll.scroll_vertical if is_instance_valid(_scroll) else 0
 	_clear()
-	_panel.add_child(UiStyle.heading("Single player"))
+	_panel.add_child(UiStyle.heading("Custom game"))
 
 	# Map size.
 	_panel.add_child(UiStyle.note("Map size"))
@@ -160,7 +211,7 @@ func show_setup_screen() -> void:
 		_panel.add_child(warning)
 	var buttons := HBoxContainer.new()
 	buttons.add_theme_constant_override("separation", 10)
-	buttons.add_child(UiStyle.make_button("Back", show_title_screen))
+	buttons.add_child(UiStyle.make_button("Back", show_single_player_screen))
 	var gap := Control.new()
 	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	buttons.add_child(gap)

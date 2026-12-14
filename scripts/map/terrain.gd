@@ -3,8 +3,8 @@ extends RefCounted
 ## Martian terrain types and their static properties. Every tile is a shade of
 ## orange; the type mainly changes movement cost and surface detail.
 ##
-## Move costs are in movement points. Units have 3 MP and can only enter a
-## tile they have enough MP left for: all open ground costs 3 (one tile per
+## Move costs are in movement points. Units have 3 MP and can enter any
+## tile while they have some MP left: all open ground costs 3 (one tile per
 ## turn), while foundations and bridges cost 1 (up to three tiles per turn).
 
 enum Type { REGOLITH, DUST_PLAINS, DUNES, HIGHLANDS, CHASM, FOUNDATION, BRIDGE, RUBBLE }

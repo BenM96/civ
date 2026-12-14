@@ -52,6 +52,47 @@ static func default_setup() -> GameSetup:
 	return setup
 
 
+## The ready-made games on the Single player menu, by name: the size of each
+## team, yours first. "1v2" is you alone against two allied AIs.
+const PRESETS := {
+	"1v1": [1, 1],
+	"1v2": [1, 2],
+	"1v3": [1, 3],
+	"1v4": [1, 4],
+	"1v5": [1, 5],
+	"1v2v2v2v2": [1, 2, 2, 2, 2],
+	"1v3v3v3": [1, 3, 3, 3],
+}
+
+
+## A ready-made game (see PRESETS): you alone on team 1, then each AI team
+## in turn, on the smallest map best suited to that many colonies (or, past
+## every size's best, the smallest that holds them).
+static func preset(team_sizes: Array) -> GameSetup:
+	var setup := GameSetup.new()
+	var total := 0
+	for n: int in team_sizes:
+		total += n
+	setup.map_size = map_size_for(total)
+	for team in team_sizes.size():
+		for i: int in team_sizes[team]:
+			var is_ai := setup.players.size() > 0
+			setup.players.append(Entry.new(is_ai, setup.next_free_colour(-1), team + 1))
+	return setup
+
+
+## The smallest MapSize best with at least `colonies`, or else the smallest
+## that holds them (the biggest if none does).
+static func map_size_for(colonies: int) -> int:
+	for i in MapSize.count():
+		if MapSize.recommended_players(i) >= colonies:
+			return i
+	for i in MapSize.count():
+		if MapSize.max_players(i) >= colonies:
+			return i
+	return MapSize.count() - 1
+
+
 ## Whether another colony fits on the map.
 func can_add_ai() -> bool:
 	return players.size() < MapSize.max_players(map_size) and players.size() < Faction.PALETTE.size()

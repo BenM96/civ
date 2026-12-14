@@ -1,40 +1,18 @@
-Below are things I want to change. Read all of the items and lets make a plan to implement. When you are done and happy commit, merge and push.
+Below are things I want to change. Read all of the items and lets make a plan to implement. When you are done and happy commit, merge and 
 
-Give the player an extra biomass in starting area. add another resource at 3 distance
+change movement so units that have at least a little movement left can move onto the enxt tile. there is a problem where untis get caught at the end of a road by persuers
 
-remove the events button
+In the main menue, when the player clicks single players lets have a sub menue
 
-I am still seeing results before the animations are played. Lets move the animations tinot the battle calculator script, so they definatly play before being drawn on the map. Any propblems with this? will it have issues with multi player?
+At the top is custom game what goes to the current game setup
 
-give it 1 turn before a seige actually begins. the animation looks wrong when the atticng army moves onto a tile with units already on it.
-
-add a skip healing button for battle groups in battle group hub
-
-in batlte group hud have injured units at the top of the list
-
-does apc fire the normal shell, it doesn't sound teh ame as infantry? The the type of shell should determin the sound it makes in the animation
-
-apc seem to target AT infantry first? it should be random between types of units
-
-put hanger button on far right. The numebr shoould show the numebr of unit not refitting
-
-builders should help eachother with supply depot if belts need to be built liek they do with extractors
-
-repair order should repeat unitl structure is repaired 
-
-extend the refit time by 2 turn for every hp that need healing on aircraft
-
-on fob vire add button request repaire. When actve idle builders will repair the base automatically
-
-finger should only be 1 electrum, same as all specialist units
-
-wehn working out who intersepts, first are fighters, then choppers then fighter bombers
-
-during the seige belt destruction, have the closes infantry do it.
-
-When surounding a structure under seige armour units don't spread out
-
-remove the hub breiched popup, don't need it now we ahve an animation
-
-lets change how medic and mechanic work. Don't let builders do the action in fobs, ony at the hub. no need for the set target when doing htis mission any more
-We can also remove the workshop room in fobs now, send everything to the billet
+But lets also add:
+	1v1
+	1v2
+	1v3
+	1v4
+	1v5
+	1v2v2v2v2
+	1v3v3v3
+	
+	

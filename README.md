@@ -10,7 +10,16 @@ Made with [Godot 4.7](https://godotengine.org/).
 ## Starting a game
 
 The game opens on the main menu. **Load game** continues your saved game (see
-Controls); **Single player** leads to the game setup:
+Controls); **Single player** opens a menu of ready-made games and **Custom
+game**.
+
+The ready-made games start straight away, with you alone on team 1 against
+allied AI teams: **1v1**, **1v2**, **1v3**, **1v4**, **1v5**, **1v2v2v2v2**
+(four teams of two) and **1v3v3v3** (three teams of three). Each is on the
+smallest map best suited to that many colonies (Small for 1v1, Medium for
+1v2, Large for 1v3 and 1v4, Huge for the rest).
+
+**Custom game** leads to the game setup:
 
 - **Map size**: Small, Medium, Large (the default) or Huge. Each says how
   many colonies it suits and the most it holds:
@@ -1038,7 +1047,10 @@ under the mouse counted in.
 ### Movement
 
 Units have 3 movement points. Open ground costs 3 (one tile a turn);
-foundations and bridges cost 1, so foundations triple your speed. Bridges span
+foundations and bridges cost 1, so foundations triple your speed. A unit with
+any movement left can always take one more step, whatever the tile costs: two
+foundation steps and then one onto open ground is a turn's move, so nobody
+gets stuck at the end of a road. Bridges span
 chasms: narrow, one-tile cracks in short broken stretches (there are no other
 impassable tiles). Every bit of open ground can be walked to without a bridge,
 so belt lines can always get round them; a bridge is a shortcut. A bridge
