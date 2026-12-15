@@ -13,11 +13,13 @@ extends RefCounted
 ##
 ## One round is fought per turn. Everyone takes part, hurt or not - a unit
 ## only flees when a hit leaves it at or below half its HP (step 3):
-##   1. Each colony's units go into a list, in random order - except that
+##   1. Each side's units go into a list, in random order - except that
 ##      civilians always come last (in random order among themselves);
-##      military units, aircraft included, are mixed together. The
-##      lists are taken highest initiative first (Player.get_initiative() -
-##      from command points and Initiative techs); colonies with the same
+##      military units, aircraft included, are mixed together. A side is
+##      a team (Player.team): allied colonies share one list, so they don't
+##      get a turn each. The lists are taken highest initiative first - a
+##      side's is the highest of its colonies' (Player.get_initiative() -
+##      from command points and Initiative techs); sides with the same
 ##      initiative go in a random order.
 ##   2. The sides take turns, in that order: each turn, a side's next unit
 ##      still in the fight fires. A unit killed or broken before its turn
@@ -63,7 +65,8 @@ extends RefCounted
 ##    "units": {unit id: {"name", "type", "short", "silhouette", "shot", "unit_type", "faction",
 ##                        "color", "hex", "home",
 ##                        "hp", "max_hp"}},   # As they were before the battle.
-##    "initiative": {faction: int} (each side's, before the battle),
+##    "initiative": {faction: int} (its side's, before the battle - allies
+##                  show the same), "sides": {faction: side} (allies share one),
 ##    "opening": int (turns in a row the side that fires first takes at the
 ##               start - see opening_turns()),
 ##    "events": [{"type": "shot", "from": id, "to": id, "damage": int,
@@ -103,8 +106,7 @@ static func resolve(map: HexMap, battles: Array, turn: int) -> Array[Dictionary]
 			reports.append(resolve_sally(map, at, owner, owner.fobs.get_sally_units(at), turn, hexes))
 			continue
 		var report := {"core": core, "hexes": hexes, "units": _describe_units(sides), "events": []}
-		report["initiative"] = _describe_initiative(sides)
-		report["opening"] = opening_turns(report["initiative"])
+		_add_initiative(report, sides)
 		var fled := _fight(sides, rng, report["events"])
 		var dead: Array[Unit] = []
 		for side in sides:
@@ -298,8 +300,7 @@ static func resolve_assault(map: HexMap, target: Vector2i, attackers: Array[Unit
 		"units": _describe_units(sides), "events": [], "structure": tile.structure,
 		"owner": owner_faction, "attacker": attacker_faction, "hub": hub != null,
 		"unbreakable": defenders.map(func(u: Unit) -> int: return u.id)}
-	report["initiative"] = _describe_initiative(sides)
-	report["opening"] = opening_turns(report["initiative"])
+	_add_initiative(report, sides)
 	var fled: Array[Unit] = []
 	while sides.size() > 1:
 		var hp_before := _total_health(sides)
@@ -363,8 +364,7 @@ static func resolve_sally(map: HexMap, h: Vector2i, owner: Player, sallying: Arr
 	var report := {"kind": "sally", "core": core, "hexes": hexes, "units": _describe_units(sides), "events": [],
 		"owner": owner.id, "hub": map.get_player_at(h) == owner, "structure": tile.structure,
 		"sallying": sallying.map(func(u: Unit) -> int: return u.id)}
-	report["initiative"] = _describe_initiative(sides)
-	report["opening"] = opening_turns(report["initiative"])
+	_add_initiative(report, sides)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash([map.last_seed, turn, "sally", h, battle_hexes.size()])
 	var fled: Array[Unit] = []
@@ -402,26 +402,28 @@ static func _total_health(sides: Dictionary) -> int:
 
 
 ## One round of fire (see the top of this file), recording each step in
-## `events`. Shuffles each side's list in place. Returns the units that fled.
+## `events`. `sides`: faction -> its units; allies are pooled into one side
+## (see _team_sides()). Returns the units that fled.
 ## Units in `unbreakable` never break (see resolve_assault()).
 static func _fight(sides: Dictionary, rng: RandomNumberGenerator, events: Array, unbreakable: Array[Unit] = []) -> Array[Unit]:
 	var fled: Array[Unit] = []
-	var order := _side_order(sides, rng)
+	var teams := _team_sides(sides)  # Allies share one list.
+	var order := _side_order(teams, rng)
 	# Side -> index in its list of the next unit to fire.
 	var next := {}
 	for side in order:
-		SeededRandom.shuffle(sides[side], rng)
-		_civilians_last(sides[side])
+		SeededRandom.shuffle(teams[side], rng)
+		_civilians_last(teams[side])
 		next[side] = 0
 	# A big enough initiative lead takes extra turns at the start (the side
 	# that fires first already has one in the first round).
-	for k in opening_turns(_describe_initiative(sides)) - 1:
-		_take_turn(order[0], sides, order, next, rng, fled, events, unbreakable)
+	for k in opening_turns(_initiatives(teams)) - 1:
+		_take_turn(order[0], teams, order, next, rng, fled, events, unbreakable)
 	var fired := true
 	while fired:
 		fired = false
 		for side in order:
-			if _take_turn(side, sides, order, next, rng, fled, events, unbreakable):
+			if _take_turn(side, teams, order, next, rng, fled, events, unbreakable):
 				fired = true
 	return fled
 
@@ -505,25 +507,72 @@ static func _fire(attacker: Unit, sides: Dictionary, order: Array, side: Variant
 	return target
 
 
-## Each side's initiative (faction -> int), for the replay.
-static func _describe_initiative(sides: Dictionary) -> Dictionary:
+## The sides of a battle whose colonies are `sides` (faction -> units):
+## colonies on the same team (Player.team) are one side, with one list of
+## units between them, keyed by the lowest faction id on it. Each side's
+## list is new; the colonies' own are left as they are.
+static func _team_sides(sides: Dictionary) -> Dictionary:
+	var teams := {}
+	var key_of_team := {}
+	var factions: Array = sides.keys()
+	factions.sort()
+	for faction in factions:
+		var list: Array = sides[faction]
+		if list.is_empty():
+			continue
+		var team: int = (list[0] as Unit).player.team
+		if not key_of_team.has(team):
+			key_of_team[team] = faction
+			teams[faction] = []
+		teams[key_of_team[team]].append_array(list)
+	return teams
+
+
+## A side's initiative: the highest of its colonies' (Player.get_initiative()).
+static func _side_initiative(list: Array) -> int:
+	var best := 0
+	var seen := {}
+	for u: Unit in list:
+		if not seen.has(u.player):
+			var value := u.player.get_initiative()
+			best = value if seen.is_empty() else maxi(best, value)
+			seen[u.player] = true
+	return best
+
+
+## Each of `teams`' (see _team_sides()) initiative: side -> int.
+static func _initiatives(teams: Dictionary) -> Dictionary:
 	var result := {}
-	for side: int in sides:
-		var unit: Unit = sides[side][0]
-		result[side] = unit.player.get_initiative()
+	for side in teams:
+		result[side] = _side_initiative(teams[side])
 	return result
 
 
-## The colonies (side ids) in the order they fire: highest initiative first,
-## ties in a random order.
+## Notes for the replay each colony's initiative - its side's, so allies
+## show the same - ("initiative": faction -> int), which side it's on
+## ("sides": faction -> side key, see _team_sides()), and how many turns
+## in a row the side firing first opens with ("opening").
+static func _add_initiative(report: Dictionary, sides: Dictionary) -> void:
+	var teams := _team_sides(sides)
+	var by_side := _initiatives(teams)
+	var initiative := {}
+	var side_of := {}
+	for side in teams:
+		for u: Unit in teams[side]:
+			initiative[u.player.id] = by_side[side]
+			side_of[u.player.id] = side
+	report["initiative"] = initiative
+	report["sides"] = side_of
+	report["opening"] = opening_turns(by_side)
+
+
+## The sides (see _team_sides()) in the order they fire: highest initiative
+## first, ties in a random order.
 static func _side_order(sides: Dictionary, rng: RandomNumberGenerator) -> Array:
 	var order: Array = sides.keys()
 	order.sort()
 	SeededRandom.shuffle(order, rng)
-	var initiative := {}
-	for side in order:
-		var unit: Unit = sides[side][0]
-		initiative[side] = unit.player.get_initiative()
+	var initiative := _initiatives(sides)
 	# Stable insertion sort, so ties keep their shuffled order.
 	for i in range(1, order.size()):
 		var j := i

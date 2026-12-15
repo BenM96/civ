@@ -1643,7 +1643,8 @@ func _hexes_text() -> String:
 
 
 ## The row of badges under the title: one per colony in the battle, in
-## firing order (highest initiative first), each with a big initiative icon
+## firing order (highest initiative first; allies side by side, joined by
+## "&", sharing their side's initiative), each with a big initiative icon
 ## and number in the colony's colour, its name and unit count - and which
 ## fires first (or that it's a tie, settled at random).
 func _make_sides_row() -> HBoxContainer:
@@ -1654,27 +1655,40 @@ func _make_sides_row() -> HBoxContainer:
 		var f: int = _report["units"][id]["faction"]
 		counts[f] = counts.get(f, 0) + 1
 	var initiative: Dictionary = _report.get("initiative", {})
+	var sides: Dictionary = _report.get("sides", {})  # Allies are one side (see Combat._team_sides()).
+	var side_of := func(f: int) -> int: return int(sides.get(f, f))
 	var factions := counts.keys()
 	factions.sort()
-	factions.sort_custom(func(a: int, b: int) -> bool: return initiative.get(a, 0) > initiative.get(b, 0))
+	# Highest initiative first, each side's colonies together.
+	factions.sort_custom(func(a: int, b: int) -> bool:
+		if initiative.get(a, 0) != initiative.get(b, 0):
+			return initiative.get(a, 0) > initiative.get(b, 0)
+		if side_of.call(a) != side_of.call(b):
+			return side_of.call(a) < side_of.call(b)
+		return a < b)
+	var other := -1  # The first colony on another side from the first's.
+	for i in factions.size():
+		if side_of.call(factions[i]) != side_of.call(factions[0]):
+			other = i
+			break
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_theme_constant_override("separation", 16)
 	row.set_anchors_preset(Control.PRESET_TOP_WIDE)
 	row.offset_top = 54
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var tie: bool = factions.size() > 1 and initiative.get(factions[0], 0) == initiative.get(factions[1], 0)
+	var tie: bool = other > 0 and initiative.get(factions[0], 0) == initiative.get(factions[other], 0)
 	for i in factions.size():
 		if i > 0:
 			var vs := Label.new()
-			vs.text = "vs"
+			vs.text = "vs" if side_of.call(factions[i]) != side_of.call(factions[i - 1]) else "&"
 			vs.add_theme_font_size_override("font_size", 22)
 			vs.modulate = Color(1, 1, 1, 0.6)
 			row.add_child(vs)
 		var f: int = factions[i]
 		var note := ""
-		if i == 0 and factions.size() > 1:
-			var opening := Combat.opening_turns(initiative)
+		if i == 0 and other > 0:
+			var opening := int(_report.get("opening", 1))
 			if tie:
 				note = "Tie - random order"
 			elif opening > 1:
