@@ -7,8 +7,8 @@ extends Control
 ##     dynamite against it, run back to where they stood, and it goes up.
 ##   - Bombing: the Bombers fly slowly across, one behind another, each
 ##     dropping a stick of bombs on it as it passes over.
-##   - Capture (a belt or extractor): the Infantry run up, lower the
-##     owner's flag on it and raise their own, and it turns their colour.
+##   - Capture (a belt or extractor): the Infantry, already on it, lower
+##     the owner's flag on it and raise their own, and it turns their colour.
 ##     Captures close together play as one, every flag changing at once.
 ## Then the structure's health bar drops, or it's flattened to rubble.
 ## Everyone else on those tiles stands by and watches. Every unit that hit
@@ -262,28 +262,44 @@ func _spots_at_targets() -> Dictionary:
 	return spots
 
 
-## A capture: the units run up to their targets, lower the owner's flag on
-## each and raise their own - the belts and extractors turn their colour as
-## the flags go up - then run back to where they stood.
+## A capture: the units are on the tiles they spent the last turns
+## capturing, so they stay where they stand, lower the owner's flag on each
+## and raise their own (bobbing as they work) - the belts and extractors
+## turn their colour as the flags go up. One that isn't on its tile runs
+## up first and back after.
 func _capture() -> void:
 	var spots := _spots_at_targets()
 	var actors: Array = _report["actors"].filter(func(id: int) -> bool: return spots.has(id))
+	var on_target := {}  # Unit id -> true for those already on their tile.
+	var targets: Dictionary = _report.get("targets", {_report["core"][0]: _report["actors"]})
+	for target: Vector2i in targets:
+		for id in targets[target]:
+			if _report["units"].has(id) and _report["units"][id]["hex"] == target:
+				on_target[id] = true
+	var runners: Array = actors.filter(func(id: int) -> bool: return not on_target.has(id))
 	var owner := Faction.get_color(_report["owner"])
 	var ours := Faction.get_color(_report["attacker"])
 	for h: Vector2i in _report["core"]:
 		_flags.append({"pos": _hex_center(h) + Vector2(0, _hex_size * 0.3), "height": 1.0, "color": owner})
 	queue_redraw()
-	_sound("flee")
-	await _animate(RUN_TIME, func(t: float) -> void:
+	if not runners.is_empty():
+		_sound("flee")
+		await _animate(RUN_TIME, func(t: float) -> void:
+			for id in runners:
+				_units[id]["offset"] = (spots[id][0] as Vector2) * _ease(t))
+	var bob := func(t: float) -> void:  # Hauling on the rope.
 		for id in actors:
-			_units[id]["offset"] = (spots[id][0] as Vector2) * _ease(t))
+			var at: Vector2 = Vector2.ZERO if on_target.has(id) else spots[id][0]
+			_units[id]["offset"] = at + Vector2(0, -absf(sin(t * PI * 3.0)) * _hex_size * 0.04)
 	await _animate(FLAG_TIME, func(t: float) -> void:
+		bob.call(t)
 		for flag in _flags:
 			flag["height"] = 1.0 - _ease(t))
 	for flag in _flags:
 		flag["color"] = ours
 	_sound("plant")
 	await _animate(FLAG_TIME, func(t: float) -> void:
+		bob.call(t)
 		for flag in _flags:
 			flag["height"] = _ease(t))
 	var after: Dictionary = _report.get("area_after", {})
@@ -291,10 +307,11 @@ func _capture() -> void:
 		_tiles[h] = after[h]  # Ours now: their colour on the map.
 	for h: Vector2i in _report["core"]:
 		_popup("Captured!", _hex_center(h) + Vector2(0, -_hex_size * 0.75), ours.lightened(0.3))
-	await _animate(RUN_TIME, func(t: float) -> void:
-		for id in actors:
-			_units[id]["offset"] = (spots[id][0] as Vector2) * (1.0 - _ease(t)))
-	await _wait(0.4)
+	if not runners.is_empty():
+		await _animate(RUN_TIME, func(t: float) -> void:
+			for id in runners:
+				_units[id]["offset"] = (spots[id][0] as Vector2) * (1.0 - _ease(t)))
+	await _wait(0.8)
 
 
 ## A flag on a pole planted at `flag["pos"]` (its foot), raised `height`
