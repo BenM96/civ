@@ -75,6 +75,12 @@ func aim_workers() -> void:
 		ai.budget.train(bp)
 
 
+## Phase 4's test (see choose_project()): a deposit of `type` is wanted while
+## no Electrum extractor is online (`producing`: types with one online).
+func electrum_site_wanted(type: ResourceDeposit.Type, producing: Dictionary) -> bool:
+	return type == ResourceDeposit.Type.ELECTRUM and not producing.has(type)
+
+
 ## Works out the extractor phase and picks this turn's project (see the class
 ## description).
 func choose_project() -> void:
@@ -104,7 +110,7 @@ func choose_project() -> void:
 		[AiController.Phase.NEAR, func(type: ResourceDeposit.Type, distance: int) -> bool:
 			return allowed.call(type) and distance <= AiController.NEAR_EXTRACTOR_RADIUS],
 		[AiController.Phase.ELECTRUM, func(type: ResourceDeposit.Type, _distance: int) -> bool:
-			return type == ResourceDeposit.Type.ELECTRUM and not producing.has(type)],
+			return electrum_site_wanted(type, producing)],
 		[AiController.Phase.EXPANSION, func(type: ResourceDeposit.Type, _distance: int) -> bool:
 			return allowed.call(type)],
 	]

@@ -14,7 +14,7 @@ extends RefCounted
 const DEFAULT := "base"
 ## The AI computer colonies get unless told otherwise (GameSetup.Entry,
 ## Player): the best one so far in the tests (see scripts/ai/README.md).
-const GAME_AI := "tk_army"
+const GAME_AI := "tk_elec"
 const VERSIONS_DIR := "res://scripts/ai/versions"
 
 

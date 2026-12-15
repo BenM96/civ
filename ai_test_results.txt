@@ -335,3 +335,18 @@ hop      12    25    1/4        5     7    2/4
 tk_army is about where it was and lost no colonies; tk caught up with it
 (likely noise over 4 games - round 13's tk was 17); hop (not the game's AI)
 did badly. No script errors.
+
+ROUND 15 (December 2026): tk_elec vs tk_army
+============================================
+tk_elec = tk_army + every Electrum deposit after the near ones, the Miner
+on one load of Gold then only Electrum (Research after Labwork), and the
+best unit it can afford (most damage to the target rival's army).
+6 games, 1500 turns, 2 of each per game (seeds 5001-5006).
+
+Version  Ext   Units  Damage  Struct dmg  Collapsed
+tk_elec  30.8  54.8   1295    5.4         2/12 (turns 278, 329)
+tk_army  22.9  41.9    789    2.3         2/12 (turns 296, 784)
+
+tk_elec grew more and fought more; collapses even. Nobody won in 1500
+turns, and structure damage is still low for both: they rarely attack
+bases. tk_elec is now the game's AI (AiVersions.GAME_AI).

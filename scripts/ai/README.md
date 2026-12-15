@@ -5,8 +5,9 @@ person: it only gives orders through `Orders`, pays the same costs, and its
 units walk out and back on their own. Its dice are seeded from the map seed,
 the turn and the colony, so the same game always plays out the same way.
 
-The game uses the **`tk_army`** AI (`AiVersions.GAME_AI`): `tk` (below)
-with a different army. It came out best in the tests below.
+The game uses the **`tk_elec`** AI (`AiVersions.GAME_AI`): `tk_army`
+(below) going for Electrum the way a player does, and training the best
+unit it can afford. It came out best in the tests below.
 
 ## The base AI (`scripts/ai/`)
 
@@ -100,7 +101,29 @@ To change which AI the game uses, set `AiVersions.GAME_AI`.
    - Every 25 turns it checks that its army can still win; if not, it
      drops the area rather than leave the army waiting.
 
-### The `tk_army` AI (the game's AI), and `hop` and `tk_army_e`
+### The `tk_elec` AI (the game's AI)
+
+`tk_elec` is `tk_army` (below) going for Electrum the way a player does:
+
+- **Every Electrum deposit.** Once every deposit near the hub has an
+  extractor, every Electrum deposit it can reach gets one before it
+  expands further (`tk_army` stops after the first).
+- **The Miner on Electrum.** Once a Titanium and a Sediment extractor are
+  online, the Miner fetches one load of Gold, then only Electrum (Research
+  once Labwork is in, which makes Electrum too).
+- **The best unit it can afford.** Of the units it can afford now, it
+  trains the one doing most damage to the army of the rival it's after
+  (it may look at the rival's units, seen or not), the dearer on a tie;
+  if it can afford none, it saves for the best of them. Every military
+  unit makes the next cost 1 more Gold, so each one counts.
+
+These came from a 3v1 game a person won with 8 trained units: the AIs had
+trained 2-6 each in 415 turns and gathered about half the person's
+Electrum, and one sat on 6 Gold saving for an Assault Infantry it had no
+Electrum for. In testing (round 15 in `ai_test_results.txt`) it beat
+`tk_army`: 31 extractors and 55 units at the end against 23 and 42.
+
+### The `tk_army` AI, and `hop` and `tk_army_e`
 
 `tk_army` is `tk` with a different army:
 
