@@ -1025,7 +1025,10 @@ the line runs from the hub to the depot and on from there, and Builders
 walk out that way (the preview says "Via the Supply Depot at ...").
 Builders on a line also **restock** at the nearest of your hub and linked
 depots (by walking distance) between steps, rather than walking back to
-the hub every time.
+the hub every time. If the depot a line runs via is cut off from the
+hub (its belts broken), the order is **called off** and the Builder comes
+home: mend the belts and give it again, rather than paying full price from
+the hub.
 
 While you pick where to build anything priced by distance (a foundation,
 belt, extractor, bridge or command point) the price bands show on the map:

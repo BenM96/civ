@@ -42,6 +42,10 @@ extends Mission
 ##
 ## Several Builders given the same order share it: each claims the tile it's
 ## working towards and the others pick different tiles.
+##
+## A line priced by one of our Supply Depots (see LinePlan.via_depot()) is
+## called off if that depot is cut off from the hub (its belts broken): the
+## Builder heads home rather than carry on at full price (see prepare()).
 
 var target: Vector2i
 var buildable: Buildable
@@ -62,6 +66,9 @@ var _going_home := false
 ## Where it restocks between jobs (see _nearest_stop()): one of our linked
 ## Supply Depots, or null for the hub.
 var _stop: Variant = null
+## The Supply Depot pricing the line when it was last planned from the hub,
+## or null for the hub (see _depot_cut_off()).
+var _priced_by: Variant = null
 
 
 func _init(p_target: Vector2i, p_buildable: Buildable) -> void:
@@ -216,6 +223,7 @@ func get_invalid_reason(u: Unit) -> String:
 ## away, so nothing else can spend them before we set off.
 func on_assigned() -> void:
 	_route = plan.plan_route(unit.player, unit.map, unit.hex, target)
+	_note_pricing()
 	var job := _pick_job(unit.player.inventory)
 	if not job.is_empty() and unit.player.give_materials(unit, _job_cost(job)):
 		_job_tile = job[0]
@@ -223,6 +231,7 @@ func on_assigned() -> void:
 
 func begin() -> void:
 	_route = plan.plan_route(unit.player, unit.map, unit.hex, target)
+	_note_pricing()
 	var job_still_there := _job_tile != null and _route.has(_job_tile) \
 		and not plan.pending_layers(unit.player, unit.map, _job_tile).is_empty()
 	if job_still_there:
@@ -237,6 +246,10 @@ func begin() -> void:
 ## sets off for the next; one waiting for resources sets off as soon as the
 ## colony can afford a job on the line.
 func prepare() -> void:
+	if _depot_cut_off():
+		unit.repeats_left = 0
+		fail("the Supply Depot at (%d, %d) pricing it was cut off from the hub" % [_priced_by.x, _priced_by.y])
+		return
 	if _going_home:
 		if unit.hex == _stop_hex():
 			_going_home = false
@@ -294,6 +307,17 @@ func work() -> void:
 		_choose_next_job()  # Nothing left for us: finish (the unit heads home).
 
 
+## Notes which Supply Depot prices the line, planned from the hub (or null).
+func _note_pricing() -> void:
+	_priced_by = LinePlan.via_depot(unit.player, target) if unit.hex == unit.player.hex else _priced_by
+
+
+## Whether the Supply Depot pricing the line is no longer ours and linked
+## to the hub: the line would cost full price from here on, so it's called off.
+func _depot_cut_off() -> bool:
+	return _priced_by != null and not _priced_by in unit.player.network.get_linked_depots()
+
+
 ## Walks back to restock after a job (see _nearest_stop()); the next job is
 ## chosen from there.
 func _go_home() -> void:
@@ -346,6 +370,7 @@ func _choose_next_job() -> void:
 		var route := plan.plan_route(unit.player, unit.map, unit.hex, target)
 		if not route.is_empty():
 			_route = route  # Picks up foundations etc. built since we last planned.
+			_note_pricing()
 	var job := _pick_job(unit.player.inventory if at_hub else unit.materials)
 	if not job.is_empty() and at_hub and not unit.player.give_materials(unit, _job_cost(job)):
 		job = []
@@ -520,6 +545,7 @@ func to_dict() -> Dictionary:
 	data["waiting_for_resources"] = _waiting_for_resources
 	data["going_home"] = _going_home
 	data["stop"] = SaveGame.hex_to_data(_stop) if _stop != null else null
+	data["priced_by"] = SaveGame.hex_to_data(_priced_by) if _priced_by != null else null
 	return data
 
 
@@ -535,6 +561,7 @@ func load_dict(data: Dictionary) -> void:
 	_waiting_for_resources = bool(data["waiting_for_resources"])
 	_going_home = bool(data["going_home"])
 	_stop = SaveGame.hex_from_data(data["stop"]) if data["stop"] != null else null
+	_priced_by = SaveGame.hex_from_data(data["priced_by"]) if data["priced_by"] != null else null
 	_built = {}
 	var built: Dictionary = data["built"]
 	for name in built:
