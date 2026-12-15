@@ -348,7 +348,7 @@ func play_battle(report: Dictionary, map: HexMap, area: Array = [], tiles: Dicti
 	close_section()
 	var kind: String = report.get("kind", "battle")
 	var view: Control
-	if kind == "demolish" or kind == "bomb":
+	if kind == "demolish" or kind == "bomb" or kind == "capture":
 		view = StrikeView.new()
 	else:
 		view = BattleView.new()

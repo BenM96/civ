@@ -89,8 +89,18 @@ func work() -> void:
 		return
 	_turns_worked += 1
 	if _turns_worked >= CAPTURE_TURNS:
-		var tile := unit.map.get_tile(target)
-		unit.map.set_structure(target, tile.structure, unit.player.id)
+		var map := unit.map
+		# Another colony's belt or extractor gets a replay (see StrikeView);
+		# the map shows it as theirs until that has played.
+		var line := StructureStrikes.is_line_target(map, target, unit.player.id)
+		var before := StructureStrikes.snapshot_line(map, target) if line else {}
+		if line and not map.renderer.is_shown_before(target):
+			map.show_as_before(target)
+		var tile := map.get_tile(target)
+		map.set_structure(target, tile.structure, unit.player.id)
+		if line:
+			before["area_after"] = StructureStrikes.snapshot_area(map, before["hexes"])
+			StructureStrikes.record(map, "capture", target, unit, before)
 		complete()
 
 

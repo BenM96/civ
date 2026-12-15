@@ -886,11 +886,14 @@ battles (when it's your structure or your units, or you can see it):
   set it off (by walking into the siege), they walk into view first; then
   the garrison bursts out of it one at a time as each joins the fight. At
   the end it runs back in - after a draw, with the friendly forces too.
+- **Capture** (a belt or extractor): the Infantry run up, lower the
+  owner's flag and raise their own, and it turns their colour.
 Every unit that did the same thing to the same structure that turn is in
 one replay, and anyone else standing nearby watches. Belts and extractors
 one colony blows up close together (2 tiles apart or less, or round the same
 besieged base) play as one replay: everyone runs to their own target and
-they all go up at once.
+they all go up at once. Captures close together play as one the same way,
+every flag changing at once.
 
 ### Missions
 

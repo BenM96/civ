@@ -2,14 +2,14 @@ class_name StructureStrikes
 extends RefCounted
 ## Hits on hubs, FOBs and Supply Depots this turn - besiegers blasting
 ## (SiegeMission) and Bombers bombing (CarpetBombMission) - and on other
-## colonies' belts and extractors (blown up by besiegers, or demolished -
-## see snapshot_line()) and anything else a Bomber flattens
+## colonies' belts and extractors (blown up by besiegers, demolished or
+## captured - see snapshot_line()) and anything else a Bomber flattens
 ## (snapshot_flattened()), kept on the
 ## map (HexMap.strikes) as they happen, then turned into a report each for
 ## the replay (StrikeView): every unit that hit the same structure the same
 ## way this turn shares one.
 ##
-## A report: {"kind": "demolish" or "bomb", "core": [hex], "hexes": [the
+## A report: {"kind": "demolish", "bomb" or "capture", "core": [hex], "hexes": [the
 ## hex and every tile around it, or snapshot_line()'s], "units": Combat.describe_units() of the
 ## attackers and everyone else standing by on those tiles, "events": [],
 ## "actors": [attacker ids], "attacker": faction, "hub": bool,
@@ -20,7 +20,8 @@ extends RefCounted
 ## [{"id", "damage", "hp" (left), "died"}], "area": snapshot_area() of the hexes as
 ## they were (belts and extractors only, else {}), "siege": the besieged
 ## hub, FOB or depot a belt was blown up next to (see snapshot_line()) or
-## {}, "message"}.
+## {}, "area_after": for a capture, the same tiles once it's ours (else {}),
+## "message"}.
 ##
 ## Only a record for the replays: nothing here changes the game.
 
@@ -126,7 +127,7 @@ static func snapshot_area(map: HexMap, hexes: Array[Vector2i]) -> Dictionary:
 	return area
 
 
-## `actor` just hit `h` (`kind`: "demolish" or "bomb"); `before` was
+## `actor` just hit `h` (`kind`: "demolish", "bomb" or "capture"); `before` was
 ## snapshot() just before. Does nothing if it wasn't a hub, FOB or depot.
 ## hits: units its bombs hurt (see CarpetBombMission._bomb_units()).
 static func record(map: HexMap, kind: String, h: Vector2i, actor: Unit, before: Dictionary,
@@ -183,6 +184,8 @@ const SAME_AREA := 2
 ## Belts and extractors one colony blew up close together this turn
 ## (within SAME_AREA of another, or round the same besieged base) are one
 ## replay: every unit runs up to its own target, and they all go up at once.
+## Captures close together are merged the same way (never with blasts):
+## every flag changes at once.
 ## The merged report has every target in "core" and "targets" (hex -> the
 ## ids of the units that blew it up), and each one's own message in
 ## "messages"; the rest as the first one's, with the tiles, units and
@@ -207,12 +210,12 @@ static func merge_demolitions(reports: Array[Dictionary]) -> Array[Dictionary]:
 
 
 static func _is_line_demolition(report: Dictionary) -> bool:
-	return report["kind"] == "demolish" and report["destroyed"] and not report["area"].is_empty() \
+	return report["kind"] in ["demolish", "capture"] and report["destroyed"] and not report["area"].is_empty() \
 			and int(report["max"]) == 1
 
 
 static func _same_area(a: Dictionary, b: Dictionary) -> bool:
-	if a["attacker"] != b["attacker"]:
+	if a["attacker"] != b["attacker"] or a["kind"] != b["kind"]:
 		return false
 	if not a["siege"].is_empty() and not b["siege"].is_empty() and a["siege"]["hex"] == b["siege"]["hex"]:
 		return true
@@ -234,6 +237,8 @@ static func _absorb(into: Dictionary, other: Dictionary) -> void:
 	for x in other["area"]:
 		if not into["area"].has(x):
 			into["area"][x] = other["area"][x]
+	for x in other["area_after"]:  # The latest after-look wins: every capture shows done.
+		into["area_after"][x] = other["area_after"][x]
 	for id in other["units"]:
 		# A unit that blew this one up stands where this replay put it.
 		if not into["units"].has(id) or id in other["actors"]:
@@ -272,6 +277,8 @@ static func _make_report(map: HexMap, first: Dictionary, actors: Array[Unit], he
 	var core: Array[Vector2i] = [h]
 	var attacker: int = actors[0].player.id
 	var verb := "bombed" if first["kind"] == "bomb" else ("blown up" if not siege.is_empty() else "demolished") if gone else "blasted"
+	if first["kind"] == "capture":
+		verb = "captured"
 	var outcome := "destroyed" if gone else "%d/%d health left%s" % [health_after, before["max"],
 		" - they'll storm it" if health_after <= 0 else ""]
 	var units := Combat.describe_units(shown)
@@ -302,16 +309,20 @@ static func _make_report(map: HexMap, first: Dictionary, actors: Array[Unit], he
 			if n != h and Hex.distance(n, u.hex) < Hex.distance(nearest, u.hex):
 				nearest = n
 		units[u.id]["hex"] = nearest
+	var message := "%s at (%d, %d)%s %s by %s: %s" % [owned_name(before), h.x, h.y,
+		"" if siege.is_empty() else " outside their besieged %s" % name_of(siege), verb,
+		Faction.get_display_name(attacker).to_lower(), outcome + hit_text]
+	if first["kind"] == "capture":
+		message = "%s at (%d, %d) captured by %s" % [owned_name(before), h.x, h.y, Faction.get_display_name(attacker).to_lower()]
 	return {
 		"kind": first["kind"], "core": core, "hexes": hexes, "units": units,
 		"events": [], "actors": actors.map(func(u: Unit) -> int: return u.id), "attacker": attacker,
 		"hub": before["hub"], "structure": before["structure"], "owner": before["owner"],
 		"health_before": before["health"], "health_after": health_after, "max": before["max"],
-		"destroyed": gone, "area": before.get("area", {}), "siege": siege, "hits": hit_list,
+		"destroyed": gone, "area": before.get("area", {}), "area_after": before.get("area_after", {}),
+		"siege": siege, "hits": hit_list,
 		"name": before.get("name", ""),
-		"message": "%s at (%d, %d)%s %s by %s: %s" % [owned_name(before), h.x, h.y,
-			"" if siege.is_empty() else " outside their besieged %s" % name_of(siege), verb,
-			Faction.get_display_name(attacker).to_lower(), outcome + hit_text],
+		"message": message,
 	}
 
 

@@ -7,6 +7,9 @@ extends Control
 ##     dynamite against it, run back to where they stood, and it goes up.
 ##   - Bombing: the Bombers fly slowly across, one behind another, each
 ##     dropping a stick of bombs on it as it passes over.
+##   - Capture (a belt or extractor): the Infantry run up, lower the
+##     owner's flag on it and raise their own, and it turns their colour.
+##     Captures close together play as one, every flag changing at once.
 ## Then the structure's health bar drops, or it's flattened to rubble.
 ## Everyone else on those tiles stands by and watches. Every unit that hit
 ## it this turn is in the same replay - and belts and extractors one colony
@@ -25,6 +28,8 @@ const RUN_TIME := 0.9
 const PLANT_TIME := 0.6
 const FUSE_TIME := 1.1
 const BLAST_TIME := 1.2
+## How long a flag takes to come down, or go up, in a capture.
+const FLAG_TIME := 0.8
 ## How long the Bombers take to cross the screen.
 const FLY_TIME := 4.8
 ## A bomb's fall, in seconds.
@@ -51,6 +56,8 @@ var _rubble := false
 var _shake := Vector2.ZERO
 ## Dynamite laid: [{"pos": Vector2, "lit": bool}].
 var _charges: Array[Dictionary] = []
+## Flags in a capture: [{"pos": Vector2 (the pole's foot), "height": 0..1, "color"}].
+var _flags: Array[Dictionary] = []
 ## Explosions going off: [{"pos", "t" (0..1), "size" (in hex sizes)}].
 var _blasts: Array[Dictionary] = []
 ## Bombs falling: [{"pos": Vector2}].
@@ -91,9 +98,10 @@ func _ready() -> void:
 	var h: Vector2i = _report["core"][0]
 	var what := StructureStrikes.owned_name(_report)
 	var several: int = _report["core"].size()  # Blown up at once (see StructureStrikes.merge_demolitions()).
-	title.text = "%s %s at (%d, %d)" % ["Bombing run on" if _is_bombing() else "Demolition of", what, h.x, h.y]
+	var deed := "Capture of" if _is_capture() else "Bombing run on" if _is_bombing() else "Demolition of"
+	title.text = "%s %s at (%d, %d)" % [deed, what, h.x, h.y]
 	if several > 1:
-		title.text = "Demolition of %d of %s's belts and extractors" % [several,
+		title.text = "%s %d of %s's belts and extractors" % [deed, several,
 			Faction.get_display_name(_report["owner"])]
 	var siege := _siege()
 	if not siege.is_empty():
@@ -144,7 +152,7 @@ func _ready() -> void:
 
 ## Fizzing fuses flicker, so keep redrawing while any are lit.
 func _process(_delta: float) -> void:
-	if not _charges.is_empty():
+	if not _charges.is_empty() or not _flags.is_empty():  # (Flags flutter.)
 		queue_redraw()
 
 
@@ -166,6 +174,10 @@ func _input(event: InputEvent) -> void:
 
 func _is_bombing() -> bool:
 	return _report["kind"] == "bomb"
+
+
+func _is_capture() -> bool:
+	return _report["kind"] == "capture"
 
 
 ## The besieged hub, FOB or depot a belt was blown up next to, or {} (see
@@ -193,11 +205,14 @@ func get_area_rect(hexes: Array) -> Rect2:
 func play() -> void:
 	await get_tree().process_frame  # So callers can always await `finished`.
 	await _wait(0.4)
-	if _is_bombing():
+	if _is_capture():
+		await _capture()
+	elif _is_bombing():
 		await _bombing_run()
 	else:
 		await _demolition()
-	await _blow_up()
+	if not _is_capture():
+		await _blow_up()
 	if not _skip:
 		_footer.text = _report["message"]
 		await _wait(1.6)
@@ -209,22 +224,8 @@ func play() -> void:
 ## The Infantry run up, lay their charges, run back to where they stood and
 ## the fuses burn down.
 func _demolition() -> void:
-	var actors: Array = _report["actors"]
-	var plants := {}
-	# Several targets blown up at once (see StructureStrikes.merge_demolitions()):
-	# each unit runs to its own.
-	var targets: Dictionary = _report.get("targets", {_report["core"][0]: actors})
-	for target: Vector2i in targets:
-		var c := _hex_center(target)
-		var crew: Array = targets[target]
-		for i in crew.size():
-			var v: Dictionary = _units[crew[i]]
-			var away: Vector2 = v["base"] - c
-			var dir := away.normalized() if away.length() > 1.0 else Vector2.from_angle(PI * (0.2 + 0.6 * i / maxf(crew.size(), 1.0)))
-			# Round the structure, side by side if they came from the same way.
-			dir = dir.rotated((i - (crew.size() - 1) / 2.0) * 0.5)
-			plants[crew[i]] = [c + dir * _hex_size * 0.55 - v["base"], c + dir * _hex_size * 0.36]
-	actors = actors.filter(func(id: int) -> bool: return plants.has(id))
+	var plants := _spots_at_targets()
+	var actors: Array = _report["actors"].filter(func(id: int) -> bool: return plants.has(id))
 	_sound("flee")
 	await _animate(RUN_TIME, func(t: float) -> void:
 		for id in actors:
@@ -240,6 +241,78 @@ func _demolition() -> void:
 		for id in actors:
 			_units[id]["offset"] = (plants[id][0] as Vector2) * (1.0 - _ease(t)))
 	await _wait(FUSE_TIME - RUN_TIME * 0.5)
+
+
+## Where each unit that struck goes, beside its own target (several at once
+## - see StructureStrikes.merge_demolitions()): unit id -> [offset from where
+## it stands to its spot, the point on the target in front of it].
+func _spots_at_targets() -> Dictionary:
+	var spots := {}
+	var targets: Dictionary = _report.get("targets", {_report["core"][0]: _report["actors"]})
+	for target: Vector2i in targets:
+		var c := _hex_center(target)
+		var crew: Array = targets[target]
+		for i in crew.size():
+			var v: Dictionary = _units[crew[i]]
+			var away: Vector2 = v["base"] - c
+			var dir := away.normalized() if away.length() > 1.0 else Vector2.from_angle(PI * (0.2 + 0.6 * i / maxf(crew.size(), 1.0)))
+			# Round the structure, side by side if they came from the same way.
+			dir = dir.rotated((i - (crew.size() - 1) / 2.0) * 0.5)
+			spots[crew[i]] = [c + dir * _hex_size * 0.55 - v["base"], c + dir * _hex_size * 0.36]
+	return spots
+
+
+## A capture: the units run up to their targets, lower the owner's flag on
+## each and raise their own - the belts and extractors turn their colour as
+## the flags go up - then run back to where they stood.
+func _capture() -> void:
+	var spots := _spots_at_targets()
+	var actors: Array = _report["actors"].filter(func(id: int) -> bool: return spots.has(id))
+	var owner := Faction.get_color(_report["owner"])
+	var ours := Faction.get_color(_report["attacker"])
+	for h: Vector2i in _report["core"]:
+		_flags.append({"pos": _hex_center(h) + Vector2(0, _hex_size * 0.3), "height": 1.0, "color": owner})
+	queue_redraw()
+	_sound("flee")
+	await _animate(RUN_TIME, func(t: float) -> void:
+		for id in actors:
+			_units[id]["offset"] = (spots[id][0] as Vector2) * _ease(t))
+	await _animate(FLAG_TIME, func(t: float) -> void:
+		for flag in _flags:
+			flag["height"] = 1.0 - _ease(t))
+	for flag in _flags:
+		flag["color"] = ours
+	_sound("plant")
+	await _animate(FLAG_TIME, func(t: float) -> void:
+		for flag in _flags:
+			flag["height"] = _ease(t))
+	var after: Dictionary = _report.get("area_after", {})
+	for h in after:
+		_tiles[h] = after[h]  # Ours now: their colour on the map.
+	for h: Vector2i in _report["core"]:
+		_popup("Captured!", _hex_center(h) + Vector2(0, -_hex_size * 0.75), ours.lightened(0.3))
+	await _animate(RUN_TIME, func(t: float) -> void:
+		for id in actors:
+			_units[id]["offset"] = (spots[id][0] as Vector2) * (1.0 - _ease(t)))
+	await _wait(0.4)
+
+
+## A flag on a pole planted at `flag["pos"]` (its foot), raised `height`
+## (0..1) of the way up, in `color`.
+func _draw_flag(flag: Dictionary) -> void:
+	var s := _hex_size
+	var foot: Vector2 = flag["pos"] + _shake
+	var top := foot + Vector2(0, -s * 0.75)
+	draw_line(foot, top, Color(0.85, 0.85, 0.8), maxf(s * 0.025, 2.0))
+	draw_circle(top, maxf(s * 0.025, 2.5), Color(0.95, 0.8, 0.3))
+	var cloth_h := s * 0.2
+	var y: float = lerpf(foot.y - cloth_h - s * 0.04, top.y + s * 0.02, flag["height"])
+	var x := foot.x + s * 0.015
+	var wave := sin(Time.get_ticks_msec() / 160.0) * s * 0.02
+	var cloth := PackedVector2Array([Vector2(x, y), Vector2(x + s * 0.32, y + wave), Vector2(x + s * 0.3, y + cloth_h + wave),
+		Vector2(x, y + cloth_h)])
+	draw_colored_polygon(cloth, flag["color"])
+	draw_polyline(cloth + PackedVector2Array([cloth[0]]), Color(flag["color"]).darkened(0.5), 1.5, true)
 
 
 ## The Bombers cross the screen slowly, left to right, one behind another,
@@ -499,6 +572,8 @@ func _draw() -> void:
 	_draw_structure()
 	for charge in _charges:
 		_draw_charge(charge["pos"])
+	for flag in _flags:
+		_draw_flag(flag)
 	for id in _units:
 		if not _units[id]["air"]:
 			_draw_unit(id, _units[id])
