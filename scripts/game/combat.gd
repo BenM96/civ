@@ -338,8 +338,11 @@ static func resolve_assault(map: HexMap, target: Vector2i, attackers: Array[Unit
 ## resolve() - on that battle's `battle_hexes`) - one round, as a normal battle (anyone can break). The
 ## dead are removed; survivors of the garrison (broken or not) are back
 ## inside, and anyone else who broke runs home - a besieger that does drops
-## its siege. Returns the report: a battle report plus "kind": "sally",
-## "owner", "hub": true for a hub, "structure", and "sallying": [their ids].
+## its siege. If it's a draw (both sides still have someone in the fight),
+## the owner's units that were out there go inside too (Unit.take_shelter()).
+## Returns the report: a battle report plus "kind": "sally",
+## "owner", "hub": true for a hub, "structure", "sallying": [their ids]
+## and "went_in": [ids of those who went in after a draw].
 static func resolve_sally(map: HexMap, h: Vector2i, owner: Player, sallying: Array[Unit], turn: int,
 		battle_hexes: Array[Vector2i] = []) -> Dictionary:
 	var hexes: Array[Vector2i] = [h]
@@ -384,11 +387,30 @@ static func resolve_sally(map: HexMap, h: Vector2i, owner: Player, sallying: Arr
 		"" if ran_in.is_empty() else ". Broke and ran back inside: " + ", ".join(ran_in.map(func(u: Unit) -> String: return u.display_name))]
 	if sallying.any(func(u: Unit) -> bool: return u.health > 0):
 		report["message"] += ". The garrison is back inside"
+	# A draw - both sides still have someone in the fight: the defenders who
+	# were already out there go in with the garrison (into the hub, or on
+	# Garrison in an FOB or depot - those that can't stay out).
+	var standing := func(u: Unit) -> bool: return u.health > 0 and not u in fled
+	var enemies_left := false
+	for side in sides:
+		if side != owner.id and sides[side].any(func(u: Unit) -> bool: return not owner.is_ally(u.player) and standing.call(u)):
+			enemies_left = true
+	var went_in: Array[Unit] = []
+	if enemies_left and ours.any(standing):
+		for u: Unit in ours:
+			if standing.call(u) and not u in sallying and not u.flies \
+					and (report["hub"] or u.can_take(GuardMission.kind_name())):
+				went_in.append(u)
+	report["went_in"] = went_in.map(func(u: Unit) -> int: return u.id)
+	if not went_in.is_empty():
+		report["message"] += ". A draw: %s went inside too" % ", ".join(went_in.map(func(u: Unit) -> String: return u.display_name))
 	for u in dead:
 		u.player.remove_unit(u)
 	var ran: Array[Unit] = []
 	ran.assign(fled.filter(func(u: Unit) -> bool: return not u in sallying))
 	break_off_all(report, ran)
+	for u in went_in:
+		u.take_shelter(h)
 	return report
 
 

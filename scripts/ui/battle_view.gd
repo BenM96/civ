@@ -43,7 +43,8 @@ extends Control
 ## round the besieged hub or base, drawn on its tile: friendly forces outside
 ## it (whose arrival set the sally off) walk into frame first, then the
 ## garrison, which starts inside it, bursts out one at a time, each as it's
-## first in the fight.
+## first in the fight. At the end the garrison runs back in - and after a
+## draw, so do the friendly forces that were out there ("went_in").
 
 ## Emitted when the replay ends. `skip_rest` is true if the player asked to
 ## skip every remaining battle this turn.
@@ -347,7 +348,8 @@ func play() -> void:
 		await _wait(RUN_IN_TIME if not _skip else 0.0)
 		if not _skip:  # Then the garrison goes back inside.
 			await _wait(0.5 / _speed)
-			var back: Array = _report["sallying"].filter(func(id: int) -> bool:
+			# (After a draw, those who were out there already go in too.)
+			var back: Array = (_report["sallying"] + _report.get("went_in", [])).filter(func(id: int) -> bool:
 				return not _units[id]["dead"] and _units[id]["alpha"] > 0.0)
 			for id in back:
 				_run_back_in(id)

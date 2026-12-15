@@ -299,7 +299,10 @@ but never take its last health.
   only order that reaches its Guards. At the start of next turn, before anyone moves, everyone
   inside who can fight comes out and fights everyone on the tiles around
   it - a normal battle, so anyone can break. Survivors go back inside;
-  besiegers that break run home and drop the siege. In the replay the
+  besiegers that break run home and drop the siege. If it's a draw (both
+  sides still have someone fighting), your units that were already out
+  there go inside with them - into the hub, or on Garrison in an FOB or
+  depot (Builders and Miners can't Garrison, so they stay out). In the replay the
   garrison bursts out of the base one at a time, each as it first joins
   the fight.
 
@@ -881,7 +884,8 @@ battles (when it's your structure or your units, or you can see it):
   **Held!**.
 - **Sally out**: a normal battle round the base. If friendly forces outside
   set it off (by walking into the siege), they walk into view first; then
-  the garrison bursts out of it one at a time as each joins the fight.
+  the garrison bursts out of it one at a time as each joins the fight. At
+  the end it runs back in - after a draw, with the friendly forces too.
 Every unit that did the same thing to the same structure that turn is in
 one replay, and anyone else standing nearby watches. Belts and extractors
 one colony blows up close together (2 tiles apart or less, or round the same

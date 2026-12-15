@@ -6,7 +6,10 @@ extends RefCounted
 ## anyone moves (see TurnManager), everyone inside who fights - but not
 ## aircraft - comes out and fights everyone on the tiles around it, as a
 ## normal battle (Combat.resolve_sally()). Survivors go back inside;
-## besiegers that break run home, dropping the siege. If no besiegers are
+## besiegers that break run home, dropping the siege. If it's a draw (both
+## sides still have someone fighting), the colony's units that were already
+## out there go inside with them - into the hub, or on Garrison in an FOB or
+## depot (units that can't Garrison, like Builders, stay out). If no besiegers are
 ## left, the siege is over.
 ##
 ## Each comes back as a report for the replay (BattleView), with "kind":

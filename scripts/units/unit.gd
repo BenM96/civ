@@ -788,6 +788,30 @@ func _begin_return() -> void:
 		set_destination(return_hex())
 
 
+## Goes inside our hub or base at `h` (it's standing on or next to it),
+## dropping whatever it was doing: after a sally that ended in a draw, the
+## defenders out there go in with the garrison (see Combat.resolve_sally()).
+## Into the hub it's home; into an FOB or depot it's on Garrison there.
+## It's drawn where it stood until the replays are over.
+func take_shelter(h: Vector2i) -> void:
+	if not flies and _held_hex == null and is_in_world():
+		_held_hex = hex
+	if state == State.ON_MISSION and mission and battle_group_id != 0:
+		mission = null
+		player.battle_groups.on_member_dropped(self)
+	mission = null
+	stop_repeats()
+	_path.clear()
+	hex = h
+	if h == player.hex:
+		_arrive_home()
+		return
+	var garrison := GuardMission.new(h)
+	assign_mission(garrison)
+	_set_state(State.ON_MISSION)
+	garrison.begin()  # There already: straight inside.
+
+
 ## Leaves the place it's waiting in and walks home (see return_hex()) - e.g.
 ## its FOB was lost under it. Does nothing unless it's at home with no
 ## mission somewhere other than home, or while it's locked in by enemies
