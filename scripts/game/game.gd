@@ -603,8 +603,9 @@ func _run_area(run: Array) -> Array:
 
 
 ## What stands on the run's tiles that replay `index` has no snapshot of:
-## as the latest replay before it with one saw them, else the first after
-## it, else as the map has them now (see StructureStrikes.snapshot_area()).
+## as the latest replay before it with one left them (a belt blown up just
+## before stays gone), else as the first after it saw them, else as the map
+## has them now (see StructureStrikes.snapshot_area()).
 func _run_tiles(run: Array, index: int, area: Array) -> Dictionary:
 	var result := {}
 	if area.is_empty():
@@ -620,7 +621,7 @@ func _run_tiles(run: Array, index: int, area: Array) -> Dictionary:
 		if own.has(h):
 			continue
 		for j: int in order:
-			var other := _snapshot_of(run[j])
+			var other := _snapshot_of(run[j], j < index)
 			if other.has(h):
 				result[h] = other[h]
 				break
@@ -633,9 +634,13 @@ func _run_tiles(run: Array, index: int, area: Array) -> Dictionary:
 
 
 ## A replay's own snapshot of its tiles: a battle's "tiles", a strike's
-## "area" (with a bombing run's), or {}.
-static func _snapshot_of(report: Dictionary) -> Dictionary:
+## "area" (with a bombing run's), or {}. `after`: a strike's tiles as it
+## left them ("area_after"), where it has them.
+static func _snapshot_of(report: Dictionary, after := false) -> Dictionary:
 	var result: Dictionary = report.get("tiles", report.get("area", {})).duplicate()
+	if after:
+		for h in report.get("area_after", {}):
+			result[h] = report["area_after"][h]
 	if report.has("bombing"):
 		var bombed: Dictionary = report["bombing"].get("area", {})
 		for h in bombed:
@@ -800,14 +805,15 @@ func _on_colonies_eliminated(eliminated: Array[Player]) -> void:
 		var colony_name := Faction.get_display_name(colony.id).to_lower()
 		var by := colony.last_attacker
 		if by == local_player:
-			hud.log_event("We stormed the %s's hub - it has collapsed, and the hub is our FOB now!" % colony_name)
+			hud.log_event("We stormed the %s's hub - it has collapsed: the hub is our FOB now, and everything they had left is ours!" % colony_name)
 			events.hub_hits.erase("%d:%d" % [local_player.id, colony.id])  # The popup says it all.
 			turns.paused = true  # Until the popup is closed.
 			camera.focus_on(colony.global_position)
 			hud.show_colony_destroyed(colony_name)
 		else:
-			hud.log_event("The %s's hub was stormed%s - it has collapsed." % [colony_name,
-				" by the %s" % Faction.get_display_name(by.id).to_lower() if by else ""])
+			hud.log_event("The %s's hub was stormed%s - it has collapsed%s." % [colony_name,
+				" by the %s" % Faction.get_display_name(by.id).to_lower() if by else "",
+				", and everything it had left is theirs" if by else ""])
 	if local_player in turns.players and turns.players.all(local_player.is_ally):
 		_end_game("Victory",
 			"Every rival colony has collapsed. Mars is yours (turn %d)." % turns.turn,

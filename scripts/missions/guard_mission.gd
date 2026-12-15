@@ -32,6 +32,9 @@ const TURNS := 40
 var target: Vector2i
 ## Turns left inside before it comes home; Unit.REPEAT_FOREVER for a Guard's.
 var turns_left := TURNS
+## Only sheltering there till the siege is over (it was outside when a sally
+## ended in a draw - see Unit.take_shelter()): it comes home once it is.
+var until_siege_lifted := false
 
 
 func _init(p_target: Vector2i, p_turns := TURNS) -> void:
@@ -103,6 +106,8 @@ func get_deploying_text() -> String:
 
 func get_progress_text() -> String:
 	if is_inside_base():
+		if until_siege_lifted:
+			return "Sheltering in %s: comes home once the siege is over" % _place()
 		if turns_left == Unit.REPEAT_FOREVER:
 			return "On %s: defends it if it's stormed" % _duty_name()
 		return "On %s at %s: defends it if it's stormed (%d turn%s left)" % [_duty_name(), _place(),
@@ -166,8 +171,13 @@ func on_arrived() -> void:
 	unit.refresh_visibility()
 
 
-## One turn inside; home once its turns are up.
+## One turn inside; home once its turns are up (or, sheltering, once the
+## siege is over).
 func work() -> void:
+	if until_siege_lifted:
+		if not unit.player.fobs.is_besieged(target):
+			complete()
+		return
 	if turns_left == Unit.REPEAT_FOREVER:
 		return
 	turns_left -= 1
@@ -184,9 +194,11 @@ func can_cancel_at_hub() -> bool:
 func to_dict() -> Dictionary:
 	var data := super()
 	data["turns_left"] = turns_left
+	data["until_siege_lifted"] = until_siege_lifted
 	return data
 
 
 func load_dict(data: Dictionary) -> void:
 	super(data)
 	turns_left = int(data["turns_left"])
+	until_siege_lifted = bool(data["until_siege_lifted"])

@@ -62,11 +62,10 @@ icon then "5 (+1)" (hover over one for its name), then your command points
   Control points). You can keep playing afterwards.
 - **Lose:** your hub is stormed (see Sieges). Losing every unit doesn't
   knock you out: you can always train a Miner and start again.
-- A rival whose hub is stormed collapses. Its units vanish - except the Guards inside its FOBs and
-  Supply Depots, which stay there on duty, so those still have to be
-  besieged to take them. Its other structures are left to nobody (no
-  longer anyone's territory, so units on them don't stop Skip idle turns);
-  its belts stay on the map, greyed out and linked as they were. Outlast every rival and you also win.
+- A rival whose hub is stormed collapses. Its units vanish, and the colony
+  that stormed it takes over everything it had left - its belts,
+  extractors, FOBs, Supply Depots and the rest are theirs now. Outlast
+  every rival and you also win.
 
 ### Teams
 
@@ -302,7 +301,8 @@ but never take its last health.
   besiegers that break run home and drop the siege. If it's a draw (both
   sides still have someone fighting), your units that were already out
   there go inside with them - into the hub, or on Garrison in an FOB or
-  depot (Builders and Miners can't Garrison, so they stay out). In the replay the
+  depot (Builders and Miners can't Garrison, so they stay out) until the
+  siege is over, when they come home. In the replay the
   garrison bursts out of the base one at a time, each as it first joins
   the fight.
 

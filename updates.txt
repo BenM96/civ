@@ -6,4 +6,11 @@ To make sure this doesn't happen can we add a step to the turn timer where we ta
 
 after a seige units that were auto hovered in by a sally out battle are ejected after the seige and return home
 
-don't show the seige alert if the seige was imedatly broken
+
+in seige animation if armoy destroys a belt and damage the hub the belt comes back in the animation for destroying the hub.
+
+when the labwork tech in unlocked cancel the miners repeating missions
+
+if a player knocks out another player transfer their remaing structures to them
+
+IN the game i just played was a 3v1. was able to take out one of the players and the other two I could end off with just guards. Can you try and work out what it is I am doing that the AI is not.

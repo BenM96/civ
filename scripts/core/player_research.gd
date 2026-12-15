@@ -218,6 +218,12 @@ func finish_research() -> void:
 			for u in player.units:
 				if u.unit_type == Unit.UnitType.CIVILIAN and u.fights and u.health > 0:
 					u.health += extra
+		# Research is open to Miners now: their repeating runs stop, so they
+		# come home free for new orders (each finishes the run it's on).
+		if tech_id == ResearchMission.TECH:
+			for u in player.units:
+				if u is Miner and u.repeats_left != 0:
+					u.stop_repeats()
 		player.tech_researched.emit(tech_id)
 
 

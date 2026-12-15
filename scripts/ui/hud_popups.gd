@@ -344,7 +344,7 @@ func show_colony_destroyed(other: String) -> void:
 	title.add_theme_color_override("font_color", HUB_STRIKE_COLOR)
 	box.add_child(title)
 	var body := Label.new()
-	body.text = "Our Infantry have stormed the %s's hub - it's our FOB now.\nTheir colony has fallen - one less rival standing between us and Mars." % other
+	body.text = "Our Infantry have stormed the %s's hub - it's our FOB now, and everything they had left is ours.\nTheir colony has fallen - one less rival standing between us and Mars." % other
 	body.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	body.add_theme_font_size_override("font_size", 18)
 	box.add_child(body)

@@ -20,7 +20,7 @@ extends RefCounted
 ## [{"id", "damage", "hp" (left), "died"}], "area": snapshot_area() of the hexes as
 ## they were (belts and extractors only, else {}), "siege": the besieged
 ## hub, FOB or depot a belt was blown up next to (see snapshot_line()) or
-## {}, "area_after": for a capture, the same tiles once it's ours (else {}),
+## {}, "area_after": the same tiles as the strike left them (else {}),
 ## "message"}.
 ##
 ## Only a record for the replays: nothing here changes the game.
@@ -134,6 +134,8 @@ static func record(map: HexMap, kind: String, h: Vector2i, actor: Unit, before: 
 		hits: Array[Dictionary] = []) -> void:
 	if before.is_empty():
 		return
+	if before.has("hexes") and not before.has("area_after"):
+		before["area_after"] = snapshot_area(map, before["hexes"])  # As it leaves them.
 	var after := snapshot(map, h)
 	var health := 0
 	var gone := true  # Flattened (our own base, demolished in one go).

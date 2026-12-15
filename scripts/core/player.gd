@@ -1525,13 +1525,26 @@ func load_dict(data: Dictionary) -> void:
 		collapse()
 
 
-## Eliminated (wiped out, or its hub stormed): the hub stops working and
-## every unit goes - except the Guards inside its FOBs and depots, which stay
-## on Guard there, so those still have to be besieged (see SiegeMission).
-## Its belts, extractors and other structures are left to nobody (no longer
-## anyone's territory). The TurnManager stops running its turns separately.
+## Eliminated (its hub stormed): the hub stops working and every unit goes.
+## The colony that knocked it out (last_attacker) takes over everything it
+## had left - belts, extractors, FOBs, depots and the rest - as its own.
+## With nobody to take them (no attacker known), the Guards inside its FOBs
+## and depots stay on Guard there, so those still have to be besieged (see
+## SiegeMission), and the rest is left to nobody (no longer anyone's
+## territory). The TurnManager stops running its turns separately.
 func collapse() -> void:
 	collapsed = true
+	var heir := last_attacker
+	if heir == self or heir == null or heir.collapsed:
+		heir = null
+	if heir != null:
+		for unit in units.duplicate():
+			remove_unit(unit)
+		for h: Vector2i in map.tiles:
+			var tile: HexTile = map.tiles[h]
+			if tile.structure != Structure.Type.NONE and tile.structure_owner == id:
+				map.set_structure(h, tile.structure, heir.id)
+		heir.buildings_changed.emit()
 	var bases := fobs.get_bases()
 	for unit in units.duplicate():
 		if unit is GuardUnit and unit.base != null and unit.base in bases and unit.is_inside_fob():

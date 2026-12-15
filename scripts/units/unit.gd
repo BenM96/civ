@@ -791,7 +791,8 @@ func _begin_return() -> void:
 ## Goes inside our hub or base at `h` (it's standing on or next to it),
 ## dropping whatever it was doing: after a sally that ended in a draw, the
 ## defenders out there go in with the garrison (see Combat.resolve_sally()).
-## Into the hub it's home; into an FOB or depot it's on Garrison there.
+## Into the hub it's home; into an FOB or depot it's on Garrison there till
+## the siege is over, then it comes home.
 ## It's drawn where it stood until the replays are over.
 func take_shelter(h: Vector2i) -> void:
 	if not flies and _held_hex == null and is_in_world():
@@ -807,6 +808,7 @@ func take_shelter(h: Vector2i) -> void:
 		_arrive_home()
 		return
 	var garrison := GuardMission.new(h)
+	garrison.until_siege_lifted = true  # Home once the siege is over.
 	assign_mission(garrison)
 	_set_state(State.ON_MISSION)
 	garrison.begin()  # There already: straight inside.
