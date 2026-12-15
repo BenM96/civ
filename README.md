@@ -842,7 +842,12 @@ tiles as they were when it was fought, before anything bombed or blown up
 later that turn. Until the replays are over
 the map gives nothing away: units keep the health they had, the dead stay
 put, and units that broke stay where they stood (sharing their tile as
-before) - only then do they step back and the dead fade out.
+before) - only then do they step back and the dead fade out. On top of that,
+the game takes a picture of the map just before each turn resolves: every
+tile a replay plays on is shown from that picture - exactly as it was before
+the turn - until that place's replays have played, so nothing that happened
+there (a sally's outcome, a unit going inside, a belt changing hands) shows
+early. Everywhere else the turn's moves play out on the map as usual.
 
 Hubs, FOBs and depots get replays of their own too, played with the
 battles (when it's your structure or your units, or you can see it):

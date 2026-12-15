@@ -57,6 +57,9 @@ var net_game: NetGame
 var net: NetSession
 var orders: Orders
 var turns: TurnManager
+## The map as it was before the turn resolved, over the tiles still to be
+## replayed (see _show_battles()).
+var snapshot: MapSnapshot
 ## What the player could still do this turn - drives the Next button and
 ## stops auto-skip (see Attention).
 var attention: Attention
@@ -411,6 +414,14 @@ func _setup_turns(start_turn: int) -> void:
 	turns.turn = start_turn
 	turns.auto_skip = auto_skip_turns
 	turns.turn_ending.connect(targeting.cancel)
+	snapshot = MapSnapshot.new()
+	snapshot.name = "MapSnapshot"
+	add_child(snapshot)
+	snapshot.setup(map)
+	if DisplayServer.get_name() != "headless":  # Nothing to see (tests, AI games).
+		turns.before_resolve = func() -> void:
+			targeting.cancel()  # Not in the picture.
+			await snapshot.capture()
 	turns.turn_ending.connect(func() -> void:
 		_skip_paused = false)
 	turns.event_logged.connect(hud.log_event)
@@ -442,8 +453,16 @@ func _show_battles(reports: Array[Dictionary]) -> void:
 		if not report in ours:
 			_log_report(report)
 	if ours.is_empty():
+		snapshot.release_all()
 		_reveal_battle_results()
 		return
+	var runs := split_runs(ours)
+	# Where each run plays stays as it was before the turn until its
+	# replays have played (see MapSnapshot).
+	var run_tiles: Array = []
+	for run: Array in runs:
+		run_tiles.append(_run_shown_tiles(run))
+		snapshot.freeze(run_tiles[-1])
 	tutorials.on_event(Tutorials.BATTLE)  # Shown once the replays are over.
 	# Keep the results (health, the dead) off the map until the replays.
 	Unit.hold_battle_results = true
@@ -454,7 +473,8 @@ func _show_battles(reports: Array[Dictionary]) -> void:
 	Unit.hold_air_return = true
 	await _moves_shown(MAX_MOVE_WAIT)
 	var skipping := false
-	for run: Array in split_runs(ours):
+	for r in runs.size():
+		var run: Array = runs[r]
 		var area := _run_area(run) if run.size() > 1 else []
 		if not skipping and not _game_over:
 			# Over to where it happened on the map, then it grows into the replay.
@@ -469,6 +489,8 @@ func _show_battles(reports: Array[Dictionary]) -> void:
 			if not skipping and not _game_over:
 				skipping = await hud.play_battle(report, map, area, _run_tiles(run, i, area), i == 0)
 			_log_report(report)  # After its replay (or once skipped).
+		snapshot.release(run_tiles[r])
+	snapshot.release_all()
 	Unit.hold_air_return = false
 	for colony: Player in map.players.values():
 		for u in colony.units:
@@ -665,6 +687,21 @@ static func _same_place(a: Dictionary, b: Dictionary) -> bool:
 		if h in b["hexes"]:
 			return true
 	return false
+
+
+## Every tile a run of replays plays on (each replay's own tiles - see
+## Combat's report - and its run's shared area).
+func _run_shown_tiles(run: Array) -> Array:
+	var tiles := {}
+	for h in _run_area(run) if run.size() > 1 else []:
+		tiles[h] = true
+	for report: Dictionary in run:
+		for h in report["hexes"]:
+			tiles[h] = true
+		if report.has("bombing"):
+			for h in report["bombing"]["hexes"]:
+				tiles[h] = true
+	return tiles.keys()
 
 
 ## Waits until no unit is still playing its move (or `limit` seconds).

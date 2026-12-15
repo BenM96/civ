@@ -1,17 +1,9 @@
 Below are things I want to change. Read all of the items and lets make a plan to implement. When you are done and happy commit, merge and 
 
-when there are multiple players in a battle, if players are on the same team they share one 'list' they don't get to go multiple times.
+I can still see out comes of battles. I saw the result of a sally out.
+To make sure this doesn't happen can we add a step to the turn timer where we take a screenshot of the map before combat is reolved, and we only undo the screenshot after animations have played for that area? I keep finding instances where the map is upating too soon so want a more explicit solution
 
-Each list should be side in the fight.
-When working out initative for a side use the highest value.
 
-after a sally out that ends in a draw, everyone on the defenders side enters the structure. Eve if they were outside at the start of the fight. Have the animation show this
+after a seige units that were auto hovered in by a sally out battle are ejected after the seige and return home
 
-Add a capture animation for belts. Lets have it be the unit lowering a raising a flag. Same as demolish if this happens multiple times in a turn next to ach otehr combine the animations
-
-Lets update how civilans and cival defence works.
-Make all none civilan units do the same ammount of damage to civilians and infantry. Use the infantry number and change the civilian number
-Set civilian units health to 5, (make sure they still break at half health, 2 or less)
-Set civilian damage to 2 against civilian and 1 against infantry
-Update civil defence tech to it increases civilian HP by 5 and damage values match infantry, including against air and armour
-The description for cival defence doesn't need to be explicit with the changes, just say something to the effect of 'arms civilian units with military grade weaponty'
+don't show the seige alert if the seige was imedatly broken

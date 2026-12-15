@@ -97,6 +97,11 @@ var win_goal_reached_already := false
 var paused := false
 ## While true (battles are being replayed) turns can't be ended.
 var showing_battles := false
+## Waited on before a turn is ended, if set: the game takes its picture of
+## the map then (see MapSnapshot).
+var before_resolve := Callable()
+
+var _ending := false  # Waiting on before_resolve.
 
 var _stopped := false
 var _skip_this_turn := false
@@ -152,8 +157,14 @@ func remove_colony(player: Player) -> void:
 ## The player is done with this turn: resolve it - or in a network game,
 ## tell the host (it resolves the turn once everyone is done).
 func end_turn() -> void:
-	if _stopped or paused or showing_battles:
+	if _stopped or paused or showing_battles or _ending:
 		return
+	if before_resolve.is_valid():
+		_ending = true
+		await before_resolve.call()
+		_ending = false
+		if _stopped or paused or showing_battles:
+			return
 	if lockstep != null:
 		lockstep.request_end_turn()
 		return
@@ -301,7 +312,7 @@ func player_acted() -> void:
 ## Whether this turn is about to be skipped (Skip idle turns), so Space
 ## stops on it instead of ending it (see Game).
 func is_skipping() -> bool:
-	return _skip_this_turn and auto_skip and not paused and not showing_battles and not _stopped
+	return _skip_this_turn and auto_skip and not paused and not showing_battles and not _stopped and not _ending
 
 
 func set_auto_skip(enabled: bool) -> void:
@@ -333,7 +344,7 @@ func _no_units_need_orders() -> bool:
 
 func _process(delta: float) -> void:
 	_plan_next_ai()
-	if not _skip_this_turn or paused or showing_battles:
+	if not _skip_this_turn or paused or showing_battles or _ending:
 		return
 	if not auto_skip or not _no_units_need_orders():
 		_skip_this_turn = false
