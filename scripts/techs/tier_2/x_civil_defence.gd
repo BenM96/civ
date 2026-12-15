@@ -1,11 +1,11 @@
 extends Tech
 ## LOCKED: do not move to another tier or change without asking first.
-## Civilians do +5 damage to civilians and +2 to infantry, so a Miner or
-## Builder hits as hard as Infantry does (6 and 3). They still can't hurt
-## armour or aircraft. Swapped into tier 2 with Supply Depots (now tier 1).
+## Arms civilians: Miners and Builders get +5 HP (10, so they break at 5 or
+## less) and fire like Infantry - against every unit type, armour and air
+## included (see Unit.get_base_damage(), Unit.max_health).
 
 
 func _init() -> void:
 	super("civil_defence", "Civil Defence")
-	type_damage_attacker = Unit.UnitType.CIVILIAN
-	type_damage_bonus = {Unit.UnitType.CIVILIAN: 5, Unit.UnitType.INFANTRY: 2}
+	arms_civilians = true
+	civilian_health_bonus = 5

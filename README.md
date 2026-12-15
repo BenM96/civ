@@ -383,8 +383,8 @@ Godot_v4.7.2-stable_win64_console.exe --headless --path . -s tools/generate_tech
 Each **Workforce** tech raises your Builder limit by 1 (you start limited to
 1 Builder, counting any in training). **Infantry, Armour and Air Weapons** each
 give every unit of that type +1 damage against everything; **Civil Defence**
-gives civilians +5 damage against civilians and +2 against infantry, so
-a Miner or Builder hits them as hard as Infantry does. Each
+arms civilians: Miners and Builders get +5 HP and fire like Infantry,
+against every unit type. Each
 **Initiative** tech (tiers 1, 4 and 6)
 adds 1 initiative (see Combat). Techs taken out of the game are kept in
 `disabled/` (which Godot ignores) so they can be put back. The computer colonies follow the same rules
@@ -763,24 +763,27 @@ Their aircraft only go for targets they can see (the fog of war): half of those 
 
 ### Combat
 
-Every unit has 10 HP. Damage per shot depends on the attacker and the
-target's type (hover over a unit in Training to see its numbers):
+Every unit has 10 HP, except Miners and Builders: 5 (10 with Civil
+Defence). Damage per shot depends on the attacker and the target's type
+(hover over a unit in Training to see its numbers). Fighting units do the
+same to civilians as to infantry:
 
 | Attacker | vs Infantry | vs Civilian | vs Armour | vs Air |
 |---|---|---|---|---|
-| Miner, Builder | 1 (3 with Civil Defence) | 1 (6 with Civil Defence) | 0 | 0 |
-| Infantry | 3 | 6 | 2 | 2 |
-| Guard | 2 | 5 | 1 | 1 |
-| Assault Infantry | 6 | 10 | 1 | 2 |
-| AT Infantry | 3 | 6 | 8 | 2 |
-| Stinger Infantry | 3 | 6 | 1 | 10 |
-| APC (x2 shots) | 3 | 6 | 3 | 2 |
-| Tank Destroyer (x2) | 3 | 6 | 6 | 2 |
-| Tank (x2) | 6 | 10 | 3 | 2 |
-| Anti-Aircraft Gun (x2) | 3 | 6 | 3 | 10 |
-| Chopper | 6 | 6 | 1 | 6 |
+| Miner, Builder | 1 | 2 | 0 | 0 |
+| ...with Civil Defence | 3 | 3 | 2 | 2 |
+| Infantry | 3 | 3 | 2 | 2 |
+| Guard | 2 | 2 | 1 | 1 |
+| Assault Infantry | 6 | 6 | 2 | 2 |
+| AT Infantry | 3 | 3 | 8 | 2 |
+| Stinger Infantry | 3 | 3 | 3 | 10 |
+| APC (x2 shots) | 3 | 3 | 3 | 2 |
+| Tank Destroyer (x2) | 2 | 2 | 6 | 0 |
+| Tank (x2) | 6 | 6 | 4 | 0 |
+| Anti-Aircraft Gun (x2) | 3 | 3 | 1 | 10 |
+| Chopper | 6 | 6 | 6 | 6 |
 | Fighter | 6 | 6 | 1 | 10 |
-| Fighter Bomber | 6 | 6 | 10 | 6 |
+| Fighter Bomber | 10 | 10 | 10 | 6 |
 | Bomber | 0 | 0 | 0 | 2 |
 
 **Preferred targets.** Each unit would rather shoot the type it does the

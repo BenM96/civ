@@ -86,6 +86,19 @@ func get_type_damage_bonus(attacker: Unit.UnitType, target: Unit.UnitType) -> in
 ## Extra tiles every vision-giving structure sees (CCTV - see Visibility).
 ## Whether the colony's FOBs, extractors and belts give vision (CCTV - see
 ## Tech.structure_vision, Visibility).
+## Whether a tech has armed our civilians (Civil Defence - see Tech.arms_civilians).
+func civilians_armed() -> bool:
+	return get_researched_techs().any(func(t: Tech) -> bool: return t.arms_civilians)
+
+
+## Extra HP every civilian of ours has (see Tech.civilian_health_bonus).
+func get_civilian_health_bonus() -> int:
+	var bonus := 0
+	for tech in get_researched_techs():
+		bonus += tech.civilian_health_bonus
+	return bonus
+
+
 func has_structure_vision() -> bool:
 	return get_researched_techs().any(func(tech: Tech) -> bool: return tech.structure_vision)
 
@@ -198,6 +211,13 @@ func finish_research() -> void:
 	research_queue.clear()
 	player.research_changed.emit()
 	for tech_id in done:
+		# Civilians out there get the extra HP straight away, not just a
+		# higher ceiling to heal up to.
+		var extra := TechList.get_tech(tech_id).civilian_health_bonus
+		if extra > 0:
+			for u in player.units:
+				if u.unit_type == Unit.UnitType.CIVILIAN and u.fights and u.health > 0:
+					u.health += extra
 		player.tech_researched.emit(tech_id)
 
 

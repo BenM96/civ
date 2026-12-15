@@ -26,7 +26,7 @@ Techs are researched with Electrum from **Research (R)**. Each game deals every 
 | **Forward Bases** | Lets Builders build FOBs. | - |
 | **Assault Infantry** | Lets you train Assault Infantry. | Barracks (tier 1) |
 | **Garage** | Lets you build a Garage. | - |
-| **Civil Defence** | Civilian units do +5 damage to civilian units. Civilian units do +2 damage to infantry units. | - |
+| **Civil Defence** | Arms civilian units with military-grade weaponry. | - |
 
 ## Tier 3 (5-6 Electrum)
 

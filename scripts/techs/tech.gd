@@ -35,9 +35,13 @@ var builder_limit_bonus := 0
 ## The unit type (Unit.UnitType) that type_damage_bonus applies to, or -1.
 var type_damage_attacker := -1
 ## Target UnitType -> extra damage every type_damage_attacker unit does to
-## units of that type (e.g. Civil Defence: civilians +5 vs civilians;
-## Infantry Weapons: infantry +1 vs every type).
+## units of that type (e.g. Infantry Weapons: infantry +1 vs every type).
 var type_damage_bonus: Dictionary = {}
+## Whether this arms civilians: they fire like Infantry (see
+## Unit.get_base_damage()) - Civil Defence.
+var arms_civilians := false
+## Extra HP for every civilian unit (see Unit.max_health) - Civil Defence.
+var civilian_health_bonus := 0
 ## Extra movement points for every land unit.
 var movement_bonus := 0
 ## Extra initiative (see Player.get_initiative()).
@@ -94,6 +98,8 @@ func get_effect_text() -> String:
 			parts.append("%s units do +%d damage to %s units." % [
 				Unit.get_type_name(type_damage_attacker), type_damage_bonus[target],
 				Unit.get_type_name(target).to_lower()])
+	if arms_civilians:
+		parts.append("Arms civilian units with military-grade weaponry.")
 	if movement_bonus > 0:
 		parts.append("+%d movement for every land unit." % movement_bonus)
 	if initiative_bonus > 0:

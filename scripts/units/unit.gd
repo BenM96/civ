@@ -55,7 +55,13 @@ const SPECIALIST_COST := {ResourceDeposit.Type.ELECTRUM: 1}
 @export var max_movement := 3
 ## Hit points (HP) a fresh unit has. Losing them all in battle kills it;
 ## a hit that leaves it at or below half makes it break and flee (see Combat).
-@export var max_health := 10
+## A civilian's includes its colony's Civil Defence bonus
+## (Player.get_civilian_health_bonus()).
+@export var max_health := 10:
+	get:
+		if unit_type == UnitType.CIVILIAN and fights and player != null:
+			return max_health + player.get_civilian_health_bonus()
+		return max_health
 ## What kind of unit this is. Decides how much damage each attacker does to
 ## it (see `damage`), and which hub room it waits in when off duty (Break
 ## Room, Barracks, Hangar or Garage - see QuartersRoom).
@@ -234,11 +240,20 @@ func _ready() -> void:
 	health = max_health
 
 
+## What this unit does to each type before techs' bonuses (see `damage`) -
+## Infantry's, for a civilian its colony's Civil Defence has armed
+## (Player.civilians_armed()).
+func get_base_damage() -> Dictionary:
+	if unit_type == UnitType.CIVILIAN and player != null and player.civilians_armed():
+		return Infantry.DAMAGE
+	return damage
+
+
 ## HP taken off `target` by one shot from this unit: its damage against
 ## that type, plus its colony's techs for its unit type (Weapons techs, Civil
 ## Defence). Types it can't hurt at all (0 damage) stay at 0.
 func get_damage_against(target: Unit) -> int:
-	var base: int = damage.get(target.unit_type, 0)
+	var base: int = get_base_damage().get(target.unit_type, 0)
 	if base <= 0:
 		return 0
 	var bonus := 0
@@ -276,7 +291,7 @@ func get_target_preference() -> Array:
 	for type in UnitType.values():
 		if type == UnitType.CIVILIAN:
 			continue
-		var amount: int = damage.get(type, 0)
+		var amount: int = get_base_damage().get(type, 0)
 		if not by_damage.has(amount):
 			by_damage[amount] = []
 		by_damage[amount].append(type)
@@ -328,6 +343,7 @@ func setup(p_player: Player, p_map: HexMap) -> void:
 	player = p_player
 	map = p_map
 	hex = player.hex
+	health = max_health  # With its colony's bonuses (a loaded unit's is set after).
 	global_position = map.hex_to_world(hex)
 	refresh_visibility()
 

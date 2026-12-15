@@ -8,6 +8,11 @@ extends Unit
 ## the Barracks. Assault, AT and Stinger Infantry are variants of it.
 
 
+## What it does to each unit type - and what civilians do once Civil
+## Defence arms them (see Unit.get_base_damage()).
+const DAMAGE := {UnitType.CIVILIAN: 3, UnitType.INFANTRY: 3, UnitType.ARMOUR: 2, UnitType.AIR: 2}
+
+
 func _init() -> void:
 	unit_name = "Infantry"
 	short_name = "I"
@@ -16,7 +21,6 @@ func _init() -> void:
 	upkeep = 1
 	max_movement = 3
 	unit_type = UnitType.INFANTRY
-	#                    civilian, infantry, armour, air
-	damage = damage_vs(6, 3, 2, 2)
+	damage = DAMAGE.duplicate()
 	body_color = Color(0.9, 0.35, 0.3)
 	allowed_missions = ["move", "patrol", "escort", "capture", "demolish", "siege", "qrf", "guard"]

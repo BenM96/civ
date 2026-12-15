@@ -476,6 +476,16 @@ func get_unit_limit(unit_name: String) -> int:
 	return research.get_unit_limit(unit_name)
 
 
+## See PlayerResearch.civilians_armed().
+func civilians_armed() -> bool:
+	return research.civilians_armed()
+
+
+## See PlayerResearch.get_civilian_health_bonus().
+func get_civilian_health_bonus() -> int:
+	return research.get_civilian_health_bonus()
+
+
 ## See PlayerResearch.get_type_damage_bonus().
 func get_type_damage_bonus(attacker: Unit.UnitType, target: Unit.UnitType) -> int:
 	return research.get_type_damage_bonus(attacker, target)
