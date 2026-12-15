@@ -27,6 +27,18 @@ var target_rival: Player = null
 var depot_site: Variant = null
 var _picked_on := -1000
 var _turn := 0
+## A region where we've built nothing new for this many turns is given up
+## (our Builders keep getting turned back on the way) - see update_expansion().
+const STALL_TURNS := 100
+## Regions given up on: centre -> true. No region centred within
+## GIVEN_UP_RADIUS of one is picked again.
+var _given_up := {}
+const GIVEN_UP_RADIUS := 3
+## How many of our structures the current region had, and when that last went up.
+var _region_ours := -1
+## The region those are for.
+var _progress_target: Variant = null
+var _progress_on := 0
 
 
 func _init(p_player: Player, p_map: HexMap, p_orders: Orders) -> void:
@@ -137,7 +149,22 @@ func region_rival(_stats: Dictionary) -> Player:
 func update_expansion() -> void:
 	if expansion_target != null:
 		var stats := region_stats(expansion_target)
+		if expansion_target != _progress_target:
+			_progress_target = expansion_target
+			_region_ours = stats["ours"]
+			_progress_on = _turn
 		if stats["open_count"] == 0 and (target_rival == null or not stats["rival_structures"].has(target_rival.id)):
+			expansion_target = null
+			target_rival = null
+			depot_site = null
+		elif stats["ours"] > _region_ours:
+			_region_ours = stats["ours"]
+			_progress_on = _turn
+		elif stats["ours"] < _region_ours:
+			_region_ours = stats["ours"]  # Lost some: building them again counts.
+		elif _turn - _progress_on >= STALL_TURNS:
+			# Stuck: give it up and pick another below.
+			_given_up[expansion_target] = true
 			expansion_target = null
 			target_rival = null
 			depot_site = null
@@ -154,6 +181,8 @@ func update_expansion() -> void:
 		var tile: HexTile = map.tiles[h]
 		if not tile.has_deposit() and tile.structure == Structure.Type.NONE:
 			continue  # Centres on deposits and structures only (fewer to score).
+		if _given_up.keys().any(func(g: Vector2i) -> bool: return Hex.distance(g, h) <= GIVEN_UP_RADIUS):
+			continue
 		var stats := region_stats(h)
 		var value := region_value(stats)
 		if value > -INF:

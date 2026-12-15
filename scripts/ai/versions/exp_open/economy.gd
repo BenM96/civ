@@ -19,13 +19,18 @@ func choose_project() -> void:
 
 
 ## The next thing to build for the region around `target`: {"hex", "kind"},
-## or {} if the FOB and depot are up (or can't be built).
+## or {} if the FOB and depot are up (or can't be built). Nothing until
+## FOBs are researched.
 func _expansion_step(target: Vector2i) -> Dictionary:
 	var player := ai.player
 	var map := ai.map
 	var radius: int = ai.REGION_RADIUS
 	# The FOB: one of ours in the region, built or on the way.
 	var fob := player.get_buildable(FobBuildable.ID)
+	if player.get_buildable_refusal(fob) != "":
+		# Supply Depots (tier 1) usually come before FOBs (tier 2): wait for
+		# the FOB, or our Builders go out to the region unguarded.
+		return {}
 	if player.get_buildable_refusal(fob) == "":
 		var have := player.fobs.get_fob_bases().any(func(b: Vector2i) -> bool: return Hex.distance(b, target) < radius)
 		if not have:

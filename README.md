@@ -383,7 +383,8 @@ Godot_v4.7.2-stable_win64_console.exe --headless --path . -s tools/generate_tech
 Each **Workforce** tech raises your Builder limit by 1 (you start limited to
 1 Builder, counting any in training). **Infantry, Armour and Air Weapons** each
 give every unit of that type +1 damage against everything; **Civil Defence**
-gives civilians +2 damage against civilians and +1 against infantry. Each
+gives civilians +5 damage against civilians and +2 against infantry, so
+a Miner or Builder hits them as hard as Infantry does. Each
 **Initiative** tech (tiers 1, 4 and 6)
 adds 1 initiative (see Combat). Techs taken out of the game are kept in
 `disabled/` (which Godot ignores) so they can be put back. The computer colonies follow the same rules
@@ -767,7 +768,7 @@ target's type (hover over a unit in Training to see its numbers):
 
 | Attacker | vs Infantry | vs Civilian | vs Armour | vs Air |
 |---|---|---|---|---|
-| Miner, Builder | 1 (2 with Civil Defence) | 1 (3 with Civil Defence) | 0 | 0 |
+| Miner, Builder | 1 (3 with Civil Defence) | 1 (6 with Civil Defence) | 0 | 0 |
 | Infantry | 3 | 6 | 2 | 2 |
 | Guard | 2 | 5 | 1 | 1 |
 | Assault Infantry | 6 | 10 | 1 | 2 |
@@ -1012,7 +1013,7 @@ Ordering a Build Extractor does all three steps for you.
 
 ### Supply Depots
 
-Once you've researched **Supply Depots** (tier 2), a Builder can build a
+Once you've researched **Supply Depots** (tier 1), a Builder can build a
 **Supply Depot** on one of your conveyor belts (not on a deposit, control
 point or hub, nor in another colony's territory; ordering one lays the belt line out to it, like an FOB). While
 it's linked to your hub by belts it's a **new start point for prices**: each

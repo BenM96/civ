@@ -293,3 +293,29 @@ Conclusions
 3. Electrum counting 4 in a region and ignoring deposits of a resource
    with 30+ in store (tk_army_e) made tk_army weaker: fewer extractors,
    and 3 of 8 colonies collapsed.
+
+
+ROUND 13 RERUN (December 2026): Supply Depots tier 1, Civil Defence tier 2
+==========================================================================
+Same games as round 13 (versions=tk_army,tk,hop,tk,tk_army, seeds
+3001-3004), after swapping the two techs and raising Civil Defence to +5
+vs civilians and +2 vs infantry (civilians hit as hard as Infantry).
+
+Version  Swap only          + wait for FOB     + give up stuck regions
+         Ext  Units  Coll   Ext  Units  Coll   Ext  Units  Coll
+tk_army  25    39    2/8    26    45    1/8    29    49    1/8
+tk       27    41    0/8    22    36    1/8    20    39    2/8
+hop      12    31    0/4    12    24    1/4    12    25    1/4
+
+Conclusions
+1. With depots researched before FOBs, the expansion AI sent Builders to
+   build a depot in an unguarded region; one colony then spent 375 turns
+   sending them out, getting them hurt and healing them, and died. The
+   expansion now waits for FOBs before starting a region
+   (exp_open/economy.gd).
+2. The same loop happened on the FOB itself when the way to a region was
+   blocked. A region where nothing new is built for 100 turns is now given
+   up, along with every region centred within 3 of it
+   (exp_open/controller.gd).
+3. With both fixes tk_army is back to round 13's level (29 extractors and
+   49 units against 31 and 49) and ahead of tk.

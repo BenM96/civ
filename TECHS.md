@@ -11,7 +11,7 @@ Techs are researched with Electrum from **Research (R)**. Each game deals every 
 | Tech | What it does | Also needs |
 |---|---|---|
 | **Barracks** | Lets you build a Barracks. | - |
-| **Civil Defence** | Civilian units do +2 damage to civilian units. Civilian units do +1 damage to infantry units. | - |
+| **Supply Depots** | Lets Builders build Supply Depots. | - |
 | **Hydroponics I** | +1 Greenhouse limit. | - |
 | **Initiative I** | +1 initiative (whoever has the most fires first in battle). | - |
 | **Med Bay** | Lets you build a Med Bay. | - |
@@ -26,7 +26,7 @@ Techs are researched with Electrum from **Research (R)**. Each game deals every 
 | **Forward Bases** | Lets Builders build FOBs. | - |
 | **Assault Infantry** | Lets you train Assault Infantry. | Barracks (tier 1) |
 | **Garage** | Lets you build a Garage. | - |
-| **Supply Depots** | Lets Builders build Supply Depots. | - |
+| **Civil Defence** | Civilian units do +5 damage to civilian units. Civilian units do +2 damage to infantry units. | - |
 
 ## Tier 3 (5-6 Electrum)
 
