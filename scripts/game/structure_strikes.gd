@@ -136,6 +136,14 @@ static func record(map: HexMap, kind: String, h: Vector2i, actor: Unit, before: 
 		return
 	if before.has("hexes") and not before.has("area_after"):
 		before["area_after"] = snapshot_area(map, before["hexes"])  # As it leaves them.
+	elif not before.has("hexes") and not before.has("around"):
+		# A hub, FOB or depot: the tiles round it as they are now (its
+		# extractors and belts...), for its replay to draw ("around").
+		var round_it: Array[Vector2i] = []
+		for n in Hex.neighbors(h):
+			if map.has_tile(n):
+				round_it.append(n)
+		before["around"] = snapshot_area(map, round_it)
 	var after := snapshot(map, h)
 	var health := 0
 	var gone := true  # Flattened (our own base, demolished in one go).
@@ -322,6 +330,7 @@ static func _make_report(map: HexMap, first: Dictionary, actors: Array[Unit], he
 		"hub": before["hub"], "structure": before["structure"], "owner": before["owner"],
 		"health_before": before["health"], "health_after": health_after, "max": before["max"],
 		"destroyed": gone, "area": before.get("area", {}), "area_after": before.get("area_after", {}),
+		"around": before.get("around", {}),
 		"siege": siege, "hits": hit_list,
 		"name": before.get("name", ""),
 		"message": message,

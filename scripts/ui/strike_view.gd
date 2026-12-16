@@ -86,6 +86,12 @@ func setup(report: Dictionary, map: HexMap) -> void:
 		# (The struck hub, FOB or depot is drawn by _draw_structure().)
 		if not _tiles.has(h) and (h != core or not _area().is_empty()):
 			_tiles[h] = extra_tiles[h]
+	# A hub, FOB or depot hit on its own: the tiles round it as they were
+	# (its extractors, belts...), so they're drawn too.
+	var around: Dictionary = report.get("around", {})
+	for h in around:
+		if not _tiles.has(h) and h != core:
+			_tiles[h] = around[h]
 	for id in report["units"]:
 		var u: Dictionary = report["units"][id]
 		_units[id] = {"base": Vector2.ZERO, "offset": Vector2.ZERO, "alpha": 1.0, "radius": 20.0, "hp": float(u["hp"]),

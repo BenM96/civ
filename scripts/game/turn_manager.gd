@@ -175,6 +175,7 @@ func end_turn() -> void:
 func resolve() -> void:
 	turn_ending.emit()
 	map.strikes.clear()
+	map.sallied_from.clear()
 
 	# 1. Orders (from any AI that hasn't planned yet).
 	plan_remaining_ais()

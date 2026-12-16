@@ -167,6 +167,15 @@ func set_next_turn_hint(show_next: bool, why: String, skipping := false) -> void
 		end_turn_button.tooltip_text = "End the turn (Space): every colony's orders play out at once."
 
 
+## Greys out End Turn while a panel, the menu or a popup is open (see
+## Game._turn_controls_blocked()). Once the game is over it stays greyed out.
+func set_blocked(blocked: bool) -> void:
+	if hud.popups.game_over or end_turn_button.disabled == blocked:
+		return
+	end_turn_button.disabled = blocked
+	end_turn_button.queue_redraw()
+
+
 ## In a network game, once we've ended the turn: who's still giving orders
 ## (`names`). Clicking the button takes our turn back.
 func set_waiting(names: PackedStringArray) -> void:

@@ -275,6 +275,48 @@ func plan_sallies() -> void:
 			ai._order(Orders.sally_out(h, true))
 
 
+## A teammate's hub under siege (see SiegeMission) gets our help: our whole
+## party at home (see _raid_party()) - off QRF if need be - marches on the
+## besiegers, each onto one of their posts (spread round them, nearest
+## first), which starts a fight there that pulls in every besieger round
+## the hub, and the garrison sallies out to join it (see Combat). The
+## nearest besieged teammate first. Raids (plan_attack_wave()) only get
+## whoever's left.
+func plan_ally_relief() -> void:
+	var allies: Array[Player] = []
+	for faction in ai.map.players:
+		var other: Player = ai.map.players[faction]
+		if other != ai.player and ai.player.is_ally(other) and not other.collapsed \
+				and other.fobs.is_besieged(other.hex):
+			allies.append(other)
+	if allies.is_empty():
+		return
+	allies.sort_custom(func(a: Player, b: Player) -> bool:
+		return Hex.distance(ai.player.hex, a.hex) < Hex.distance(ai.player.hex, b.hex))
+	var ally := allies[0]
+	var posts: Array[Vector2i] = []
+	for u in ally.fobs.get_besiegers(ally.hex):
+		if not u.hex in posts:
+			posts.append(u.hex)
+	posts.sort_custom(func(a: Vector2i, b: Vector2i) -> bool:
+		var da := Hex.distance(ai.player.hex, a)
+		var db := Hex.distance(ai.player.hex, b)
+		return da < db or (da == db and Hex.less(a, b)))
+	var i := 0
+	for u in _raid_party():
+		if not u.can_take(MoveMission.kind_name()):
+			continue
+		for tries in posts.size():
+			var post: Vector2i = posts[(i + tries) % posts.size()]
+			if not _valid_order(u, MoveMission.kind_name(), post):
+				continue
+			if _standing_by(u) and not ai._order(Orders.cancel_mission(u)):
+				break
+			if ai.send(u, MoveMission.kind_name(), post):
+				i += tries + 1
+				break
+
+
 ## The HP units have left between them.
 static func _total_hp(units: Array[Unit]) -> int:
 	var total := 0

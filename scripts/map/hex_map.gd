@@ -39,6 +39,11 @@ var last_seed := 0
 ## This turn's hits on hubs, FOBs and depots, for the replays (see
 ## StructureStrikes). Cleared at the start of every turn; not saved.
 var strikes: Array[Dictionary] = []
+## Hubs, FOBs and depots sallied out of this turn (hex -> true; see
+## Combat.resolve_sally()): their besiegers' blast timers stand still this
+## turn (see SiegeMission.work()). Cleared at the start of every turn; not
+## saved.
+var sallied_from := {}
 ## Unit ids are n * UNIT_ID_STRIDE + the colony's faction (see take_unit_id()).
 ## More than the most colonies a game can have (Faction.PALETTE).
 const UNIT_ID_STRIDE := 64

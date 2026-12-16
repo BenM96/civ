@@ -499,9 +499,20 @@ func set_repair_request(h: Vector2i, on: bool) -> String:
 	if not on:
 		repair_requests.erase(h)
 		return ""
+	var refusal := get_repair_request_refusal(h)
+	if refusal != "":
+		return refusal
+	repair_requests[h] = true
+	return ""
+
+
+## Why Request repair can't be turned on for `h` now ("" if it can): it
+## isn't one of our bases, or it's at full health.
+func get_repair_request_refusal(h: Vector2i) -> String:
 	if not h in get_bases():
 		return "that isn't one of our FOBs or depots"
-	repair_requests[h] = true
+	if get_health(h) >= FobBuildable.MAX_HEALTH:
+		return "it's at full health"
 	return ""
 
 

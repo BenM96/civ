@@ -200,7 +200,8 @@ Guards - send units there on **Garrison** instead (below):
 (with the **Sally out** button, greyed out unless it's under siege - see
 Sieges), a **Request repair** button - while it's lit, idle Builders (in
 Mission Briefing, with nothing of their own to repeat) come and repair the
-base whenever it's damaged, one Builder at a time - and its rooms, holding the
+base whenever it's damaged, one Builder at a time (greyed out while the base
+is at full health) - and its rooms, holding the
 units inside - drag a unit between them like the hub's rooms. An FOB has
 all of these; a depot only the Guard Room, Airlock and Billet:
 
@@ -257,8 +258,8 @@ besieger walks to the target and stops on the first tile next to it. The
 **siege begins the turn after** it gets there (until then the target isn't
 besieged, and a fight on the way in is an ordinary battle); from then on it
 works there without going home in between: every **3 turns** it sets off explosives -
-first at the owner's **conveyor belts** on the tiles round the target, one
-belt a blast (cutting it off its network), then, once those are gone, at the
+first at the owner's **conveyor belts and extractors** on the tiles round
+the target, one a blast (cutting it off its network), then, once those are gone, at the
 target itself, knocking 1 off its health. Each blast has its own replay. Their
 timers are staggered - each besieger that starts after another is a turn
 behind it - so the blasts go off in turn rather than all at once. Each
@@ -298,7 +299,9 @@ but never take its last health.
   only order that reaches its Guards. At the start of next turn, before anyone moves, everyone
   inside who can fight comes out and fights everyone on the tiles around
   it - a normal battle, so anyone can break. Survivors go back inside;
-  besiegers that break run home and drop the siege. If it's a draw (both
+  besiegers that break run home and drop the siege. A turn with a sally
+  doesn't count towards the besiegers' next blast (their timers stand
+  still that turn). If it's a draw (both
   sides still have someone fighting), your units that were already out
   there go inside with them - into the hub, or on Garrison in an FOB or
   depot (Builders and Miners can't Garrison, so they stay out) until the
@@ -760,7 +763,9 @@ Then they come home. If a rival's team is **one command point short of
 winning**, they drop everything to stop it: the raid goes at once, however
 few they are, straight for that colony's command points (capturing or
 demolishing them), and their Bombers hit its command points first. Their own besieged bases sally out when those inside
-have more HP between them than the besiegers, and otherwise sit tight. A unit whose way to a mission passes one of their
+have more HP between them than the besiegers, and otherwise sit tight. When a teammate's hub is under siege, their whole
+party at home (idle or on QRF, not Guards) marches on the besiegers first, each onto one of their posts, to fight them
+off alongside the garrison's sally. A unit whose way to a mission passes one of their
 other bases (an FOB, or the hub) rebases there first.
 Their aircraft only go for targets they can see (the fog of war): half of those that can intercept stand by on Intercept; Bombers carpet bomb the structures they can see of the rival they're going for, then the nearest others (or a hub); the rest fly sorties at enemy units in sight. Hurt units go to be healed (a Med Bay or Garage, or an FOB's Med Bay while a Medic is there) before they're given anything else to do. With Field Medicine they keep one Builder on Medic duty at each FOB that has infantry based at it, as long as they have another Builder to build with.
 
@@ -1168,11 +1173,14 @@ The **End Turn button** is big and round, in the bottom right corner. Its icon s
 turn; a bouncing **arch arrow** is Next; a **pause** sign shows while idle
 turns are being skipped - click it to stop on this turn. Clicking it and
 pressing **Space** do exactly the same thing. (Enter always ends the turn,
-skipping Next.)
+skipping Next.) While a panel (Central Hub, Mission Briefing, an FOB...),
+the menu or a popup is open, the button is greyed out and Space and Enter
+don't end the turn: close it first.
 
 To stop on a turn that is being skipped, click the pause button or press
 **Space**: play waits on that turn so you can give orders, and ending it
-(the button, or Space again) carries on skipping.
+(the button, or Space again) carries on skipping. Opening a panel or the
+menu stops on the turn the same way.
 
 Units waiting in Mission Briefing work the same way: closing Mission
 Briefing with units still in it lets the turn end, and it only stops you

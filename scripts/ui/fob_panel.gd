@@ -223,6 +223,9 @@ func _make_repair_request_button() -> Button:
 	b.set_pressed_no_signal(on)
 	b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	b.tooltip_text = "While this is on, idle Builders (waiting in Mission Briefing) come and repair this base whenever it's damaged - one at a time, %s for each 1 health, until it's back to full. Click again to stop." % Cost.format(FobRepairBuildable.COST)
+	if not on and player.fobs.get_repair_request_refusal(fob) != "":
+		b.disabled = true
+		b.tooltip_text = "Nothing to repair: this base is at full health."
 	return b
 
 

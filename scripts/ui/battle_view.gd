@@ -226,6 +226,8 @@ func setup(report: Dictionary, map: HexMap) -> void:
 	_sally = report.get("kind", "battle") == "sally"
 	if _assault:
 		_start_outside()
+	elif _sally:
+		_start_unseen()
 	var shots: int = report["events"].size()
 	_speed = clampf(float(MAX_SHOTS_AT_FULL_TIME) / maxf(shots, 1.0), 0.35, 1.0)
 
@@ -400,6 +402,31 @@ func _start_outside() -> void:
 			_units[id]["alpha"] = 0.0  # Inside.
 
 
+## A sally is set up before it's first laid out or drawn with the garrison
+## and the relief unseen (see _sally_relief()), so they never show in their
+## places before they come out and walk in (play() then hides the garrison
+## inside and puts the relief off the screen).
+func _start_unseen() -> void:
+	for id in _report["sallying"]:
+		_units[id]["alpha"] = 0.0
+	for id in _sally_relief():
+		_units[id]["alpha"] = 0.0
+
+
+## In a sally, those outside the base on the garrison's side (its own
+## units and its allies'): they walk into frame first (see
+## _relief_off_screen()).
+func _sally_relief() -> Array:
+	var owner := int(_report["owner"])
+	var relief: Array = []
+	for id in _units:
+		var faction := int(_report["units"][id]["faction"])
+		if id in _report["sallying"] or (faction != owner and (_map == null or not _map.are_allied(faction, owner))):
+			continue
+		relief.append(id)
+	return relief
+
+
 ## An assault, from outside: the structure on its tile and the attackers
 ## around it; they walk up to it from where they stood, like Infantry going
 ## to lay dynamite (see StrikeView), and gather at its door. Then it cuts
@@ -517,14 +544,8 @@ func _hide_garrison() -> void:
 ## _relief_walks_in()). This puts them off the screen: returns unit id -> how
 ## far off.
 func _relief_off_screen() -> Dictionary:
-	var owner := int(_report["owner"])
 	var c := _hex_center(_report["core"][0])
-	var relief: Array = []
-	for id in _units:
-		var faction := int(_report["units"][id]["faction"])
-		if id in _report["sallying"] or (faction != owner and (_map == null or not _map.are_allied(faction, owner))):
-			continue
-		relief.append(id)
+	var relief := _sally_relief()
 	var starts := {}
 	for id in relief:
 		var v: Dictionary = _units[id]
@@ -537,6 +558,7 @@ func _relief_off_screen() -> Dictionary:
 		if v["air"]:
 			v["heading"] = (-dir).angle() + PI / 2.0
 		v["offset"] = starts[id]
+		v["alpha"] = 1.0  # Unseen until now (see _start_unseen()); off the screen now.
 	queue_redraw()
 	return starts
 

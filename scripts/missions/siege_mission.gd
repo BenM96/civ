@@ -11,7 +11,7 @@ extends Mission
 ## put and its blast timer doesn't run - so a fight on the way in is an
 ## ordinary battle. From then on it works there: every
 ## BLAST_TURNS turns it sets off explosives, without going home in between:
-## first at the owner's belts round the target, one at a time, cutting it off
+## first at the owner's belts and extractors round the target, one at a time, cutting it off
 ## its network (see get_cut_belts()); once those are gone, at the target,
 ## knocking 1 off its health (each blast shown in a replay, see
 ## StructureStrikes).
@@ -220,7 +220,7 @@ func begin() -> void:
 
 
 ## Every BLAST_TURNS turns at its post, a blast: while the target still has
-## belts of its owner's next to it (get_cut_belts()), one of those is blown
+## belts or extractors of its owner's next to it (get_cut_belts()), one of those is blown
 ## up (rubble, cutting the target off its network) - the nearest; once
 ## they're all gone, 1 off the target's health (down to 0; then it waits to
 ## storm it - see Assaults). Armour never blasts: it just stays.
@@ -233,6 +233,8 @@ func work() -> void:
 		return  # Just got here (the siege begins next turn), or armour.
 	if get_target_health(unit.map, target) <= 0:
 		return  # Ready to storm: waiting on the assault.
+	if unit.map.sallied_from.has(target):
+		return  # Fighting off a sally all turn: no time to lay charges.
 	_turns_worked += 1
 	if _turns_worked < BLAST_TURNS:
 		return
@@ -275,9 +277,9 @@ func _closest_besieger(h: Vector2i) -> Unit:
 
 
 ## The belts next to the hub, FOB or depot at `h` that its owner's network
-## reaches it by - conveyor belts of its owner's, on the tiles round it.
-## Besiegers blow these up first (see work()). Sorted, for the same order on
-## every computer.
+## reaches it by - conveyor belts and extractors (which carry the network
+## like belts) of its owner's, on the tiles round it. Besiegers blow these
+## up first (see work()). Sorted, for the same order on every computer.
 static func get_cut_belts(map: HexMap, h: Vector2i) -> Array[Vector2i]:
 	var owner := Faction.NONE
 	var hub := map.get_player_at(h)
@@ -290,7 +292,8 @@ static func get_cut_belts(map: HexMap, h: Vector2i) -> Array[Vector2i]:
 		return result
 	for n in Hex.neighbors(h):
 		var tile := map.get_tile(n)
-		if tile != null and tile.structure == Structure.Type.CONVEYOR and tile.structure_owner == owner:
+		if tile != null and tile.structure in [Structure.Type.CONVEYOR, Structure.Type.EXTRACTOR] \
+				and tile.structure_owner == owner:
 			result.append(n)
 	result.sort_custom(Hex.less)
 	return result

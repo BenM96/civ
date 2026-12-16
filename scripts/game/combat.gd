@@ -354,6 +354,7 @@ static func resolve_sally(map: HexMap, h: Vector2i, owner: Player, sallying: Arr
 			hexes.append(n)
 	hexes.sort_custom(Hex.less)
 	var core: Array[Vector2i] = [h]
+	map.sallied_from[h] = true  # The besiegers lose this turn's work (see SiegeMission.work()).
 	var sides := _sides_on(map, hexes, core)
 	sides.erase(owner.id)  # Ours out there join the garrison's side.
 	var ours: Array = sallying.duplicate()

@@ -266,7 +266,11 @@ func _ready() -> void:
 		if unit is GuardUnit:
 			tutorials.on_event(Tutorials.GUARD_LOST, {"unit": unit}))
 	hud.game_menu.visibility_changed.connect(func() -> void:
-		turns.paused = hud.game_menu.is_open())  # No turns skipped behind the menu.
+		turns.paused = hud.game_menu.is_open()  # No turns skipped behind the menu...
+		if hud.game_menu.is_open():
+			_pause_skipping())  # ...nor once it's closed: this turn is the player's.
+	hud.section_opened.connect(func(_section: Hud.Section) -> void:
+		_pause_skipping())  # Opening a panel stops Skip idle turns on this turn too.
 	local_player.inventory_changed.connect(_update_inventory)
 	local_player.network_changed.connect(_update_inventory)
 	# Unit count changes biomass upkeep, so the per-turn figure must refresh.
@@ -843,6 +847,7 @@ func _process(delta: float) -> void:
 			hud.set_next_turn_hint(issue != Attention.Issue.NONE, attention.describe(issue), _showing_skipping)
 		hud.set_blockers(_skip_blockers(), "Nothing - idle turns are skipped while something's under way." if turns.auto_skip
 			else "Nothing. (Skip idle turns is off, so every turn waits for you.)")
+	hud.top_bar.set_blocked(_turn_controls_blocked())
 	tutorials.update()
 	alerts.update()
 	targeting.update_hover(get_global_mouse_position())
@@ -899,6 +904,8 @@ func _skip_blockers() -> Array:
 ## (Next); otherwise it ends the turn. In a network game, once the turn is
 ## ended (waiting for the others), it takes the turn back.
 func _on_end_turn_pressed() -> void:
+	if _turn_controls_blocked():
+		return
 	if _take_turn_back():
 		return
 	if turns.is_skipping():
@@ -914,6 +921,8 @@ func _on_end_turn_pressed() -> void:
 
 ## Enter: ends the turn without stopping at Next.
 func _end_turn_skipping_next() -> void:
+	if _turn_controls_blocked():
+		return
 	if not _take_turn_back():
 		turns.end_turn()
 
@@ -955,6 +964,12 @@ func _exit_tree() -> void:
 		net.session_ended.disconnect(_on_session_ended)
 	if not net.reloading:
 		net.leave()  # Left the game (Main menu, Quit...).
+
+
+## Whether a panel (Central Hub, Mission Briefing...), the menu or a popup
+## is open: End Turn (and Next) wait until it's closed.
+func _turn_controls_blocked() -> bool:
+	return hud.get_open_section() != Hud.Section.NONE or hud.is_popup_open()
 
 
 ## Space while idle turns are being skipped: stop on this turn so the player
