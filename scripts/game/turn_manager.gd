@@ -100,14 +100,14 @@ var win_goal_reached_already := false
 var paused := false
 ## While true (battles are being replayed) turns can't be ended.
 var showing_battles := false
-## Waited on before a turn is ended, if set. (In a network game the game
-## takes its picture of the map then - see MapSnapshot.)
+## Waited on before a turn is ended, if set.
 var before_resolve := Callable()
 ## Waited on in the middle of resolve(), once every unit has moved and
 ## before any battle is fought, if set: the game lets the moves play out on
 ## the map and takes its picture of it then (see MapSnapshot), so the
-## replays' tiles show everyone where they fought. Not in a network game
-## (every computer resolves the turn in one go there).
+## replays' tiles show everyone where they fought. It must change nothing
+## in the game: in a network game each computer waits as long as its own
+## moves take (see NetGame._resolve()).
 var before_battles := Callable()
 
 var _ending := false  # Waiting on before_resolve or before_battles.
@@ -205,8 +205,8 @@ func resolve() -> void:
 	# Each battle's message (report["message"]) is logged by the game, after
 	# its replay (see battles_fought).
 	var outbreaks := Movement.move_units(map)
-	if before_battles.is_valid() and lockstep == null:
-		UnitStackLayout.arrange(map)  # Shared tiles laid out as the moves play.
+	UnitStackLayout.arrange(map)  # Shared tiles laid out as the moves play.
+	if before_battles.is_valid():
 		_ending = true
 		await before_battles.call()
 		_ending = false

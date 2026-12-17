@@ -429,9 +429,7 @@ func _setup_turns(start_turn: int) -> void:
 	snapshot.setup(map)
 	if DisplayServer.get_name() != "headless":  # Nothing to see (tests, AI games).
 		turns.before_resolve = func() -> void:
-			targeting.cancel()  # Not in the picture.
-			if turns.lockstep != null:  # Resolved in one go: no picture after the moves.
-				await snapshot.capture()
+			targeting.cancel()  # Not in the picture (see before_battles).
 		# The picture of the map is taken once this turn's moves have played
 		# out, before any battle is fought (see MapSnapshot).
 		turns.before_battles = func() -> void:

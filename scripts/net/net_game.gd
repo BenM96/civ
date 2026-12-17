@@ -15,7 +15,9 @@ extends RefCounted
 ##   - Ending the turn (see TurnManager.resolve()): End Turn tells the host
 ##     this player is done. Once everyone still playing is, the host has
 ##     every computer resolve the turn; resolving uses only seeded
-##     randomness, so it comes out the same everywhere.
+##     randomness, so it comes out the same everywhere. It pauses part-way
+##     on each computer while the moves play out there (nothing changes in
+##     the pause); messages that arrive meanwhile wait until it's done.
 ## After each turn everyone sends the host a checksum of their game. If
 ## one differs (a bug), the host re-sends its whole game (a save, see
 ## SaveGame) and everyone else loads it: resync().
@@ -42,6 +44,8 @@ var _want_ready := false
 var _remote := false
 ## The host's checksum after each recent turn: turn -> sum.
 var _sums: Dictionary = {}
+## Resolving a turn (see _resolve()).
+var _resolving := false
 
 
 func _init(p_game: Game, p_net: NetSession) -> void:
@@ -84,7 +88,7 @@ func request_end_turn() -> void:
 
 ## Ends this player's turn, or (false) takes it back.
 func set_ready(on: bool) -> void:
-	if on == _want_ready:
+	if on == _want_ready or _resolving:
 		return
 	_want_ready = on
 	if not on:
@@ -120,7 +124,7 @@ func _host_set_ready(faction: int, on: bool) -> void:
 
 
 func _resolve_if_everyone_ready() -> void:
-	if not net.is_host():
+	if not net.is_host() or _resolving:
 		return
 	var required := _required()
 	if required.is_empty() or not required.all(func(f: int) -> bool: return f in ready_factions):
@@ -130,15 +134,33 @@ func _resolve_if_everyone_ready() -> void:
 	game.turns.plan_remaining_ais()
 	net._net_resolve.rpc(net.epoch, turn())
 	_resolve()
-	_sums[turn()] = checksum()
-	_sums.erase(turn() - 10)
 
 
+## Resolves the turn here. It pauses part-way while the moves play out (see
+## TurnManager.before_battles) - for longer on some computers than others -
+## so the checksum is only taken once it's done, and messages that arrive
+## meanwhile wait until then (see NetSession.flush()): they may already be
+## from the next turn.
 func _resolve() -> void:
 	ready_factions.clear()
 	_want_ready = false
-	game.turns.resolve()
+	var at_epoch := net.epoch
+	_resolving = true
+	await game.turns.resolve()
+	_resolving = false
+	if net.epoch == at_epoch:
+		if net.is_host():
+			_sums[turn()] = checksum()
+			_sums.erase(turn() - 10)
+		else:
+			net._net_checksum.rpc_id(1, net.epoch, turn(), checksum())
 	ready_changed.emit()
+	net.flush()
+
+
+## Whether a turn is being resolved here (see _resolve()).
+func is_resolving() -> bool:
+	return _resolving
 
 
 # --- Orders ------------------------------------------------------------------
@@ -216,8 +238,7 @@ func on_resolve(_sender: int, at_epoch: int, at_turn: int) -> void:
 	if at_turn != turn():
 		_report_desync("told to resolve turn %d during turn %d" % [at_turn, turn()])
 		return
-	_resolve()
-	net._net_checksum.rpc_id(1, net.epoch, turn(), checksum())
+	_resolve()  # Sends the host its checksum once the turn has resolved.
 
 
 ## The host: a player's game after resolving the turn.

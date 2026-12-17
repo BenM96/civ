@@ -72,8 +72,12 @@ static var main: NetSession
 
 ## The game being played here, once its scene is up.
 var _game: NetGame
-## Game messages that arrived before the game was up: [method, sender, args].
+## Game messages that arrived before the game was up, or while it was
+## resolving a turn (see NetGame.is_resolving()): [method, sender, args].
 var _queued: Array = []
+## The host's game, re-sent while ours was resolving a turn: [epoch, data],
+## loaded once the turn has resolved (see flush()), or null.
+var _pending_state: Variant = null
 ## The pieces of a re-sent game so far (see _net_state_chunk()).
 var _chunks: Array = []
 
@@ -290,6 +294,7 @@ func _reset() -> void:
 	faction_names.clear()
 	_queued.clear()
 	_chunks.clear()
+	_pending_state = null
 	_game = null
 	reloading = false
 
@@ -389,6 +394,7 @@ func _begin(data: Dictionary) -> void:
 			faction_names[faction] = entry.player_name
 	epoch = 0
 	_queued.clear()
+	_pending_state = null
 	state = State.IN_GAME
 	var game_setup := GameSetup.from_dict(data)
 	game_setup.tutorial_tips = tutorial_tips
@@ -399,15 +405,17 @@ func _begin(data: Dictionary) -> void:
 
 # --- The game ----------------------------------------------------------------
 # The messages of a game in progress. Each one is handed to the NetGame as
-# on_<message>(sender peer, ...) - or kept until the game is up.
+# on_<message>(sender peer, ...) - or kept until the game is up, or until
+# it has finished resolving a turn: the turn pauses part-way to let the moves
+# play (see TurnManager.before_battles), for longer on some computers than
+# others, and a message from a computer that's already on the next turn
+# must wait until this one is too.
 
 ## The game scene is up: its NetGame takes the messages from here on.
 func attach(game: NetGame) -> void:
 	_game = game
 	reloading = false
-	while not _queued.is_empty() and _game == game:
-		var message: Array = _queued.pop_front()
-		_game.callv(message[0], [message[1]] + message[2])
+	flush()
 
 
 func detach(game: NetGame) -> void:
@@ -415,8 +423,24 @@ func detach(game: NetGame) -> void:
 		_game = null
 
 
+## Hands the game the messages kept for it, once it's up and not resolving
+## a turn - or, if the host re-sent its game meanwhile, loads that.
+func flush() -> void:
+	if _game == null or _game.is_resolving():
+		return
+	if _pending_state != null:
+		var pending: Array = _pending_state
+		_pending_state = null
+		_load_state(pending[0], pending[1])
+		return
+	var game := _game
+	while not _queued.is_empty() and _game == game and not game.is_resolving():
+		var message: Array = _queued.pop_front()
+		_game.callv(message[0], [message[1]] + message[2])
+
+
 func _deliver(method: String, sender: int, args: Array) -> void:
-	if _game == null:
+	if _game == null or _game.is_resolving() or _pending_state != null:
 		_queued.append([method, sender, args])
 	else:
 		_game.callv(method, [sender] + args)
@@ -515,8 +539,21 @@ func _net_state_chunk(at_epoch: int, index: int, count: int, size: int, piece: P
 	if not data is Dictionary:
 		_end("The game sent by the host couldn't be read.")
 		return
-	epoch = at_epoch
 	_queued.clear()  # All from before the host's copy.
+	if _game != null and _game.is_resolving():
+		# Loaded once our turn has resolved (see flush()); the host's messages
+		# from now on wait for it.
+		_pending_state = [at_epoch, data]
+		return
+	_pending_state = null
+	_load_state(at_epoch, data)
+
+
+## Loads the host's game `data` (see _net_state_chunk()), from epoch
+## `at_epoch`, by reloading the game scene. Messages sent since it was sent
+## are kept for the new game.
+func _load_state(at_epoch: int, data: Dictionary) -> void:
+	epoch = at_epoch
 	if _game != null:
 		data["tutorials"] = _game.game.tutorials.to_dict()  # Ours, not the host's.
 		_game = null
