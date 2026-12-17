@@ -183,7 +183,7 @@ Game._ready()
 |---|---|---|---|
 | 1 | Orders | `AiController.take_turn()` | Any AI that hasn't planned yet plans now |
 | 2 | Set out | `Player.start_units_turn()` → `Unit.start_turn()` | Movement points refreshed. `DEPLOYING` → `ON_MISSION` + `Mission.begin()` (plans the route). Units already out: `Mission.prepare()`. Battle group stars, then escorts, go last (`Mission.get_set_out_order()`) |
-| 3 | Movement + combat | `Movement.run()` → `Combat.resolve()` | Units are sorted by `Mission.get_move_phase()`. Battles already in progress are found first. Then **AIR** (`Mission.fly()`), **INTERCEPT**, **NORMAL** (tick by tick, meeting or crossing an enemy starts a battle), **REACTION** (QRF: `Mission.react()`). Battles are merged and fought one round each. Returns plain-data reports for the replay |
+| 3 | Movement + combat | `Movement.move_units()` → (`before_battles`: the game lets the moves play and takes its map picture) → `Combat.resolve()` → `Sallies.resolve()` | Units are sorted by `Mission.get_move_phase()`. Battles already in progress are found first. Then **AIR** (`Mission.fly()`), **INTERCEPT**, **NORMAL** (tick by tick, meeting or crossing an enemy starts a battle), **REACTION** (QRF: `Mission.react()`). Battles are merged and fought one round each; then any sally ordered last turn that no battle took in. Returns plain-data reports for the replay |
 | 4 | Air return | `Movement.return_aircraft()` → `Unit.return_from_air()` → `Mission.air_return()` | Carpet bombs drop, then every aircraft flies home |
 | 5 | Layout | `UnitStackLayout.arrange()` | Icons on shared tiles are spread out |
 | 6 | Work | `Player.units_work()` → `Unit.do_work()` → `Mission.work()` | Units that didn't move this turn build, harvest, demolish or capture |

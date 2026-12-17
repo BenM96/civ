@@ -186,6 +186,9 @@ var battle_group_id := 0
 var engaged := false
 ## Took at least one step this turn (so it can't also work this turn).
 var moved_this_turn := false
+## Fought in a battle this turn (see Combat): a siege's blast timer and a
+## demolition don't move on - they need turns without a fight.
+var fought_this_turn := false
 
 ## Icon placement within the tile (see set_icon_layout).
 var _icon_offset := Vector2.ZERO
@@ -704,6 +707,7 @@ func start_turn() -> void:
 	_steps_allowed = -1
 	engaged = false
 	moved_this_turn = false
+	fought_this_turn = false
 	if state == State.DEPLOYING and _held_in_by_siege():
 		pass  # Waits inside until the enemies outside are gone.
 	elif state == State.DEPLOYING and mission.awaiting_payment:

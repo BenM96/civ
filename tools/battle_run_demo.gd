@@ -50,6 +50,8 @@ func _run() -> void:
 		game.turns.showing_battles = false
 		game.turns.end_turn()
 		await process_frame
+		while game.turns.is_ending():  # The moves play out before the battles (see TurnManager.before_battles).
+			await process_frame
 		var ours: Array = game.merge_bombing(game.group_by_place(_reports)).filter(game._involves_us)
 		var runs := Game.split_runs(ours)
 		var longest := 0

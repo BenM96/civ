@@ -60,19 +60,13 @@ extends RefCounted
 ## computer resolves them in the same order.
 
 
-## Runs the movement phase: moves every unit, then has Combat fight the
-## battles that broke out. Returns a report of each battle (see Combat).
-static func run(map: HexMap, turn: int) -> Array[Dictionary]:
-	return Combat.resolve(map, _move_units(map), turn)
-
-
-## Moves every unit, in four phases (see Mission.get_move_phase()): first
+## Runs the movement phase: moves every unit, in four phases (see Mission.get_move_phase()): first
 ## aircraft fly straight to their targets; then interceptors go after enemy
 ## aircraft; then everyone else moves together, tick by tick; then the QRF
 ## picks where to go from where everyone ended up, and moves the same way.
 ## Each phase is shown after the one before. Returns the battles, as
-## described above.
-static func _move_units(map: HexMap) -> Array:
+## described above, for TurnManager to pass to Combat.resolve().
+static func move_units(map: HexMap) -> Array:
 	var units := map.get_units_in_world()
 	var normal: Array[Unit] = []
 	var late: Array[Unit] = []

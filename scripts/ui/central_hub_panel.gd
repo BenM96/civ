@@ -128,7 +128,7 @@ func add_siege_rows(h: Vector2i) -> void:
 	note.add_theme_color_override("font_color", Color(1.0, 0.45, 0.4))
 	add(note)
 	if player.fobs.is_sallying(h):
-		add(UiStyle.note("Everyone inside sallies out at the start of next turn"))
+		add(UiStyle.note("Everyone inside sallies out next turn"))
 
 
 ## How many Guards are based at `h` (the hub, or one of our FOBs or depots),
@@ -150,7 +150,7 @@ func make_guard_row(h: Vector2i) -> HBoxContainer:
 		func() -> void: hud.sally_requested.emit(h, not ordered))
 	button.disabled = refusal != ""
 	button.tooltip_text = ("Can't: %s.\n\n" % refusal if refusal != "" else "") + \
-		"Only while it's under siege. At the start of next turn everyone inside - Guards included - comes out and fights everyone on the tiles around it, as a normal battle (anyone can break). Survivors go back inside; besiegers that break drop the siege."
+		"Only while it's under siege. Next turn, once everyone has moved, everyone inside - Guards included - comes out and fights everyone on the tiles around it, as a normal battle (anyone can break). Survivors go back inside; besiegers that break drop the siege."
 	row.add_child(button)
 	return row
 

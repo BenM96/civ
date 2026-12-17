@@ -299,6 +299,8 @@ func _ready() -> void:
 func submit(order: Dictionary) -> String:
 	if net_game != null and net_game.is_locked():
 		return "you've ended your turn (press End Turn again to take it back)"
+	if turns.is_ending():
+		return "the turn is ending"
 	turns.player_acted()
 	var briefing_had_units := hud.get_open_section() == Hud.Section.BRIEFING \
 		and not local_player.get_units_needing_orders().is_empty()
@@ -319,6 +321,9 @@ func save_game() -> void:
 		return
 	if _game_over:
 		hud.log_event("The game is over - nothing to save.")
+		return
+	if turns.is_ending():
+		hud.log_event("Can't save while the turn is ending.")
 		return
 	var tips := tutorials.to_dict()
 	tips["alerts"] = alerts.to_dict()  # Also only the local player's.
@@ -425,6 +430,12 @@ func _setup_turns(start_turn: int) -> void:
 	if DisplayServer.get_name() != "headless":  # Nothing to see (tests, AI games).
 		turns.before_resolve = func() -> void:
 			targeting.cancel()  # Not in the picture.
+			if turns.lockstep != null:  # Resolved in one go: no picture after the moves.
+				await snapshot.capture()
+		# The picture of the map is taken once this turn's moves have played
+		# out, before any battle is fought (see MapSnapshot).
+		turns.before_battles = func() -> void:
+			await _moves_shown(MAX_MOVE_WAIT)
 			await snapshot.capture()
 	turns.turn_ending.connect(func() -> void:
 		_skip_paused = false)

@@ -15,13 +15,16 @@ extends Node
 ##                    colonies that meet start battles and stop. QRF
 ##                    units move last, once everyone else has. The
 ##                    movement phase then passes the battles (each an array
-##                    of hexes) to Combat (see Movement).
+##                    of hexes) to Combat (see Movement). Then the sallies
+##                    ordered last turn are fought (see Sallies).
 ##   4. Air return  - every aircraft still out finishes its trip (a Carpet
 ##                    Bomb drops its bombs) and flies home, to refit in
 ##                    the Hangar (see Movement.return_aircraft()).
 ##   5. Layout      - units sharing a tile are laid out side by side.
 ##   6. Work        - units that spent the turn at their site build,
-##                    harvest or demolish. Units killed in combat don't.
+##                    harvest or demolish. Units killed in combat don't, and
+##                    a siege or demolition doesn't move on for a unit that
+##                    fought this turn.
 ##   7. Production  - extractors deliver, hub buildings make resources
 ##                    (Greenhouse biomass).
 ##   8. Hub         - buildings ordered this turn are finished, training
@@ -97,11 +100,17 @@ var win_goal_reached_already := false
 var paused := false
 ## While true (battles are being replayed) turns can't be ended.
 var showing_battles := false
-## Waited on before a turn is ended, if set: the game takes its picture of
-## the map then (see MapSnapshot).
+## Waited on before a turn is ended, if set. (In a network game the game
+## takes its picture of the map then - see MapSnapshot.)
 var before_resolve := Callable()
+## Waited on in the middle of resolve(), once every unit has moved and
+## before any battle is fought, if set: the game lets the moves play out on
+## the map and takes its picture of it then (see MapSnapshot), so the
+## replays' tiles show everyone where they fought. Not in a network game
+## (every computer resolves the turn in one go there).
+var before_battles := Callable()
 
-var _ending := false  # Waiting on before_resolve.
+var _ending := false  # Waiting on before_resolve or before_battles.
 
 var _stopped := false
 var _skip_this_turn := false
@@ -123,13 +132,19 @@ func setup(p_map: HexMap, p_local_player: Player, p_players: Array[Player], p_ai
 ## orders only depend on their own colony and the map as it stands, and
 ## everything still resolves together when the turn ends.
 func _plan_next_ai() -> void:
-	if _stopped and lockstep == null:
+	if (_stopped and lockstep == null) or _ending:
 		return
 	for ai in ais:
 		if not ai in _planned:
 			ai.take_turn(turn)
 			_planned.append(ai)
 			return
+
+
+## Whether the turn is being ended (waiting on before_resolve or
+## before_battles): no orders until it's done.
+func is_ending() -> bool:
+	return _ending
 
 
 ## Lets every AI that hasn't yet give this turn's orders.
@@ -185,14 +200,20 @@ func resolve() -> void:
 	for player in players:
 		player.start_units_turn()
 
-	# 2b. Sallies: besieged garrisons ordered out fight the besiegers first.
-	var sallies := Sallies.resolve(map, turn)
-
-	# 3. Movement (and the combat it leads to)
+	# 3. Movement, then the combat it leads to (the game may first let the
+	# moves play out and take its picture of the map - see before_battles).
 	# Each battle's message (report["message"]) is logged by the game, after
 	# its replay (see battles_fought).
-	var battles := Movement.run(map, turn)
-	battles = sallies + battles
+	var outbreaks := Movement.move_units(map)
+	if before_battles.is_valid() and lockstep == null:
+		UnitStackLayout.arrange(map)  # Shared tiles laid out as the moves play.
+		_ending = true
+		await before_battles.call()
+		_ending = false
+	var battles := Combat.resolve(map, outbreaks, turn)
+	# 3b. Sallies: besieged garrisons ordered out fight the besiegers (unless
+	# a battle on their ring already took them in - see Combat).
+	battles.append_array(Sallies.resolve(map, turn))
 	# 4. Air return - lay out the aircraft over their targets first, for
 	# their flight there.
 	UnitStackLayout.arrange(map)

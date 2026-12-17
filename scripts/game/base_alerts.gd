@@ -8,7 +8,8 @@ extends RefCounted
 ##   - Under siege: enemy units have started besieging one (see
 ##     Fobs.is_besieged(), SiegeMission). Once per siege.
 ##
-## It has Acknowledge and Show me (opens the base's panel, FobPanel). (Hurt
+## It has Acknowledge, Show me (opens the base's panel, FobPanel) and, if
+## anyone inside can fight, Sally out (see Sallies). (Hurt
 ## units a base can't treat go to the hub to heal by themselves - see
 ## Fobs.heal_all() - so there's no alert for them.)
 
@@ -59,9 +60,14 @@ func update() -> void:
 	var hub := h == game.local_player.hex
 	title = "%s Under Siege" % ("Hub" if hub else "Supply Depot" if fobs.is_depot(h) else "FOB")
 	message = ("%d enemy unit(s) are besieging %s: every %d turns their Infantry blast 1 health off it, and at 0 they storm it%s.\n\n" +
-		"Nobody inside can leave until they're gone - not even QRF. Sally out (in its panel) to fight them, " +
+		"Nobody inside can leave until they're gone - not even QRF. Sally out to fight them next turn, " +
 		"send more units in to help, or drive them off from outside.") % [count, place, SiegeMission.BLAST_TURNS,
 		" - if it falls, your colony is lost" if hub else ""]
+	if fobs.get_sally_refusal(h) == "" and not fobs.is_sallying(h):
+		buttons.push_front(["Sally out", func() -> void:
+			var reason := game.submit(Orders.sally_out(h, true))
+			if reason != "":
+				game.hud.log_event("Can't sally out: %s" % reason)])
 	buttons.push_front(["Show me", func() -> void:
 		game.camera.focus_on(game.map.hex_to_world(h))
 		if hub:

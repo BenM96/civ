@@ -235,6 +235,8 @@ func work() -> void:
 		return  # Ready to storm: waiting on the assault.
 	if unit.map.sallied_from.has(target):
 		return  # Fighting off a sally all turn: no time to lay charges.
+	if unit.fought_this_turn:
+		return  # In a battle this turn: the timer needs uncontested turns.
 	_turns_worked += 1
 	if _turns_worked < BLAST_TURNS:
 		return

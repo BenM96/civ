@@ -78,7 +78,11 @@ func get_completion_text() -> String:
 ## A hit on a hub, FOB or depot is kept for the replay (StructureStrikes),
 ## and so is blowing up another colony's belt or extractor (the map shows
 ## it until its replay has played).
+## A turn it fought in a battle (see Combat) doesn't count: demolition
+## needs its build turns uncontested.
 func work() -> void:
+	if unit.fought_this_turn:
+		return
 	var line := StructureStrikes.is_line_target(unit.map, target, unit.player.id)
 	var before := StructureStrikes.snapshot_line(unit.map, target) if line \
 		else StructureStrikes.snapshot(unit.map, target)

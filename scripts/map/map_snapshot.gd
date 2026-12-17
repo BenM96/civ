@@ -1,7 +1,10 @@
 class_name MapSnapshot
 extends Node2D
-## A picture of the map taken just before a turn resolves (capture()), so
-## nothing a battle changes can show before its replay has played.
+## A picture of the map taken while a turn resolves, once every unit's move
+## has played out on the map and before any battle is fought (capture(),
+## see TurnManager.before_battles), so nothing a battle changes can show
+## before its replay has played. (In a network game, where the turn
+## resolves in one go, it's taken just before the turn resolves.)
 ##
 ## Once the turn has resolved, the game freezes the tiles each replay will
 ## play on (freeze()): those are drawn from the picture - the tiles, the

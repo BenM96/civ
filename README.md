@@ -293,15 +293,21 @@ but never take its last health.
 - **Fights round a siege.** A battle on a tile next to a besieged target
   pulls in every besieger round it. If the defender's own units outside
   (or its allies') are in it - a relief force, say - the garrison sallies
-  out too, and it's fought and replayed as a sally.
+  out too, and it's fought and replayed as a sally. So is a battle that
+  reaches the ring (or a tile next to it) while a sally is ordered there:
+  relief walking into the siege fights alongside the sally, as one battle.
 - **Sally out.** The Central Hub and every base's panel show a **Sally
   out** button next to the Guards count, usable while it's besieged - the
-  only order that reaches its Guards. At the start of next turn, before anyone moves, everyone
+  only order that reaches its Guards (the siege warning popup has the
+  button too). Next turn, once everyone has moved, everyone
   inside who can fight comes out and fights everyone on the tiles around
-  it - a normal battle, so anyone can break. Survivors go back inside;
+  it - a normal battle, so anyone can break. Your units that walked onto
+  the tiles round it that turn fight beside them. Survivors go back inside;
   besiegers that break run home and drop the siege. A turn with a sally
   doesn't count towards the besiegers' next blast (their timers stand
-  still that turn). If it's a draw (both
+  still that turn), and nor does any turn a besieger fights in a battle:
+  a blast needs 3 uncontested turns. (The same goes for Infantry
+  demolishing something.) If it's a draw (both
   sides still have someone fighting), your units that were already out
   there go inside with them - into the hub, or on Garrison in an FOB or
   depot (Builders and Miners can't Garrison, so they stay out) until the
@@ -848,9 +854,9 @@ later that turn. Until the replays are over
 the map gives nothing away: units keep the health they had, the dead stay
 put, and units that broke stay where they stood (sharing their tile as
 before) - only then do they step back and the dead fade out. On top of that,
-the game takes a picture of the map just before each turn resolves: every
-tile a replay plays on is shown from that picture - exactly as it was before
-the turn - until that place's replays have played, so nothing that happened
+the game takes a picture of the map once the turn's moves have played out,
+before any battle is fought: every tile a replay plays on is shown from that
+picture - everyone where they fought, before the results - until that place's replays have played, so nothing that happened
 there (a sally's outcome, a unit going inside, a belt changing hands) shows
 early. Everywhere else the turn's moves play out on the map as usual.
 

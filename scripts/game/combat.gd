@@ -56,7 +56,10 @@ extends RefCounted
 ## ring - see SiegeMission) pulls in the whole ring, so every besieger
 ## fights. If the defender's own units (or its allies') outside are in it,
 ## the garrison sallies out too and it's fought - and replayed - as a sally
-## (see resolve_sally()).
+## (see resolve_sally()). So is a battle that reaches the ring of a base
+## whose garrison is ordered to sally out this turn (see Sallies): the
+## order is used up there, so it's one battle, not two. (Its reach is wider
+## then: a battle on a tile next to the ring pulls the ring in too.)
 ##
 ## Each battle also comes back as a report - plain data describing who was
 ## there and every shot, in order - so the game can replay it (BattleView):
@@ -103,6 +106,7 @@ static func resolve(map: HexMap, battles: Array, turn: int) -> Array[Dictionary]
 		if not sally.is_empty():
 			var owner: Player = sally["owner"]
 			var at: Vector2i = sally["at"]
+			owner.fobs.sallies.erase(at)  # An ordered sally is fought here, not again after (see Sallies).
 			reports.append(resolve_sally(map, at, owner, owner.fobs.get_sally_units(at), turn, hexes))
 			continue
 		var report := {"core": core, "hexes": hexes, "units": _describe_units(sides), "events": []}
@@ -143,7 +147,7 @@ static func _battle_areas(map: HexMap, battles: Array) -> Array:
 	for battle: Array in battles:
 		var core := {}
 		var area := {}
-		var sieges := {}  # Besieged targets whose ring the battle is on.
+		var sieges := {}  # Besieged targets whose ring the battle is on (or reaches).
 		for data in battle:
 			var h := SaveGame.hex_from_data(data)
 			core[h] = true
@@ -152,7 +156,7 @@ static func _battle_areas(map: HexMap, battles: Array) -> Array:
 				if map.has_tile(n):
 					area[n] = true
 			for target: Vector2i in besieged:
-				if Hex.distance(h, target) == 1:
+				if Hex.distance(h, target) <= besieged[target]:
 					sieges[target] = true
 		for target: Vector2i in sieges:  # The whole ring joins in.
 			area[target] = true
@@ -185,24 +189,37 @@ static func _battle_areas(map: HexMap, battles: Array) -> Array:
 
 
 ## Every hub, FOB or depot being besieged (see SiegeMission.is_besieging()):
-## hex -> true.
+## hex -> how far from it a battle pulls its ring in: 1 (a battle on the
+## ring), or 2 when its garrison is ordered to sally out (a battle next to
+## the ring too - see the top of this file).
 static func _besieged_targets(map: HexMap) -> Dictionary:
 	var result := {}
 	for u in map.get_units_in_world():
 		if u.mission is SiegeMission and (u.mission as SiegeMission).is_besieging():
-			result[(u.mission as SiegeMission).target] = true
+			var at := (u.mission as SiegeMission).target
+			if not result.has(at):
+				var owner := _base_owner(map, at)
+				result[at] = 2 if owner != null and owner.fobs.is_sallying(at) else 1
 	return result
 
 
+## The colony whose hub, FOB or depot is at `at`, or null.
+static func _base_owner(map: HexMap, at: Vector2i) -> Player:
+	var hub := map.get_player_at(at)
+	return hub if hub else map.players.get(map.get_tile(at).structure_owner)
+
+
 ## Whether a battle on the ring of the besieged targets `sieges` (sorted)
-## with `sides` becomes a sally: the first whose owner (or an ally) has
-## units out in it. {"at": hex, "owner": Player}, or {}.
+## with `sides` becomes a sally: the first whose garrison is ordered to
+## sally out (see Sallies), or whose owner (or an ally) has units out in it.
+## {"at": hex, "owner": Player}, or {}.
 static func _sally_for(map: HexMap, sieges: Array, sides: Dictionary) -> Dictionary:
 	for at: Vector2i in sieges:
-		var hub := map.get_player_at(at)
-		var owner: Player = hub if hub else map.players.get(map.get_tile(at).structure_owner)
+		var owner := _base_owner(map, at)
 		if owner == null or owner.collapsed:
 			continue
+		if owner.fobs.is_sallying(at) and owner.fobs.get_sally_refusal(at) == "":
+			return {"at": at, "owner": owner}
 		for side in sides:
 			if (side == owner.id or map.are_allied(side, owner.id)) and not sides[side].is_empty():
 				return {"at": at, "owner": owner}
@@ -431,6 +448,10 @@ static func _total_health(sides: Dictionary) -> int:
 static func _fight(sides: Dictionary, rng: RandomNumberGenerator, events: Array, unbreakable: Array[Unit] = []) -> Array[Unit]:
 	var fled: Array[Unit] = []
 	var teams := _team_sides(sides)  # Allies share one list.
+	if teams.size() > 1:
+		for side in teams:
+			for u: Unit in teams[side]:
+				u.fought_this_turn = true  # No progress on a siege or demolition this turn.
 	var order := _side_order(teams, rng)
 	# Side -> index in its list of the next unit to fire.
 	var next := {}

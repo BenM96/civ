@@ -486,7 +486,7 @@ func set_sally(h: Vector2i, on: bool) -> String:
 	if refusal != "":
 		return refusal
 	sallies[h] = true
-	player.unit_event.emit("Everyone in %s will sally out at the start of next turn" % place_name(h))
+	player.unit_event.emit("Everyone in %s will sally out next turn" % place_name(h))
 	return ""
 
 
